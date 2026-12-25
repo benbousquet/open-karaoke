@@ -4,9 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The updater talks to Electron, to GitHub and (on a Mac) to `codesign`.
 // All three are stood in for here, so each situation can be set up exactly.
 const electron = vi.hoisted(() => ({
-  app: { isPackaged: true, getVersion: () => '1.0.0', getPath: () => '/Applications/Song Star.app/Contents/MacOS/Song Star' },
+  app: {
+    isPackaged: true,
+    getVersion: () => '1.0.0',
+    getPath: () => '/Applications/Song Star.app/Contents/MacOS/Song Star',
+    quit: vi.fn(),
+    once: vi.fn(),
+  },
   dialog: { showMessageBox: vi.fn() },
   shell: { openExternal: vi.fn() },
+}))
+// The part that downloads and swaps an unsigned Mac app has its own tests (macUpdate.test.ts).
+const mac = vi.hoisted(() => ({
+  replaceable: false,
+  prepared: { bundle: '/Applications/Song Star.app', staged: '/Applications/.Song Star update/Song Star.app' },
+  prepare: vi.fn(),
+  install: vi.fn(),
 }))
 type FakeUpdater = EventEmitter & {
   checkForUpdates: ReturnType<typeof vi.fn>
@@ -20,6 +33,12 @@ const codesign = vi.hoisted(() => ({ says: 'TeamIdentifier=not set', fails: fals
 
 vi.mock('electron', () => electron)
 vi.mock('electron-updater', () => updater)
+vi.mock('./macUpdate', () => ({
+  runningBundle: () => mac.prepared.bundle,
+  canReplace: () => mac.replaceable,
+  prepare: (...args: unknown[]) => mac.prepare(...args),
+  install: (...args: unknown[]) => mac.install(...args),
+}))
 vi.mock('node:child_process', () => ({
   execFile: (_program: string, _args: string[], done: (error: Error | null, stdout: string, stderr: string) => void) =>
     done(codesign.fails ? new Error('codesign failed') : null, '', `Identifier=com.benbousquet.songstar\n${codesign.says}\n`),
@@ -30,7 +49,7 @@ const SIX_HOURS = 6 * 60 * 60_000
 const realPlatform = process.platform
 
 describe('updates', () => {
-  let window: object | null
+  let window: { setProgressBar: ReturnType<typeof vi.fn> } | null
   let busy: boolean
 
   async function start(platform: NodeJS.Platform) {
@@ -48,8 +67,13 @@ describe('updates', () => {
     vi.useFakeTimers()
     vi.spyOn(console, 'log').mockImplementation(() => undefined)
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    window = {}
+    window = { setProgressBar: vi.fn() }
     busy = false
+    electron.app.quit.mockReset()
+    electron.app.once.mockReset()
+    mac.replaceable = false
+    mac.prepare.mockReset().mockResolvedValue(mac.prepared)
+    mac.install.mockReset()
     electron.app.isPackaged = true
     electron.dialog.showMessageBox.mockReset()
     electron.shell.openExternal.mockReset()
@@ -145,8 +169,85 @@ describe('updates', () => {
     })
   })
 
-  describe('where it cannot (an unsigned Mac app, a Linux .deb)', () => {
-    it('offers the download page on an unsigned Mac, and opens it on yes', async () => {
+  describe('an unsigned Mac app, which macOS will not update but which can replace itself', () => {
+    const files = [{ url: 'Song-Star-1.1.0-mac-arm64.zip', sha512: 'abc', size: 100 }]
+    beforeEach(() => (mac.replaceable = true))
+
+    it('downloads quietly, then one click installs it and comes back', async () => {
+      const auto = await start('darwin')
+      answer('yes')
+      auto.emit('update-available', { version: '1.1.0', files })
+      await settle()
+
+      expect(auto.downloadUpdate).not.toHaveBeenCalled() // macOS's own updater would refuse it
+      expect(mac.prepare).toHaveBeenCalledExactlyOnceWith('1.1.0', files, expect.any(Function))
+      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Song Star 1.1.0 is ready', buttons: ['Restart now', 'Later'] })
+      expect(mac.install).toHaveBeenCalledExactlyOnceWith(mac.prepared, true)
+      expect(electron.app.quit).toHaveBeenCalledTimes(1)
+      expect(electron.shell.openExternal).not.toHaveBeenCalled()
+    })
+
+    it('says nothing until the download is ready', async () => {
+      let ready!: (update: typeof mac.prepared) => void
+      mac.prepare.mockReturnValue(new Promise((resolve) => (ready = resolve)))
+      const auto = await start('darwin')
+      auto.emit('update-available', { version: '1.1.0', files })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(electron.dialog.showMessageBox).not.toHaveBeenCalled()
+      ready(mac.prepared)
+      await settle()
+      expect(electron.dialog.showMessageBox).toHaveBeenCalledTimes(1)
+    })
+
+    it('on Later, installs when the app is quit, without starting it again', async () => {
+      const auto = await start('darwin')
+      answer('later')
+      auto.emit('update-available', { version: '1.1.0', files })
+      await settle()
+      expect(mac.install).not.toHaveBeenCalled()
+      expect(electron.app.quit).not.toHaveBeenCalled()
+
+      const [event, whenQuitting] = electron.app.once.mock.calls[0] as [string, () => void]
+      expect(event).toBe('will-quit')
+      whenQuitting()
+      expect(mac.install).toHaveBeenCalledExactlyOnceWith(mac.prepared, false)
+    })
+
+    it('shows the download on the Dock icon, and clears it afterwards', async () => {
+      mac.prepare.mockImplementation(async (_version: string, _files: unknown, onProgress: (share: number) => void) => {
+        onProgress(0.5)
+        return mac.prepared
+      })
+      const auto = await start('darwin')
+      auto.emit('update-available', { version: '1.1.0', files })
+      await settle()
+      expect(window?.setProgressBar.mock.calls.map(([share]) => share)).toEqual([0.5, -1])
+    })
+
+    it('downloads a version once, however many times it is found', async () => {
+      const auto = await start('darwin')
+      for (let check = 0; check < 3; check++) {
+        auto.emit('update-available', { version: '1.1.0', files })
+        await settle()
+      }
+      expect(mac.prepare).toHaveBeenCalledTimes(1)
+      expect(electron.dialog.showMessageBox).toHaveBeenCalledTimes(1)
+    })
+
+    it('falls back to the download page when the update cannot be got ready', async () => {
+      mac.prepare.mockRejectedValue(new Error('The download does not match what the release says it should be.'))
+      const auto = await start('darwin')
+      answer('yes')
+      auto.emit('update-available', { version: '1.1.0', files })
+      await settle()
+      expect(mac.install).not.toHaveBeenCalled()
+      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Song Star 1.1.0 is available', buttons: ['Open download page', 'Later'] })
+      expect(electron.shell.openExternal).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('where it cannot replace itself (a Mac copy run from a disk image, a Linux .deb)', () => {
+    it('offers the download page on such a Mac, and opens it on yes', async () => {
       const auto = await start('darwin')
       answer('yes')
       auto.emit('update-available', { version: '1.1.0' })
@@ -202,7 +303,7 @@ describe('updates', () => {
     auto.emit('update-available', { version: '1.1.0' })
     await vi.advanceTimersByTimeAsync(60_000)
     expect(electron.dialog.showMessageBox).not.toHaveBeenCalled()
-    window = {}
+    window = { setProgressBar: vi.fn() }
     await vi.advanceTimersByTimeAsync(30_000)
     expect(electron.dialog.showMessageBox).toHaveBeenCalledTimes(1)
   })

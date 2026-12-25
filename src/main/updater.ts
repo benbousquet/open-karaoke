@@ -1,20 +1,27 @@
 import { execFile } from 'node:child_process'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { canReplace, install, prepare, runningBundle, type PreparedUpdate } from './macUpdate'
 
 /**
  * Keeps an installed copy of the app up to date from its GitHub releases.
  *
  * Each release carries a small description of itself (`latest*.yml`, written
- * by the packager; which repository to ask is in electron-builder.yml). The
- * app reads the newest one and compares versions. What happens next depends
- * on whether this copy is able to replace itself:
+ * by the packager; which repository to ask is in electron-builder.js). The
+ * app reads the newest one and compares versions.
  *
- * - Windows, and the Linux AppImage: the new version is downloaded quietly,
- *   then the app asks to restart. Saying "later" installs it on the next quit.
- * - macOS only lets an app replace itself if it was signed with an Apple
- *   Developer ID. Until the builds are signed, and for the Linux .deb, the
- *   app says a new version exists and opens its download page instead.
+ * A newer version is downloaded quietly in the background. When it is ready
+ * the app asks once: "Restart now" installs it and comes straight back;
+ * "Later" installs it the next time the app is quit. How the installing is
+ * done depends on the system:
+ *
+ * - Windows, the Linux AppImage, and a Mac app signed with a Developer ID:
+ *   by the updater these systems provide (`electron-updater`).
+ * - A Mac app that is not signed: macOS's own updater refuses it, so the app
+ *   swaps itself for the new copy (see macUpdate.ts).
+ * - Where the app cannot replace itself at all (the Linux .deb, or a Mac copy
+ *   run from a disk image or a folder it cannot write to), it says a new
+ *   version exists and opens the download page instead.
  *
  * Nothing is ever shown while someone is singing or a song is being made.
  */
@@ -47,14 +54,17 @@ export interface UpdateHooks {
   busy: () => boolean
 }
 
-/** Whether this copy of the app can swap itself for a newer one. */
-function canInstallItself(): Promise<boolean> {
-  if (process.platform === 'win32') return Promise.resolve(true)
-  if (process.platform === 'linux') return Promise.resolve(Boolean(process.env.APPIMAGE))
+/** How this copy of the app can take a newer version. */
+type Route = 'updater' | 'swap' | 'page'
+
+function routeForThisCopy(): Promise<Route> {
+  if (process.platform === 'win32') return Promise.resolve('updater')
+  if (process.platform === 'linux') return Promise.resolve(process.env.APPIMAGE ? 'updater' : 'page')
   // macOS: `codesign` names the team that signed the app, or says there is none.
   return new Promise((resolve) => {
     execFile('/usr/bin/codesign', ['-dv', app.getPath('exe')], (error, _stdout, stderr) => {
-      resolve(!error && /^TeamIdentifier=(?!not set)/m.test(stderr))
+      if (!error && /^TeamIdentifier=(?!not set)/m.test(stderr)) resolve('updater')
+      else resolve(canReplace(runningBundle()) ? 'swap' : 'page')
     })
   })
 }
@@ -63,9 +73,10 @@ export function startUpdates(hooks: UpdateHooks): void {
   // Run from source there is nothing to update: `git pull` does that.
   if (!app.isPackaged) return
 
-  autoUpdater.autoDownload = false // decided per platform below
+  autoUpdater.autoDownload = false // decided per system below
   autoUpdater.autoInstallOnAppQuit = true
-  const offered = new Set<string>() // versions already asked about since the app started
+  const offered = new Set<string>() // what has already been asked about since the app started
+  const fetching = new Set<string>() // versions being downloaded, or already downloaded
 
   /** Ask a yes/no question once nobody is singing. Resolves true for yes. */
   const ask = (key: string, text: { message: string; detail: string; yes: string; no: string }): Promise<boolean> =>
@@ -82,11 +93,38 @@ export function startUpdates(hooks: UpdateHooks): void {
       attempt()
     })
 
+  const offerDownloadPage = async (version: string): Promise<void> => {
+    console.log('Update %s is available; this copy cannot install it by itself.', version)
+    if (await ask(`available ${version}`, TEXT.available(version, app.getVersion()))) void shell.openExternal(DOWNLOAD_PAGE)
+  }
+
+  /** An unsigned Mac copy: fetch the new version, then swap it in on request or on quit. */
+  const swapOnMac = async (version: string, files: Array<{ url: string; sha512: string; size?: number }>): Promise<void> => {
+    if (fetching.has(version)) return
+    fetching.add(version)
+    let update: PreparedUpdate
+    try {
+      // The download shows as a bar on the app's Dock icon, and nowhere else.
+      update = await prepare(version, files, (share) => hooks.window()?.setProgressBar(share))
+    } catch (error) {
+      fetching.delete(version)
+      console.error('Could not get the update ready:', error instanceof Error ? error.message : error)
+      return offerDownloadPage(version)
+    } finally {
+      hooks.window()?.setProgressBar(-1)
+    }
+    console.log('Update %s has been downloaded.', version)
+    if (await ask(`ready ${version}`, TEXT.ready(version))) {
+      install(update, true)
+      app.quit()
+    } else app.once('will-quit', () => install(update, false))
+  }
+
   autoUpdater.on('update-available', (info) => {
-    void canInstallItself().then(async (able) => {
-      if (able) return void autoUpdater.downloadUpdate().catch((error) => console.error('Could not download the update:', error))
-      console.log('Update %s is available; this copy cannot install it by itself.', info.version)
-      if (await ask(`available ${info.version}`, TEXT.available(info.version, app.getVersion()))) void shell.openExternal(DOWNLOAD_PAGE)
+    void routeForThisCopy().then((route) => {
+      if (route === 'updater') return void autoUpdater.downloadUpdate().catch((error) => console.error('Could not download the update:', error))
+      if (route === 'swap') return void swapOnMac(info.version, info.files)
+      return void offerDownloadPage(info.version)
     })
   })
 
