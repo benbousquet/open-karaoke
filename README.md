@@ -13,8 +13,50 @@ QR code.
   &nbsp;·&nbsp;
   <a href="https://github.com/benbousquet/song-star/releases/latest"><b>Download</b></a>
   &nbsp;·&nbsp;
-  <a href="#installing-a-release">Installing</a>
+  <a href="#download">How to install</a>
 </p>
+
+## Download
+
+### **[⬇ Get the latest version](https://github.com/benbousquet/song-star/releases/latest)**
+
+That page lists several files under **Assets**. Take the one for your computer:
+
+| Your computer | File to download | To install |
+| --- | --- | --- |
+| Mac with Apple silicon (M1 or later) | `Song-Star-…-mac-arm64.dmg` | Open it and drag Song Star into Applications |
+| Mac with an Intel processor | `Song-Star-…-mac-x64.dmg` | Open it and drag Song Star into Applications |
+| Windows | `Song-Star-…-win-x64.exe` | Open it; it installs and starts by itself |
+| Linux | `Song-Star-…-linux-x86_64.AppImage` | `chmod +x Song-Star-*.AppImage`, then open it (Ubuntu also needs `libfuse2`) |
+| Linux (Debian, Ubuntu) | `Song-Star-…-linux-amd64.deb` | `sudo apt install ./Song-Star-*.deb` |
+
+Not sure which Mac you have? Apple menu, **About This Mac**: "Chip: Apple M…"
+is Apple silicon, "Processor: … Intel" is Intel. The other files on the page
+(`.zip`, `.yml`, `.blockmap`) are for the app's own updates; ignore them.
+
+**1. Open it past the warning.** The installers are not signed yet, so each
+system checks with you the first time:
+
+- **macOS** says Apple could not verify the app, and offers only Done or Move
+  to Trash. Press Done, open **System Settings → Privacy & Security**, scroll to
+  the line about Song Star and choose **Open Anyway**. Once is enough.
+- **Windows** shows "Windows protected your PC". Choose **More info**, then
+  **Run anyway**.
+- **Linux** has no warning.
+
+**2. Install the two tools it uses.** [uv](https://docs.astral.sh/uv/getting-started/installation/)
+runs the song processor and [Node](https://nodejs.org) is used by the
+downloader. Without `uv`, searching and making songs fail with a message saying
+so; songs you already have still play.
+
+**3. Give it a few minutes the first time.** The app sets up the song
+processor on first start (about 1 GB), and the first song downloads two models
+(about 550 MB). Searching waits until the set-up has finished.
+
+**After that it updates itself.** When a newer version is out, the app
+downloads it in the background and asks once: **Restart now** installs it and
+comes straight back. Your songs, scores and settings stay where they are.
+[More about installing and updates](#more-about-installing).
 
 ## What it does
 
@@ -416,58 +458,44 @@ MIT. See [LICENSE](LICENSE).
 - Hearing your own voice through the speakers with echo.
 - Romanisation for Japanese lyrics, and correcting a furigana reading by hand.
 - Fixing lyric timing by hand.
-- Signed installers: the builds are unsigned for now (see [Installing a release](#installing-a-release)).
+- Signed installers: the builds are unsigned for now (see [Download](#download)).
 
-## Installing a release
+## More about installing
 
-Installers are on the [releases page](https://github.com/benbousquet/song-star/releases/latest):
+The short version is under [Download](#download). This is the rest.
 
-| System | File |
-| --- | --- |
-| Mac with Apple silicon | `Song-Star-…-mac-arm64.dmg` |
-| Mac with an Intel chip | `Song-Star-…-mac-x64.dmg` |
-| Windows | `Song-Star-…-win-x64.exe` |
-| Linux | `Song-Star-…-linux-x86_64.AppImage`, or `…-linux-amd64.deb` |
-
-The app still needs two tools on the computer: [uv](https://docs.astral.sh/uv/),
-which runs the song processor, and [Node](https://nodejs.org), which the
-downloader uses. Without `uv`, searching and making songs fail with a message
-saying so; songs you already have still play.
-
-The first time it starts, the app sets up the song processor's Python
-libraries in its settings folder (about 1 GB, a few minutes; several times
-that on Linux with an NVIDIA card, where the graphics-card build is fetched).
-Searching waits for this to finish. The first song also downloads two models
-(about 550 MB).
-
-**The builds are not signed**, so each system warns before opening them:
-
-- **macOS** says Apple could not verify the app and offers only Done or Move
-  to Trash. Press Done, then open System Settings, Privacy & Security, scroll
-  to the message about Song Star and choose Open Anyway. This is needed once.
-- **Windows** shows "Windows protected your PC". Choose More info, then Run
-  anyway.
-- **Linux** has no such warning. Make the AppImage executable first
-  (`chmod +x Song-Star-*.AppImage`); on Ubuntu it also needs `libfuse2`.
-
-**Only the Mac build on Apple silicon has been run by anyone.** The Windows
-and Linux builds come out of the same process and the code avoids
-Mac-only assumptions, but they are untested. Known differences:
+**Only the Mac build on Apple silicon has been used for real.** The Windows
+and Linux builds are made by the same process and each is started and checked
+automatically before a release, but nobody has made a song on them yet. Known
+differences:
 
 - The look was designed around fonts that ship with macOS, so it will differ.
 - Phones as microphones need `openssl` to be installed, which Windows does not
   have by default. Everything else about the remote works without it.
 - Removing vocals uses the Mac's graphics chip or an NVIDIA card. On Windows
   it runs on the processor alone, which is several times slower.
+- On Linux with an NVIDIA card the first-start set-up is several gigabytes,
+  because the graphics-card build of the libraries is fetched.
 
 **Updates.** An installed copy looks at the releases page when it starts and
-every six hours after. On Windows and with the Linux AppImage it downloads the
-new version quietly and asks to restart (say Later and it is installed when
-you quit). On macOS, and with the Linux `.deb`, it tells you a new version
-exists and opens the download page: a Mac app may only replace itself if it is
-signed with an Apple Developer ID, so this becomes automatic once the builds
-are signed. It never asks while someone is singing or a song is being made.
-Installing a new version over an old one keeps your songs, scores and settings.
+every six hours after. A newer version is downloaded quietly; when it is ready
+the app asks once. **Restart now** installs it and reopens the app; **Later**
+installs it the next time you quit. It never asks while someone is singing or
+a song is being made.
+
+How the installing is done depends on the system. On Windows and with the
+Linux AppImage it is the system's usual updater. A Mac app may only use
+macOS's own updater if it is signed with an Apple Developer ID, which these
+builds are not yet, so the Mac copy does the same thing itself: it downloads
+the new version from the release, checks it against the checksum the release
+publishes, and swaps itself for it (`src/main/macUpdate.ts`). That check proves
+the download is the file the release describes; only signing can prove who
+made the release. Version 0.1.0 on the Mac predates this and opens the
+download page instead; update it by hand once.
+
+Two cases still open the download page for you to install by hand: the Linux
+`.deb`, and a Mac copy that is run from the disk image or from the Downloads
+folder instead of from Applications.
 
 ## Releasing
 
