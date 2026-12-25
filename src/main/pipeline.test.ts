@@ -11,6 +11,10 @@ const existsSync = vi.fn<(file: string) => boolean>()
 vi.mock('node:child_process', () => ({ spawn: (...args: unknown[]) => spawn(...args) }))
 vi.mock('node:fs', () => ({ existsSync: (file: string) => existsSync(file) }))
 
+/** `uv` as it is named on the system the tests are running on. */
+const UV = process.platform === 'win32' ? 'uv.exe' : 'uv'
+const isUv = (file: string): boolean => path.basename(file) === UV
+
 /** A pretend running program: write to `stdout`/`stderr`, then `exit(code)`. */
 function fakeChild() {
   const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })
@@ -41,20 +45,20 @@ describe('Pipeline', () => {
   })
 
   it('runs the processor with uv, from the folder it was given', async () => {
-    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    existsSync.mockImplementation(isUv)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
     new Pipeline('/app/pipeline').run(['search', '--query', 'star'], () => undefined)
 
     const [program, args, options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
-    expect(path.basename(program)).toBe('uv')
+    expect(path.basename(program)).toBe(UV)
     expect(args).toEqual(['run', '--project', '/app/pipeline', 'python', '-W', 'ignore', '-m', 'utabako_pipeline', 'search', '--query', 'star'])
     // Run from source, the libraries live in the project's own .venv: nothing to say about where.
     expect(options.env.UV_PROJECT_ENVIRONMENT).toBeUndefined()
   })
 
   it('keeps an installed copy from writing inside itself', async () => {
-    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    existsSync.mockImplementation(isUv)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
     new Pipeline('/Applications/Song Star.app/Contents/Resources/pipeline', '/settings/pipeline-env').run(['info'], () => undefined)
@@ -66,7 +70,7 @@ describe('Pipeline', () => {
   })
 
   it('adds the usual tool folders to the search, since a desktop app gets a bare PATH', async () => {
-    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    existsSync.mockImplementation(isUv)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
     new Pipeline('/app/pipeline').run(['info'], () => undefined)
@@ -90,7 +94,7 @@ describe('Pipeline', () => {
   })
 
   it('hands over what the processor reports and ignores everything else it prints', async () => {
-    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    existsSync.mockImplementation(isUv)
     const { child, exit } = fakeChild()
     spawn.mockReturnValue(child)
     const { Pipeline } = await import('./pipeline')
@@ -106,7 +110,7 @@ describe('Pipeline', () => {
   })
 
   it('fails with the reason the processor gave', async () => {
-    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    existsSync.mockImplementation(isUv)
     const { child, exit } = fakeChild()
     spawn.mockReturnValue(child)
     const { Pipeline } = await import('./pipeline')
@@ -117,7 +121,7 @@ describe('Pipeline', () => {
   })
 
   it('fails with the last thing printed when the processor gave no reason', async () => {
-    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    existsSync.mockImplementation(isUv)
     const { child, exit } = fakeChild()
     spawn.mockReturnValue(child)
     const { Pipeline } = await import('./pipeline')
