@@ -1,22 +1,28 @@
 name: Build and test
 
-# The one description of how the app is checked and packaged.
-#
-# CI runs it on every push and pull request. The Release workflow runs the
-# very same thing before it publishes, so a release is always something that
-# passed these checks, on all three systems.
+# How the app is checked and packaged, on all three systems. CI (ci.yml) runs
+# this on every push and pull request, and publishes what it built as a
+# release when the version is new.
 
 on:
   workflow_call:
     inputs:
-      version:
-        description: A tag like v0.2.0 to build that version. Empty builds the version in package.json.
-        type: string
-        default: ''
       keep-days:
         description: How long the built installers stay downloadable from the run.
         type: number
         default: 5
+    # All optional. With them the macOS build is signed and notarised.
+    secrets:
+      MAC_CERTIFICATE:
+        required: false
+      MAC_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_APP_SPECIFIC_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
 
 permissions:
   contents: read
@@ -78,7 +84,6 @@ jobs:
 
       - name: Package
         env:
-          VERSION_TAG: ${{ inputs.version }}
           # Optional. Without these secrets the installers are built unsigned
           # (see "Releasing" in the README for what people then see).
           MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
@@ -96,11 +101,7 @@ jobs:
               export APPLE_ID="$APPLE_ID_FOR_NOTARIZING" APPLE_APP_SPECIFIC_PASSWORD="$APPLE_PASSWORD_FOR_NOTARIZING" APPLE_TEAM_ID="$APPLE_TEAM_FOR_NOTARIZING"
             fi
           fi
-          version_flag=()
-          if [[ -n "$VERSION_TAG" ]]; then
-            version_flag=("-c.extraMetadata.version=${VERSION_TAG#v}")
-          fi
-          bunx electron-builder --publish never "${version_flag[@]}"
+          bunx electron-builder --publish never
 
       # Starts the packaged app as a new computer would, with nothing else
       # installed, and checks that it works. Linux runners have no screen, so

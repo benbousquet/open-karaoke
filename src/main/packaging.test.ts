@@ -49,6 +49,12 @@ describe('packaging', () => {
     expect(loadConfig().productName).toBe('Song Star')
   })
 
+  it('has a version a release can be made from', () => {
+    // CI releases whatever version is written here, the first time it sees it.
+    // The packager and the updater both need the full three-part form.
+    expect(packageJson.version).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$/)
+  })
+
   it('starts from the file the build writes', () => {
     expect(packageJson.main).toBe('./out/main/index.js')
     expect(loadConfig().files).toContain('out/**')

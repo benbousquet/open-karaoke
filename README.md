@@ -476,26 +476,26 @@ bun run dist        # installers for this computer's system, in dist/
 bun run dist:dir    # the same app as a plain folder, without installers (quicker)
 ```
 
-To publish a release, push a tag that starts with `v`:
+To publish a release, change the version and push to `main`:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+# in package.json:  "version": "0.2.0"
+git commit -am "chore(release): 0.2.0"
+git push
 ```
 
-The [Release workflow](.github/workflows/release.yml) then builds on macOS,
-Windows and Linux, and when all three succeed it creates the GitHub release
-with the installers attached and notes written from the commits since the last
-one. The tag is the version: `v0.2.0` makes Song Star 0.2.0 whatever
-`package.json` says, so there is nothing to edit first. It has to be a full
-three-part version. A tag with a suffix, like `v0.3.0-beta.1`, is published as
-a pre-release, which installed copies do not update to.
+That is all. [CI](.github/workflows/ci.yml) sees a version that has no release
+yet, runs the tests, builds the installers on macOS, Windows and Linux, starts
+each packaged app to check it (see [Tests](#tests)), and when all of that has
+passed on all three systems it publishes those same installers as the GitHub
+release "Song Star 0.2.0", with notes written from the commits since the last
+one. If anything fails, nothing is published; fix it and push again.
 
-Making the release on the GitHub website works as well, provided its tag
-starts with `v`: publishing it creates the tag, the tag starts the workflow,
-and the installers are added to the release you made. Before anything is
-published the release goes through the same checks as every push (see
-[Tests](#tests)); if any of them fails on any system, no release is made.
+A push that leaves the version alone publishes nothing. The version has to be
+a full three-part number. One with a suffix, like `0.3.0-beta.1`, is published
+as a pre-release, which installed copies do not update to. A version counts as
+released once the tag named after it exists (`v0.2.0`), so deleting a release
+and its tag on GitHub and pushing again publishes it afresh.
 
 Each release also carries `latest.yml`, `latest-mac.yml`, `latest-linux.yml`
 and some `.blockmap` files. Those are what installed copies read to find and

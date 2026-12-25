@@ -1,9 +1,18 @@
 name: CI
 
 # Every push to main and every pull request: the tests, then the installers
-# for all three systems are built and each packaged app is started and
-# checked. Nothing is published. The installers can be downloaded from the
-# run for a few days, which is a way to try a change before releasing it.
+# for macOS, Windows and Linux are built and each packaged app is started and
+# checked on its own system.
+#
+# A push to main also releases, when the version is new. The version is the
+# "version" in package.json. If no release of that version exists yet, and
+# everything above passed on all three systems, the installers just built are
+# published as the GitHub release for it. So, to release:
+#
+#     change "version" in package.json, commit ("chore(release): 0.2.0"), push
+#
+# Pushes that leave the version alone publish nothing; their installers can be
+# downloaded from the run for a few days, which is a way to try a change first.
 
 on:
   push:
@@ -12,15 +21,58 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push to a pull request replaces the older run. On main each run is
+  # left to finish, so a release is never stopped half way through.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Decides, before anything is built, whether this run ends in a release.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Is this version new?
+        id: version
+        env:
+          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          release=false
+          if [[ "$ON_MAIN" == true ]]; then
+            # A released version has a tag named after it: v0.2.0 for 0.2.0.
+            if [[ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ]]; then
+              release=true
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          if [[ "$release" == true ]]; then
+            echo "Version $version has not been released: this run will release it if everything passes." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Version $version: nothing to release from this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   build:
-    # No secrets are passed, so these builds are never signed.
+    needs: plan
     uses: ./.github/workflows/build.yml
+    with:
+      keep-days: ${{ needs.plan.outputs.release == 'true' && 30 || 5 }}
+    # The signing secrets (optional: see "Releasing" in the README) are only
+    # handed over for a build that will be released.
+    secrets:
+      MAC_CERTIFICATE: ${{ needs.plan.outputs.release == 'true' && secrets.MAC_CERTIFICATE || '' }}
+      MAC_CERTIFICATE_PASSWORD: ${{ needs.plan.outputs.release == 'true' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+      APPLE_ID: ${{ needs.plan.outputs.release == 'true' && secrets.APPLE_ID || '' }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ needs.plan.outputs.release == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+      APPLE_TEAM_ID: ${{ needs.plan.outputs.release == 'true' && secrets.APPLE_TEAM_ID || '' }}
 
   # Commit messages follow Conventional Commits ("fix: …", "feat(remote): …"),
   # so the history and the release notes read the same way throughout. Only
@@ -46,3 +98,39 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: node scripts/check-commit-message.mjs --title "$TITLE"
+
+  release:
+    name: Release ${{ needs.plan.outputs.version }}
+    needs: [plan, build, commits] # everything, on all three systems
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The very installers that were just built and tried, not a second build.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          ls -l dist
+          tag="v$VERSION"
+          flags=()
+          # 1.0.0-beta.1 and the like are marked as pre-releases, which installed copies do not update to.
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # An earlier attempt got as far as making the release: finish it.
+            gh release upload "$tag" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --draft=false --repo "$GITHUB_REPOSITORY"
+          else
+            # Creates the tag on the commit that was built, then the release with its installers.
+            gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Song Star $VERSION" --generate-notes "${flags[@]}"
+          fi
+          echo "Released [Song Star $VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
