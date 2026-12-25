@@ -557,3 +557,28 @@ every pull request: the tests, then the installers for macOS, Windows and
 Linux are built and each packaged app is started and checked on its own
 system. The installers from a run can be downloaded from it for five days,
 which is a way to try a change before releasing it.
+
+## Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org): the
+first line says what kind of change it is, optionally which part of the app,
+then what changed.
+
+```
+fix(remote): keep the queue in order after a reconnect
+feat: sing in any key
+ci: build the installers on every push
+```
+
+The kinds are `feat` (something new for people using the app), `fix`, `docs`,
+`style`, `refactor`, `perf`, `test`, `build` (packaging and dependencies),
+`ci`, `chore` and `revert`. Add `!` before the colon for a change that breaks
+something people rely on. Keep the first line to 100 characters.
+
+CI checks every commit a push or pull request adds, and a pull request's
+title, with [`scripts/check-commit-message.mjs`](scripts/check-commit-message.mjs).
+To check before pushing:
+
+```bash
+node scripts/check-commit-message.mjs --range origin/main..HEAD
+```

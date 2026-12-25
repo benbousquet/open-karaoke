@@ -21,3 +21,28 @@ jobs:
   build:
     # No secrets are passed, so these builds are never signed.
     uses: ./.github/workflows/build.yml
+
+  # Commit messages follow Conventional Commits ("fix: …", "feat(remote): …"),
+  # so the history and the release notes read the same way throughout. Only
+  # the commits a push or pull request adds are checked, never older ones.
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, to see which commits are new
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Check the new commits
+        env:
+          FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TO: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/check-commit-message.mjs --range "$FROM..$TO"
+
+      # A pull request merged by squashing becomes one commit named after its title.
+      - name: Check the pull request's title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-commit-message.mjs --title "$TITLE"
