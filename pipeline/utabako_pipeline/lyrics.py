@@ -1,0 +1,496 @@
+"""Finding lyrics and giving every word a start time.
+
+Three sources of timing, best first:
+
+1. Looked-up lyrics that already carry a time per line (LRC format), with
+   Whisper placing the words inside each line.
+2. Looked-up plain lyrics, with Whisper placing everything.
+3. No lyrics found: Whisper transcribes the vocal track itself.
+
+When Whisper disagrees with a line's known start time, or isn't available,
+words are spread evenly across the part of the line where someone is singing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .download import USER_AGENT
+
+LRCLIB = "https://lrclib.net/api"
+WHISPER_MODEL = os.environ.get("UTABAKO_WHISPER_MODEL", "small")
+
+# A looked-up recording must match the video's length this closely for its
+# line times to be trusted. Music videos often have intros the album cut lacks.
+SYNC_DURATION_TOLERANCE = 2.5
+# How far Whisper may place a line from its known start before we overrule it.
+ALIGN_TRUST_SECONDS = 1.2
+
+Span = tuple[float, float]
+
+
+@dataclass
+class Word:
+    start: float
+    duration: float
+    text: str
+
+    def to_json(self) -> dict:
+        return {"t": round(self.start, 3), "d": round(max(self.duration, 0.0), 3), "text": self.text}
+
+
+@dataclass
+class Line:
+    words: list[Word]
+
+    @property
+    def start(self) -> float:
+        return self.words[0].start
+
+    @property
+    def end(self) -> float:
+        last = self.words[-1]
+        return last.start + last.duration
+
+    def to_json(self) -> dict:
+        return {
+            "start": round(self.start, 3),
+            "end": round(self.end, 3),
+            "words": [w.to_json() for w in self.words],
+        }
+
+
+@dataclass
+class Found:
+    """What the lyrics lookup returned."""
+
+    lines: list[str]
+    starts: list[float] | None = None  # one per line when timing is trusted
+    bounds: list[float] = field(default_factory=list)  # every timestamp, incl. blank lines
+    # The database's line times as given, and whether its recording is the
+    # same length as ours. `starts` and `bounds` are settled from these once
+    # we know how the two recordings line up (see `settle_line_times`).
+    raw_starts: list[float] | None = None
+    raw_bounds: list[float] = field(default_factory=list)
+    same_length: bool = False
+    # The database's own names for the song, set only when the recording's
+    # length matches ours closely enough to be sure it is the same song.
+    title: str | None = None
+    artist: str | None = None
+
+
+# ---------------------------------------------------------------- text helpers
+
+_CJK = r"\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af"
+_UNIT = re.compile(rf"[{_CJK}][^\w\s{_CJK}]*\s*|[^\s{_CJK}]+\s*")
+_LRC_TAG = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
+
+
+def split_units(text: str) -> list[str]:
+    """Split a lyric line into the pieces that light up one at a time.
+
+    Words for spaced languages, single characters for Japanese, Chinese and
+    Korean. Trailing spaces and punctuation stay attached to their piece.
+    """
+    return _UNIT.findall(text.strip())
+
+
+def guess_language(lines: list[str]) -> str | None:
+    text = "".join(lines)
+    if re.search(r"[\u3040-\u30ff]", text):
+        return "ja"
+    if re.search(r"[\uac00-\ud7af]", text):
+        return "ko"
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return "zh"
+    return None
+
+
+def parse_lrc(text: str) -> list[tuple[float, str]]:
+    """Parse LRC text into (seconds, line) pairs, sorted by time."""
+    entries: list[tuple[float, str]] = []
+    for raw in text.splitlines():
+        tags = list(_LRC_TAG.finditer(raw))
+        if not tags:
+            continue
+        content = raw[tags[-1].end() :].strip()
+        for tag in tags:
+            seconds = int(tag.group(1)) * 60 + float(tag.group(2).replace(":", "."))
+            entries.append((seconds, content))
+    return sorted(entries, key=lambda e: e[0])
+
+
+# ---------------------------------------------------------------- lookup
+
+def _get_json(path: str, params: dict[str, str]):
+    url = f"{LRCLIB}/{path}?{urllib.parse.urlencode(params)}"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+def choose_record(records: list[dict], duration: float | None) -> dict | None:
+    """Pick the best lookup result: timed lyrics of the right length win."""
+
+    def rank(record: dict) -> tuple:
+        gap = abs((record.get("duration") or 0) - duration) if duration else 0.0
+        timed = bool(record.get("syncedLyrics")) and gap <= SYNC_DURATION_TOLERANCE
+        has_text = bool(record.get("syncedLyrics") or record.get("plainLyrics"))
+        return (not has_text, not timed, gap)
+
+    usable = [r for r in records if r and not r.get("instrumental")]
+    return min(usable, key=rank) if usable else None
+
+
+def lookup(title: str, artist: str, duration: float | None) -> Found | None:
+    """Search LRCLIB (a free, open lyrics database) for this song.
+
+    Video titles are ambiguous ("Artist - Song" or "Song - Artist"?), so we
+    ask a few different ways and stop at the first that returns anything.
+    """
+    attempts: list[tuple[str, dict[str, str]]] = []
+    if duration and artist:
+        attempts.append(("get", {"track_name": title, "artist_name": artist, "duration": str(round(duration))}))
+    if artist:
+        attempts.append(("search", {"track_name": title, "artist_name": artist}))
+        attempts.append(("search", {"track_name": artist, "artist_name": title}))
+    attempts.append(("search", {"q": f"{title} {artist}".strip()}))
+    attempts.append(("search", {"track_name": title}))
+
+    record = None
+    try:
+        for path, params in attempts:
+            answer = _get_json(path, params)
+            records = answer if isinstance(answer, list) else [answer] if answer else []
+            record = choose_record(records, duration)
+            if record:
+                break
+    except Exception:
+        return None
+    if not record:
+        return None
+
+    gap = abs((record.get("duration") or 0) - duration) if duration else 0.0
+    same_recording = bool(duration) and gap <= SYNC_DURATION_TOLERANCE
+    names = {"title": record.get("trackName"), "artist": record.get("artistName")} if same_recording else {}
+
+    if record.get("syncedLyrics"):
+        entries = parse_lrc(record["syncedLyrics"])
+        sung = [(t, text) for t, text in entries if text]
+        if sung:
+            trusted = same_recording or not duration
+            return Found(
+                lines=[text for _, text in sung],
+                starts=[t for t, _ in sung] if trusted else None,
+                bounds=[t for t, _ in entries] if trusted else [],
+                raw_starts=[t for t, _ in sung],
+                raw_bounds=[t for t, _ in entries],
+                same_length=trusted,
+                **names,
+            )
+    plain = [line.strip() for line in (record.get("plainLyrics") or "").splitlines() if line.strip()]
+    return Found(lines=plain, **names) if plain else None
+
+
+# ---------------------------------------------------------------- timing without Whisper
+
+def sung_end(start: float, limit: float, spans: list[Span]) -> float:
+    """Where singing stops inside the window [start, limit)."""
+    end = None
+    for span_start, span_end in spans:
+        if span_end <= start or span_start >= limit:
+            continue
+        end = min(span_end, limit) if end is None else max(end, min(span_end, limit))
+    if end is None or end - start < 0.4:
+        end = limit
+    return min(end, start + 20.0)
+
+
+def spread_words(text: str, start: float, end: float) -> list[Word]:
+    """Share a line's time between its pieces, longer pieces getting more."""
+    units = split_units(text)
+    if not units:
+        return []
+    weights = [max(len(u.strip()), 1) for u in units]
+    total = sum(weights)
+    span = max(end - start, 0.05 * len(units))
+    words, cursor = [], start
+    for unit, weight in zip(units, weights):
+        length = span * weight / total
+        words.append(Word(cursor, length, unit))
+        cursor += length
+    return words
+
+
+# ---------------------------------------------------------------- Whisper
+
+def _load_audio(vocals_wav: Path):
+    import librosa
+
+    audio, _ = librosa.load(str(vocals_wav), sr=16000, mono=True)
+    return audio
+
+
+def _load_model():
+    import stable_whisper
+
+    return stable_whisper.load_model(WHISPER_MODEL, device="cpu")
+
+
+def _detect_language(model, audio, spans: list[Span]) -> str:
+    """Ask Whisper what language is sung, listening from the first vocal entry."""
+    try:
+        import torch
+        import whisper
+
+        offset = int(max(spans[0][0] - 1.0, 0) * 16000) if spans else 0
+        clip = whisper.pad_or_trim(torch.from_numpy(audio[offset:]))
+        mel = whisper.log_mel_spectrogram(clip, n_mels=model.dims.n_mels)
+        _, probabilities = model.detect_language(mel)
+        return max(probabilities, key=probabilities.get)
+    except Exception:
+        return "en"
+
+
+def _display_words(timed) -> list[Word]:
+    """Convert Whisper's ' word' (space in front) to 'word ' (space behind)."""
+    words: list[Word] = []
+    for index, item in enumerate(timed):
+        text = item.word.strip()
+        if not text:
+            continue
+        following = timed[index + 1].word if index + 1 < len(timed) else ""
+        if following.startswith(" "):
+            text += " "
+        words.append(Word(float(item.start), float(item.end) - float(item.start), text))
+    return words
+
+
+def assign_words_to_lines(lines: list[str], timed: list) -> list[list]:
+    """Deal a flat list of timed words back out to the lines they came from.
+
+    Counts visible characters, so it works even if the aligner merged or split
+    lines differently than the lyrics sheet did.
+    """
+    groups: list[list] = []
+    cursor = 0
+    for line in lines:
+        target = len(re.sub(r"\s", "", line))
+        taken, count = [], 0
+        while cursor < len(timed) and count < target:
+            word = timed[cursor]
+            count += len(re.sub(r"\s", "", word.word))
+            taken.append(word)
+            cursor += 1
+        groups.append(taken)
+    return groups
+
+
+def _well_timed(words: list[Word]) -> bool:
+    """Whisper marks words it could not place with near-zero length."""
+    if not words:
+        return False
+    stuck = sum(1 for w in words if w.duration < 0.02)
+    return stuck / len(words) < 0.4
+
+
+def align(vocals_wav: Path, lines: list[str], language: str | None, spans: list[Span]):
+    """Place known lyrics onto the vocal track. Returns (per-line words, language)."""
+    model = _load_model()
+    audio = _load_audio(vocals_wav)
+    language = language or _detect_language(model, audio, spans)
+    result = model.align(audio, "\n".join(lines), language=language, original_split=True, verbose=None)
+    groups = assign_words_to_lines(lines, result.all_words())
+    return [_display_words(group) for group in groups], language
+
+
+def transcribe(vocals_wav: Path, spans: list[Span]) -> tuple[list[Line], str]:
+    """Last resort: have Whisper write the lyrics down itself."""
+    model = _load_model()
+    audio = _load_audio(vocals_wav)
+    language = _detect_language(model, audio, spans)
+    result = model.transcribe(audio, language=language, vad=False, verbose=None)
+    lines = []
+    for segment in result.segments:
+        words = _display_words(segment.words)
+        if words:
+            lines.append(Line(words))
+    return lines, language
+
+
+# ---------------------------------------------------------------- putting it together
+
+# Whisper tends to place a line a little after a person would mark it.
+WHISPER_LATENESS = 0.15
+# Offsets smaller than this are left alone: the hand timing is better than our estimate.
+MIN_OFFSET_SECONDS = 0.3
+# The per-line offsets must agree this closely for one overall offset to be believed.
+MAX_OFFSET_SPREAD = 0.6
+# No single word is shown as lasting longer than this.
+MAX_WORD_SECONDS = 4.0
+
+
+def settle_line_times(found: Found, aligned: list[list[Word]] | None) -> float | None:
+    """Work out how the database's timing lines up with this recording.
+
+    The database was timed against one particular recording. A music video of
+    the same song often starts a second or more later, or has a longer intro,
+    so every line would be early by the same amount. Whisper's alignment does
+    not depend on the database's times, so comparing the two line by line
+    reveals that offset: if most lines agree on it, all the database times
+    are shifted by it. Returns the shift applied, or None if nothing was learnt.
+    """
+    if found.raw_starts is None:
+        return None
+    deltas = sorted(
+        placed[0].start - raw
+        for raw, placed in zip(found.raw_starts, aligned or [])
+        if _well_timed(placed)
+    )
+    if len(deltas) >= max(4, 0.4 * len(found.lines)):
+        offset = deltas[len(deltas) // 2]
+        spread = sorted(abs(d - offset) for d in deltas)[len(deltas) // 2]
+        if spread <= MAX_OFFSET_SPREAD:
+            shift = offset - WHISPER_LATENESS
+            if abs(shift) < MIN_OFFSET_SECONDS:
+                shift = 0.0
+            found.starts = [t + shift for t in found.raw_starts]
+            found.bounds = [t + shift for t in found.raw_bounds]
+            return shift
+    # Alignment told us nothing reliable: use the times as given only if the
+    # two recordings are at least the same length.
+    found.starts = list(found.raw_starts) if found.same_length else None
+    found.bounds = list(found.raw_bounds) if found.same_length else []
+    return None
+
+
+MIN_WORD_SECONDS = 0.1
+# With no better information, a word is given at most this long.
+SPREAD_SECONDS_PER_UNIT = 0.7
+
+
+def fit_to_slot(words: list[Word], start: float, limit: float) -> list[Word]:
+    """Pin an aligned line to its known start and keep it inside its slot.
+
+    Hand-timed line starts are reliable to a tenth of a second; Whisper's are
+    not, especially over backing vocals. So the whole line is slid to begin at
+    the known time, keeping Whisper's judgement of how the words sit relative
+    to each other. If the line then runs past the start of the next line it
+    is squeezed to fit, and no word is left with zero length.
+    """
+    shift = start - words[0].start
+    moved = [Word(w.start + shift, w.duration, w.text) for w in words]
+    end = moved[-1].start + moved[-1].duration
+    room = max(limit - 0.05 - start, MIN_WORD_SECONDS * len(moved))
+    scale = min(1.0, room / max(end - start, 1e-6))
+    fitted = []
+    for index, word in enumerate(moved):
+        begin = start + (word.start - start) * scale
+        following = start + (moved[index + 1].start - start) * scale if index + 1 < len(moved) else start + room
+        length = min(max(word.duration * scale, MIN_WORD_SECONDS), max(following - begin, MIN_WORD_SECONDS), MAX_WORD_SECONDS)
+        fitted.append(Word(begin, length, word.text))
+    return fitted
+
+
+def merge_timing(
+    found: Found,
+    aligned: list[list[Word]] | None,
+    spans: list[Span],
+    duration: float,
+) -> list[Line]:
+    """Combine looked-up line times with Whisper's word times, line by line."""
+    lines: list[Line] = []
+    bounds = sorted(found.bounds)
+    for index, text in enumerate(found.lines):
+        placed = aligned[index] if aligned and index < len(aligned) else []
+        good = _well_timed(placed)
+
+        if found.starts is None:
+            if good:
+                lines.append(Line(placed))
+            continue
+
+        start = found.starts[index]
+        limit = next((b for b in bounds if b > start + 0.05), duration)
+        if good and abs(placed[0].start - start) <= ALIGN_TRUST_SECONDS:
+            words = fit_to_slot(placed, start, limit)
+        else:
+            # Spread the words over the singing, but never slower than a
+            # steady pace: backing vocals after a line must not stretch it.
+            units = max(len(split_units(text)), 1)
+            end = min(sung_end(start, limit, spans), start + units * SPREAD_SECONDS_PER_UNIT)
+            words = spread_words(text, start, end)
+        if words:
+            lines.append(Line(words))
+    return sorted(lines, key=lambda line: line.start)
+
+
+def build(
+    vocals_wav: Path,
+    title: str,
+    artist: str,
+    duration: float,
+    spans: list[Span],
+    on_progress,
+    use_whisper: bool = True,
+) -> dict:
+    """Produce the lyrics section of a song file."""
+    on_progress(0.02, "Looking up lyrics")
+    found = lookup(title, artist, duration)
+    lines: list[Line] = []
+    source, language = "none", None
+
+    if found:
+        language = guess_language(found.lines)
+        aligned = None
+        if use_whisper:
+            on_progress(0.15, "Timing each word")
+            try:
+                aligned, language = align(vocals_wav, found.lines, language, spans)
+            except Exception as error:  # fall back to even spacing
+                print(f"word alignment unavailable: {error}")
+        shift = settle_line_times(found, aligned)
+        if shift:
+            print(f"lyrics database is {shift:+.2f} s off this recording; all lines shifted")
+        lines = merge_timing(found, aligned, spans, duration)
+        timed = "timed" if found.starts else "plain"
+        source = f"lookup-{timed}" + ("+aligned" if aligned else "")
+
+    if not lines and use_whisper:
+        on_progress(0.3, "No lyrics found, transcribing")
+        try:
+            lines, language = transcribe(vocals_wav, spans)
+            source = "transcribed"
+        except Exception as error:
+            print(f"transcription failed: {error}")
+
+    result_lines = [line.to_json() for line in lines]
+    has_furigana = False
+    try:
+        from . import furigana
+
+        has_furigana = furigana.add_to_lyrics({"lines": result_lines})
+    except Exception as error:  # lyrics without furigana are still lyrics
+        print(f"furigana unavailable: {error}")
+
+    on_progress(1.0, None)
+    return {
+        "source": source,
+        "language": language,
+        "furigana": has_furigana,
+        "lines": result_lines,
+        "matchedTitle": found.title if found else None,
+        "matchedArtist": found.artist if found else None,
+    }

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Utabako interface directions</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; background: #101014; color: #f2f2f5; font: 14px/1.45 -apple-system, 'Hiragino Sans', system-ui, sans-serif; }
+      h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.02em; }
+      .lead { margin: 0 0 26px; color: #a1a1a6; max-width: 70ch; }
+      .option { margin-bottom: 34px; }
+      .option h2 { margin: 0 0 2px; font-size: 18px; }
+      .option p { margin: 0 0 12px; color: #a1a1a6; max-width: 80ch; }
+      .frames { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+
+      /* ---- shared skeleton of the two mock screens; each direction restyles it */
+      .desk { width: 760px; height: 430px; border-radius: 12px; overflow: hidden; display: grid; grid-template-columns: 150px 1fr 200px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font); box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+      .rail, .queue { padding: 16px 12px; background: var(--side); position: relative; }
+      .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; margin-bottom: 16px; font-family: var(--display); }
+      .mark { width: 26px; height: 26px; display: grid; place-items: center; border-radius: var(--r-s); background: var(--accent-bg); color: var(--on-accent); font-size: 14px; }
+      .nav { padding: 7px 9px; border-radius: var(--r-s); color: var(--dim); margin-bottom: 3px; }
+      .nav.on { background: var(--nav-on); color: var(--text); }
+      .main { padding: 18px; position: relative; }
+      .main h3 { margin: 0 0 12px; font: 800 24px var(--display); letter-spacing: -0.02em; color: var(--title); }
+      .row { display: flex; align-items: center; gap: 10px; padding: 8px; margin-bottom: 7px; border-radius: var(--r-m); background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); }
+      .art { width: 54px; height: 31px; border-radius: var(--r-s); background: var(--art); flex: none; }
+      .row b { display: block; font-size: 13px; }
+      .row small { color: var(--dim); font-size: 11px; }
+      .grow { flex: 1; min-width: 0; }
+      .btn { padding: 5px 11px; border-radius: var(--r-s); font-size: 11.5px; font-weight: 700; background: var(--btn); color: var(--text); border: var(--btn-border); box-shadow: var(--btn-shadow); }
+      .btn.go { background: var(--accent-bg); color: var(--on-accent); }
+      .queue h4 { margin: 0 0 10px; font: 800 14px var(--display); }
+      .who { display: flex; align-items: center; gap: 8px; padding: 7px; margin-bottom: 6px; border-radius: var(--r-m); background: var(--card); border: var(--card-border); font-size: 12px; }
+      .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 11px; color: #1a1a1e; flex: none; }
+      .start { position: absolute; left: 12px; right: 12px; bottom: 14px; text-align: center; padding: 10px; border-radius: var(--r-m); font-weight: 800; background: var(--accent-bg); color: var(--on-accent); border: var(--btn-border); box-shadow: var(--btn-shadow); }
+
+      .phone { width: 220px; height: 430px; border-radius: 26px; overflow: hidden; padding: 16px 12px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font); box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+      .deck { padding: 10px; border-radius: var(--r-l); background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); margin-bottom: 9px; position: relative; }
+      .deck small { color: var(--dim); font-size: 10px; }
+      .deck b { display: block; font-size: 13px; margin-bottom: 8px; }
+      .keys { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 5px; }
+      .key { height: 34px; border-radius: var(--r-s); background: var(--btn); border: var(--btn-border); display: grid; place-items: center; font-size: 11px; }
+      .key.go { background: var(--accent-bg); color: var(--on-accent); box-shadow: var(--btn-shadow); }
+      .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .tile { height: 84px; padding: 9px; border-radius: var(--r-l); background: var(--card); border: var(--card-border); box-shadow: var(--card-shadow); display: grid; align-content: space-between; font-size: 12px; font-weight: 700; position: relative; }
+      .glyph { width: 28px; height: 28px; border-radius: var(--r-s); display: grid; place-items: center; color: #fff; font-size: 14px; }
+
+      /* ============ A. Night Sky: the galaxy carried through the whole app ============ */
+      .a { --font: -apple-system, 'Hiragino Sans', sans-serif; --display: 'SF Pro Rounded', ui-rounded, -apple-system, sans-serif; --text: #f4f1ff; --dim: #a9a3d6; --title: #fff;
+        --bg: radial-gradient(60% 50% at 80% 20%, rgba(118,62,230,.55), transparent 70%), radial-gradient(50% 50% at 10% 90%, rgba(40,112,255,.4), transparent 70%), radial-gradient(40% 40% at 60% 100%, rgba(255,64,150,.3), transparent 70%), #07051a;
+        --side: rgba(20,14,52,.55); --card: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.04)); --card-border: 1px solid rgba(255,255,255,.14); --card-shadow: 0 8px 22px -12px rgba(120,80,255,.9);
+        --btn: rgba(255,255,255,.12); --btn-border: 0; --btn-shadow: 0 6px 18px -6px rgba(255,190,60,.9); --accent-bg: linear-gradient(180deg, #ffe07a, #ffb01f); --on-accent: #2a1a00; --nav-on: rgba(255,255,255,.14);
+        --art: linear-gradient(140deg, #4b3fa8, #b03a7c); --r-s: 8px; --r-m: 12px; --r-l: 16px; }
+      .a .desk::before, .a .phone::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .8;
+        background: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 62%, #fff, transparent), radial-gradient(1.5px 1.5px at 44% 30%, #ffe9c4, transparent), radial-gradient(1px 1px at 58% 78%, #fff, transparent), radial-gradient(1px 1px at 71% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 86% 52%, #cfe0ff, transparent), radial-gradient(1px 1px at 93% 86%, #fff, transparent), radial-gradient(1px 1px at 6% 80%, #fff, transparent); }
+      .a .row, .a .who, .a .deck, .a .tile { backdrop-filter: blur(8px); }
+
+      /* ============ B. Arcade: chunky, loud, playful ============ */
+      .b { --font: 'Avenir Next', 'Hiragino Sans', sans-serif; --display: 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', sans-serif; --text: #fff; --dim: #b9c4ff; --title: #ffe23f;
+        --bg: #1b1f6b; --side: #141752; --card: #2a30a0; --card-border: 3px solid #0b0d33; --card-shadow: 4px 4px 0 #0b0d33;
+        --btn: #3a42c8; --btn-border: 3px solid #0b0d33; --btn-shadow: 3px 3px 0 #0b0d33; --accent-bg: #ff3d8b; --on-accent: #fff; --nav-on: #ff3d8b;
+        --art: repeating-linear-gradient(45deg, #19e6ff 0 6px, #1b1f6b 6px 12px); --r-s: 9px; --r-m: 12px; --r-l: 16px; }
+      .b .desk, .b .phone { background-image: radial-gradient(#2c33a8 2px, transparent 2px); background-size: 18px 18px; }
+      .b .main h3 { text-shadow: 3px 3px 0 #0b0d33; font-size: 28px; }
+      .b .btn.go, .b .start, .b .key.go { background: #ffe23f; color: #0b0d33; }
+      .b .nav.on { border: 3px solid #0b0d33; box-shadow: 3px 3px 0 #0b0d33; font-weight: 800; }
+
+      /* ============ C. Stage Door: a warm old theatre ============ */
+      .c { --font: 'Avenir Next', 'Hiragino Mincho ProN', sans-serif; --display: 'Bodoni 72', Didot, 'Hiragino Mincho ProN', serif; --text: #f7ecd8; --dim: #c9a98a; --title: #ffd98a;
+        --bg: radial-gradient(80% 60% at 50% -10%, rgba(255,190,90,.28), transparent 70%), linear-gradient(180deg, #2a0d12, #14070a);
+        --side: linear-gradient(90deg, #4a0f1a, #31090f); --card: linear-gradient(180deg, #3a141a, #2a0e13); --card-border: 1px solid rgba(255,205,130,.35); --card-shadow: 0 6px 16px -8px rgba(0,0,0,.9);
+        --btn: transparent; --btn-border: 1px solid rgba(255,205,130,.55); --btn-shadow: 0 0 16px -4px rgba(255,190,90,.8); --accent-bg: linear-gradient(180deg, #ffe2a0, #e0a03a); --on-accent: #2a1203; --nav-on: rgba(255,205,130,.16);
+        --art: linear-gradient(140deg, #7a1e2b, #e0a03a); --r-s: 3px; --r-m: 4px; --r-l: 6px; }
+      .c .main h3 { font-style: italic; font-size: 30px; letter-spacing: 0; }
+      .c .main::before, .c .deck::before { content: ''; position: absolute; left: 14px; right: 14px; top: 6px; height: 5px;
+        background: radial-gradient(circle, #ffe2a0 0 2px, transparent 2.5px) 0 0 / 14px 5px repeat-x; filter: drop-shadow(0 0 3px #ffbe5a); }
+      .c .deck { padding-top: 16px; }
+      .c .who, .c .row { border-left: 4px solid #e0a03a; }
+      .c .rail { box-shadow: inset -8px 0 14px -8px rgba(0,0,0,.8); }
+    </style>
+  </head>
+  <body>
+    <h1>Three directions for the rest of Utabako</h1>
+    <p class="lead">Each shows the desktop library with the queue, and the phone remote. Song names here are made up. The singing screen and the Galaxy results screen stay as they are; whichever you choose, I'll bring its colours and shapes to them too.</p>
+
+    <script>
+      // One mock, rendered three times with a different style class.
+      const SONGS = [['Harbour Lanterns', 'The Tide Pools', '3:42'], ['Paper Moonlight', 'Aoi Station', '4:05'], ['Last Train Home', 'Night Ferry', '3:18'], ['Summer in the Arcade', 'Coin Slot', '2:57']]
+      const QUEUE = [['M', 'Harbour Lanterns', 'Mika', '#8af0d0'], ['R', 'Paper Moonlight', 'Ren', '#ffb37a'], ['A', 'Last Train Home', 'Aoi', '#ffd35c']]
+      const TILES = [['♪', 'Songs', '#ff4d7d'], ['⌕', 'Find new', '#3f8cff'], ['≡', 'Queue', '#2fc9a5'], ['♥', 'My picks', '#ff8a3d'], ['◉', 'Sound', '#8a5cff'], ['●', 'Microphone', '#d9b61f']]
+      const OPTIONS = [
+        ['a', 'A. Night Sky', 'The Galaxy results screen carried through the whole app: deep space behind frosted glass, a scatter of stars, gold for the things you press. Calm, glowing, a little magical.'],
+        ['b', 'B. Arcade', 'Chunky and loud: thick outlines, hard shadows, blocks of bright colour on a dotted navy. Feels like a game cabinet and reads well from across a room.'],
+        ['c', 'C. Stage Door', 'A warm old theatre: velvet reds, brass edges, a row of marquee bulbs and an italic display face. Dressed-up and nostalgic.'],
+      ]
+      for (const [cls, name, text] of OPTIONS) {
+        const section = document.createElement('section')
+        section.className = `option ${cls}`
+        section.innerHTML = `
+          <h2>${name}</h2><p>${text}</p>
+          <div class="frames">
+            <div class="desk">
+              <div class="rail"><div class="brand"><span class="mark">歌</span>Utabako</div><div class="nav">Find songs</div><div class="nav on">Library</div></div>
+              <div class="main"><h3>Library</h3>${SONGS.map(([title, artist, length]) => `<div class="row"><div class="art"></div><div class="grow"><b>${title}</b><small>${artist}</small></div><small>${length}</small><span class="btn">Queue</span><span class="btn go">Sing now</span></div>`).join('')}</div>
+              <div class="queue"><h4>Up next</h4>${QUEUE.map(([initial, title, singer, color]) => `<div class="who"><span class="dot" style="background:${color}">${initial}</span><div><b>${title}</b><br><small style="color:var(--dim)">${singer}</small></div></div>`).join('')}<div class="start">Start singing</div></div>
+            </div>
+            <div class="phone">
+              <div class="brand"><span class="mark">歌</span>Utabako</div>
+              <div class="deck"><small>Now singing</small><b>Mika with Harbour Lanterns</b><div class="keys"><span class="key">↺</span><span class="key go">❚❚</span><span class="key">■</span><span class="key">▶|</span></div></div>
+              <div class="tiles">${TILES.map(([glyph, label, color]) => `<div class="tile"><span class="glyph" style="background:${color}">${glyph}</span>${label}</div>`).join('')}</div>
+            </div>
+          </div>`
+        document.body.append(section)
+      }
+    </script>
+  </body>
+</html>

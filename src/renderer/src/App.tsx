@@ -1,0 +1,188 @@
+import { DEFAULT_SCORING } from '@shared/scoring'
+import { t } from '@shared/i18n'
+import { useLanguage } from './useLanguage'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { AppState, LoadedSong } from '@shared/types'
+import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
+import { GearIcon, LibraryIcon, StarIcon } from './icons'
+import { Sky } from './Sky'
+import { Stage } from './stage/Stage'
+import { FindSongs, type FindSongsHandle } from './views/FindSongs'
+import { LibraryView } from './views/LibraryView'
+import { MicSetup } from './views/MicSetup'
+import { QueuePanel } from './views/QueuePanel'
+import { SettingsView } from './views/SettingsView'
+
+type View = 'songs' | 'settings'
+
+const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
+
+export function App() {
+  const [state, setState] = useState<AppState>(EMPTY)
+  const [view, setView] = useState<View>('songs')
+  const [singer, setSinger] = useState(() => localStorage.getItem('singer') ?? '')
+  const [song, setSong] = useState<LoadedSong | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [micSetup, setMicSetup] = useState(false)
+  const browser = useRef<FindSongsHandle>(null)
+  // The YouTube browser opens from the Songs page, and keeps its place once opened.
+  const [browsing, setBrowsing] = useState(false)
+  const [browserOpened, setBrowserOpened] = useState(false)
+  const language = useLanguage() // re-renders every screen when the language changes
+
+  useEffect(() => {
+    void window.utabako.getState().then(setState)
+    return window.utabako.onState(setState)
+  }, [])
+
+  useEffect(() => localStorage.setItem('singer', singer), [singer])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 4000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  /** Run an action and show its error, if any, as a notice. */
+  const attempt = useCallback(async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await action()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      setNotice(message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      return undefined
+    }
+  }, [])
+
+  const openStage = useCallback((loaded: LoadedSong | null | undefined) => {
+    if (!loaded) return
+    browser.current?.pausePlayback()
+    setSong(loaded)
+  }, [])
+
+  const startNext = useCallback(async () => {
+    const loaded = await attempt(() => window.utabako.startNext())
+    if (loaded === null) setNotice(t('notice.nothingReady'))
+    openStage(loaded)
+    return Boolean(loaded)
+  }, [attempt, openStage])
+
+  const singNow = useCallback(
+    async (songId: string) => openStage(await attempt(() => window.utabako.singNow(songId, singer))),
+    [attempt, openStage, singer],
+  )
+
+  const closeStage = useCallback(() => {
+    setSong(null)
+    void window.utabako.finishSong()
+  }, [])
+
+  // "Next singer" on a phone remote works whether or not a song is on.
+  // (`?.` because a window left open across an update may have an older bridge without it.)
+  useEffect(() => window.utabako.onRemoteCommand?.((command) => command === 'next' && void startNext()), [startNext])
+
+  // Tell the main process (and through it, tablets) which microphones there are
+  // and which is in use; and switch when a tablet picks another.
+  useEffect(() => {
+    const report = () => void listMics().then((mics) => window.utabako.reportMics?.(mics, loadMicDevices()))
+    report()
+    navigator.mediaDevices.addEventListener('devicechange', report)
+    window.addEventListener(MIC_CHANGED, report)
+    const stop = window.utabako.onMicSelect?.((deviceIds) => chooseMics(deviceIds))
+    return () => {
+      navigator.mediaDevices.removeEventListener('devicechange', report)
+      window.removeEventListener(MIC_CHANGED, report)
+      stop?.()
+    }
+  }, [])
+
+  const readyCount = state.queue.filter((item) => item.status === 'ready').length
+
+  return (
+    <div className="app">
+      <Sky />
+      <nav className="rail">
+        <div className="brand">
+          <span className="brand-mark">
+            <StarIcon />
+          </span>
+          <span className="brand-name">Song Star</span>
+        </div>
+        <button
+          className="rail-link"
+          aria-current={view === 'songs' ? 'page' : undefined}
+          onClick={() => {
+            setView('songs')
+            setBrowsing(false)
+          }}
+        >
+          <LibraryIcon />
+          {t('nav.songs')}
+          <span className="count">{state.library.length}</span>
+        </button>
+        <div className="rail-space" />
+        {state.jobs.length > 0 && (
+          <div className="rail-jobs">
+            <span className="spinner" />
+            {state.jobs.length === 1 ? t('jobs.one') : t('jobs.many', { n: state.jobs.length })}
+          </div>
+        )}
+        <button className="rail-link" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>
+          <GearIcon />
+          {t('nav.settings')}
+        </button>
+      </nav>
+
+      <main className="main">
+        <div className="view" hidden={view !== 'songs' || browsing}>
+          <LibraryView
+            state={state}
+            singer={singer}
+            attempt={attempt}
+            onSing={singNow}
+            onNotice={setNotice}
+            onBrowse={() => {
+              setBrowserOpened(true)
+              setBrowsing(true)
+            }}
+          />
+        </div>
+        {browserOpened && (
+          <div className="view" hidden={view !== 'songs' || !browsing}>
+            <FindSongs ref={browser} singer={singer} attempt={attempt} onAdded={setNotice} onBack={() => setBrowsing(false)} />
+          </div>
+        )}
+        <div className="view" hidden={view !== 'settings'} data-language={language}>
+          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} onMicSetup={() => setMicSetup(true)} />
+        </div>
+      </main>
+
+      <QueuePanel state={state} singer={singer} onSinger={setSinger} readyCount={readyCount} onStart={startNext} onMicSetup={() => setMicSetup(true)} />
+
+      {micSetup && <MicSetup onClose={() => setMicSetup(false)} />}
+
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
+
+      {song && (
+        <Stage
+          key={`${song.manifest.id}-${state.nowPlaying?.id ?? ''}`}
+          song={song}
+          singer={state.nowPlaying?.singer ?? singer}
+          queue={state.queue}
+          entryId={state.nowPlaying?.id ?? null}
+          startKey={state.nowPlaying?.key ?? 0}
+          best={state.library.find((entry) => entry.id === song.manifest.id)?.best ?? null}
+          mode={state.scoring ?? DEFAULT_SCORING}
+          onNext={startNext}
+          onClose={closeStage}
+        />
+      )}
+    </div>
+  )
+}
+
+export type Attempt = <T>(action: () => Promise<T>) => Promise<T | undefined>

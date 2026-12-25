@@ -1,0 +1,2203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07051a" />
+    <title>Song Star</title>
+    <style>
+      /* Night Sky: the same deep space as the big screen, whatever the phone's own theme. */
+      :root {
+        color-scheme: dark;
+        --bg: #07051a;
+        --card: rgba(255, 255, 255, 0.09);
+        --fill: rgba(210, 205, 255, 0.14);
+        --hairline: rgba(210, 205, 255, 0.16);
+        --text: #f5f2ff;
+        --text-2: #b4aee0;
+        --accent: #ffb81f;
+        --on-accent: #2a1a00;
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font: 1rem/1.35 -apple-system, 'Hiragino Sans', system-ui, sans-serif;
+      }
+      /* Behind the remote: four soft washes of colour meeting in the middle.
+         Each fades out through several steps so no edge or band shows, and a
+         fine grain over the top hides what banding is left. Nothing here
+         moves or blurs, so it stays smooth on any phone. */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background:
+          /* three clouds of colour, each fading through several steps */
+          radial-gradient(92% 56% at 96% 0%, rgba(124, 70, 235, 0.6) 0%, rgba(124, 70, 235, 0.34) 24%, rgba(124, 70, 235, 0.14) 48%, rgba(124, 70, 235, 0.04) 66%, transparent 84%),
+          radial-gradient(96% 56% at 0% 100%, rgba(40, 118, 255, 0.5) 0%, rgba(40, 118, 255, 0.26) 26%, rgba(40, 118, 255, 0.1) 50%, rgba(40, 118, 255, 0.03) 68%, transparent 86%),
+          radial-gradient(70% 40% at 78% 104%, rgba(255, 70, 150, 0.32) 0%, rgba(255, 70, 150, 0.13) 36%, rgba(255, 70, 150, 0.04) 58%, transparent 80%),
+          linear-gradient(165deg, #0b0728, #05030f 72%);
+      }
+      body::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.07;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      .panes {
+        z-index: 1;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        background: none;
+        padding: 0;
+        touch-action: manipulation;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ---- two panes: the remote's home, and whichever list is open.
+              On a phone the list slides over the home; on a tablet they sit side by side. */
+      .panes {
+        position: relative;
+        height: 100%;
+      }
+      .pane {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px);
+        background: transparent;
+      }
+      /* A list slides over the home screen, so it needs its own solid ground,
+         with a little of the same colour at the top. */
+      .detail {
+        background:
+          radial-gradient(92% 46% at 100% 0%, rgba(124, 70, 235, 0.5) 0%, rgba(124, 70, 235, 0.2) 36%, rgba(124, 70, 235, 0.05) 60%, transparent 82%),
+          radial-gradient(96% 50% at 0% 100%, rgba(40, 118, 255, 0.4) 0%, rgba(40, 118, 255, 0.14) 40%, transparent 80%),
+          linear-gradient(165deg, #0b0728, #05030f 72%);
+        transition: transform 380ms var(--ease-out);
+        box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+      }
+      body[data-open='false'] .detail {
+        transform: translateX(104%);
+        transition-duration: 280ms;
+        box-shadow: none;
+      }
+      @media (min-width: 700px) {
+        .panes {
+          display: grid;
+          grid-template-columns: minmax(300px, 38%) 1fr;
+        }
+        .pane {
+          position: static;
+        }
+        .home {
+          border-right: 1px solid var(--hairline);
+        }
+        .detail,
+        body[data-open='false'] .detail {
+          transform: none;
+          box-shadow: none;
+        }
+        .back {
+          display: none !important;
+        }
+      }
+
+      /* ---- home */
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .brand {
+        margin-right: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .brand i {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: linear-gradient(140deg, #ffe07a, #ffb01f 48%, #8f6bff);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.6),
+          0 6px 18px -4px rgba(255, 184, 31, 0.85);
+        color: var(--on-accent);
+        font-style: normal;
+        font-size: 1rem;
+      }
+      .pill {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 99px;
+        background: var(--fill);
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      .pill.me {
+        padding-left: 5px;
+      }
+      .badge {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 99px;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: hsl(var(--hue, 342) 90% 12%);
+        background: linear-gradient(140deg, hsl(var(--hue, 342) 95% 76%), hsl(calc(var(--hue, 342) + 40) 85% 60%));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      }
+
+      /* The song in progress, with its transport buttons. */
+      /* A rim of colour and a glow underneath mark this as the live controls. */
+      .deck {
+        padding: 14px;
+        border-radius: 20px;
+        border: 1.5px solid transparent;
+        background:
+          linear-gradient(rgba(20, 14, 58, 0.72), rgba(12, 8, 36, 0.78)) padding-box,
+          linear-gradient(135deg, #ffd66b, #8f6bff 55%, #3aa0ff) border-box;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.12),
+          0 16px 36px -16px rgba(143, 107, 255, 0.95);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+      }
+      .deck-label {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--text-2);
+      }
+      .deck-title {
+        margin: 2px 0 12px;
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .deck[data-idle='true'] .deck-title {
+        color: var(--text-2);
+        font-weight: 500;
+      }
+      .transport {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr 1fr 1fr;
+        gap: 8px;
+      }
+      .key {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 3px;
+        min-height: 62px;
+        border-radius: 14px;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--text) 16%, transparent), color-mix(in srgb, var(--text) 8%, transparent));
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.2),
+          0 2px 5px rgba(0, 0, 0, 0.18);
+        font-size: 0.75rem;
+        font-weight: 600;
+        transition:
+          transform 120ms var(--ease-out),
+          opacity 150ms var(--ease-out);
+      }
+      .key:active {
+        transform: scale(0.95);
+      }
+      .key.main {
+        background: linear-gradient(180deg, #ffe58a, #ffb01f);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.7),
+          0 10px 24px -8px rgba(255, 184, 31, 0.95);
+        color: var(--on-accent);
+      }
+      .key:disabled {
+        opacity: 0.35;
+      }
+
+      /* The menu: big tiles, one per thing you can do. */
+      .tiles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .tile {
+        position: relative;
+        display: grid;
+        align-content: space-between;
+        justify-items: start;
+        min-height: 116px;
+        padding: 14px;
+        border-radius: 20px;
+        overflow: hidden;
+        background: linear-gradient(160deg, hsl(var(--hue) 90% 60% / 0.26), rgba(255, 255, 255, 0.06) 62%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.2),
+          inset 0 0 0 1px rgba(210, 205, 255, 0.12),
+          0 12px 26px -16px hsl(var(--hue) 90% 55%);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        text-align: left;
+        transition: transform 120ms var(--ease-out);
+      }
+      .tile:active {
+        transform: scale(0.97);
+      }
+      /* On a phone, Songs is the way in to everything, so it gets the full width. */
+      @media (max-width: 699px) {
+        .tile[data-id='songs'] {
+          grid-column: 1 / -1;
+          grid-auto-flow: column;
+          justify-content: start;
+          align-content: center;
+          align-items: center;
+          gap: 14px;
+          min-height: 86px;
+        }
+        .tile[data-id='songs'] .glyph {
+          width: 50px;
+          height: 50px;
+          border-radius: 15px;
+        }
+      }
+      .tile .glyph {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        color: #fff;
+        background: linear-gradient(140deg, hsl(var(--hue) 95% 66%), hsl(calc(var(--hue) + 40) 85% 50%));
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.5),
+          0 8px 16px -6px hsl(var(--hue) 90% 50% / 0.9);
+      }
+      .tile b {
+        display: block;
+        font-size: 1.0625rem;
+        letter-spacing: -0.01em;
+      }
+      .tile small {
+        color: var(--text-2);
+        font-size: 0.8125rem;
+      }
+      .tile[aria-current='true'] {
+        box-shadow: inset 0 0 0 2px var(--accent);
+      }
+      .tile .dot {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 99px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        line-height: 24px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---- detail pane */
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .back {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        margin-left: -10px;
+        color: var(--accent);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: -0.022em;
+        line-height: 1.1;
+      }
+      .field {
+        position: relative;
+        margin-bottom: 6px;
+      }
+      .field svg {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-2);
+        pointer-events: none;
+      }
+      .field input {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px 0 34px;
+        border: 0;
+        border-radius: 13px;
+        background: rgba(4, 2, 18, 0.5);
+        box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.16);
+        outline: none;
+        -webkit-appearance: none;
+      }
+      .field input::placeholder {
+        color: var(--text-2);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      /* Each row is a pane of glass, easing in as the list arrives. */
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 62px;
+        margin-bottom: 8px;
+        padding: 9px 12px 9px 9px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.16),
+          inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+      }
+      /* Rows ease in when a screen is opened, but not every time its contents refresh. */
+      .fresh li {
+        animation: row-in 320ms var(--ease-out) both;
+      }
+      .fresh li:nth-child(2) { animation-delay: 40ms; }
+      .fresh li:nth-child(3) { animation-delay: 80ms; }
+      .fresh li:nth-child(4) { animation-delay: 120ms; }
+      .fresh li:nth-child(n + 5) { animation-delay: 160ms; }
+      @keyframes row-in {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      li.empty {
+        background: none;
+        box-shadow: none;
+      }
+      li + li .text::before {
+        display: none;
+      }
+      li + li .text::before {
+        content: '';
+        position: absolute;
+        inset: -8.5px -60px auto 0;
+        border-top: 1px solid var(--hairline);
+      }
+      .art {
+        flex: none;
+        width: 76px;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        border-radius: 7px;
+        background: var(--fill);
+      }
+      .art.blank {
+        display: grid;
+        place-items: center;
+        color: rgba(255, 255, 255, 0.9);
+        background: linear-gradient(140deg, #3b2fa0, #8f6bff 55%, #ff7ab0);
+      }
+      .text {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+      }
+      .name {
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .meta {
+        font-size: 0.8125rem;
+        color: var(--text-2);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .meta .length {
+        margin-left: 8px;
+        opacity: 0.75;
+      }
+      .act {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin-right: -6px;
+        transition: transform 120ms var(--ease-out);
+      }
+      .act span {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 99px;
+        background: linear-gradient(180deg, #ffe58a, #ffb01f);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.7),
+          0 6px 16px -6px rgba(255, 184, 31, 0.95);
+        color: var(--on-accent);
+        transition: background-color 200ms var(--ease-out);
+      }
+      .act:active {
+        transform: scale(0.9);
+      }
+      .act.done span {
+        background: var(--fill);
+        box-shadow: none;
+        color: var(--accent);
+      }
+      .act.plain span {
+        background: var(--fill);
+        box-shadow: none;
+        color: var(--text-2);
+      }
+      .position {
+        flex: none;
+        width: 22px;
+        text-align: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-2);
+      }
+      .empty {
+        padding: 56px 24px;
+        text-align: center;
+        color: var(--text-2);
+      }
+      .empty b {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 1.0625rem;
+        color: var(--text);
+      }
+      .skeleton li > * {
+        animation: pulse 1.2s ease-in-out infinite alternate;
+      }
+      .skeleton .line {
+        height: 12px;
+        border-radius: 6px;
+        background: var(--fill);
+      }
+      @keyframes pulse {
+        to {
+          opacity: 0.45;
+        }
+      }
+
+      /* ---- sound: a stepper and a ten-step meter per volume */
+      .level {
+        padding: 14px;
+        margin-bottom: 10px;
+        border-radius: 18px;
+        background: var(--card);
+        box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+      }
+      .level-name {
+        font-weight: 700;
+      }
+      .level-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .level-row .key {
+        width: 62px;
+        font-size: 1.5rem;
+      }
+      .meter {
+        flex: 1;
+        display: flex;
+        gap: 4px;
+        height: 26px;
+      }
+      .meter i {
+        flex: 1;
+        border-radius: 4px;
+        background: var(--fill);
+        transition: background-color 150ms var(--ease-out);
+      }
+      .meter i.on {
+        background: var(--accent);
+      }
+      .key-readout {
+        flex: 1;
+        text-align: center;
+        font-size: 1.375rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .note {
+        color: var(--text-2);
+        font-size: 0.875rem;
+        padding: 2px 4px;
+      }
+
+      /* ---- settings: a pair of language buttons and a checklist of microphones */
+      .level-row .key[aria-pressed] {
+        flex: 1;
+        width: auto;
+        font-size: 1rem;
+      }
+      /* A choice with many answers (the languages) runs onto as many rows as it needs. */
+      .level-row.wrap {
+        flex-wrap: wrap;
+      }
+      .level-row.wrap .key[aria-pressed] {
+        flex: 1 1 28%;
+        min-width: 0;
+        white-space: nowrap;
+      }
+      .key[aria-pressed='true'] {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .choice {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        padding: 0 4px;
+        border-bottom: 1px solid rgba(210, 205, 255, 0.1);
+      }
+      .choice input {
+        width: 22px;
+        height: 22px;
+        margin: 0;
+        flex: none;
+        accent-color: var(--accent);
+      }
+      .choice span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .choice + .note {
+        margin-top: 10px;
+      }
+      /* Headings inside a list, and the labels that say what can be sung right now. */
+      li.head {
+        display: block;
+        min-height: 0;
+        margin: 16px 4px 7px;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        backdrop-filter: none;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--accent);
+        animation: none;
+      }
+      li.head:first-child {
+        margin-top: 2px;
+      }
+      li.head.major {
+        margin: 28px 4px 0;
+        font-size: 1.0625rem;
+        color: var(--text);
+      }
+      li.head.major + li.head {
+        margin-top: 6px;
+      }
+      li.head + li .text::before {
+        display: none;
+      }
+      .tag {
+        display: inline-block;
+        margin-right: 7px;
+        padding: 0 7px;
+        border-radius: 99px;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        line-height: 1.55;
+        vertical-align: 1px;
+      }
+      .tag.ready {
+        color: #7ff0d8;
+        box-shadow: inset 0 0 0 1px rgba(69, 227, 197, 0.4);
+        background: rgba(69, 227, 197, 0.12);
+      }
+      .tag.fresh {
+        color: #cdbdff;
+        box-shadow: inset 0 0 0 1px rgba(170, 145, 255, 0.45);
+        background: rgba(143, 107, 255, 0.18);
+      }
+      li.waiting > * {
+        animation: pulse 1.2s ease-in-out infinite alternate;
+      }
+      li.waiting .line {
+        height: 12px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.14);
+      }
+      li.waiting .art {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      /* The top score on a song, in a row's small print. */
+      .best {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--text-2);
+        white-space: nowrap;
+      }
+      .best svg {
+        color: var(--accent);
+        fill: currentColor;
+        stroke: none;
+      }
+      .best b {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .meta .length + .best,
+      .meta .best + .length {
+        margin-left: 10px;
+      }
+
+      /* ---- name sheet and messages */
+      .scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        background: rgba(0, 0, 0, 0.4);
+        transition: opacity 250ms var(--ease-out);
+      }
+      .tile b,
+      .deck-title,
+      h1,
+      .brand {
+        font-family: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', -apple-system, sans-serif;
+      }
+      .sheet {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 6;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px);
+        border-radius: 22px 22px 0 0;
+        background: linear-gradient(180deg, #2c2268, #140e36);
+        box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+        transition: transform 380ms var(--ease-out);
+      }
+      body[data-sheet='closed'] .scrim {
+        opacity: 0;
+        pointer-events: none;
+      }
+      body[data-sheet='closed'] .sheet {
+        transform: translateY(105%);
+        transition-duration: 260ms;
+      }
+      /* The key sheet has its own switch, so it and the name sheet never show together. */
+      #key-sheet {
+        transform: translateY(105%);
+      }
+      body[data-keysheet='open'] #key-sheet {
+        transform: none;
+      }
+      body[data-keysheet='open'] .scrim {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #key-sheet .level-row {
+        margin: 8px 0 4px;
+      }
+      #key-sheet .key {
+        width: 76px;
+        min-height: 58px;
+        font-size: 1.5rem;
+      }
+      .grabber {
+        width: 36px;
+        height: 5px;
+        margin: 0 auto 14px;
+        border-radius: 99px;
+        background: var(--fill);
+      }
+      .sheet h2 {
+        margin: 0 0 4px;
+        font-size: 1.375rem;
+        letter-spacing: -0.02em;
+      }
+      .sheet p {
+        margin: 0 0 14px;
+        color: var(--text-2);
+      }
+      .sheet input {
+        width: 100%;
+        height: 48px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--fill);
+        font-size: 1.0625rem;
+        outline: none;
+      }
+      .go {
+        width: 100%;
+        height: 50px;
+        margin-top: 12px;
+        border-radius: 14px;
+        background: linear-gradient(180deg, #ffe58a, #ffb01f);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.7),
+          0 10px 24px -8px rgba(255, 184, 31, 0.9);
+        color: var(--on-accent);
+        font-size: 1.0625rem;
+        font-weight: 700;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(env(safe-area-inset-bottom) + 22px);
+        z-index: 7;
+        translate: -50% 0;
+        max-width: 88%;
+        padding: 10px 16px;
+        border-radius: 99px;
+        background: var(--text);
+        color: var(--bg);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        text-align: center;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        transition:
+          transform 300ms var(--ease-out),
+          opacity 200ms var(--ease-out);
+      }
+      .toast[data-shown='false'] {
+        transform: translateY(140%);
+        opacity: 0;
+      }
+      /* The live stars, between the clouds of colour and the remote itself. */
+      #sky {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+      }
+      /* No drop shadows: glass is shown by its edge, lit by the sky behind it. */
+      .brand i,
+      .badge,
+      .glyph,
+      .act span,
+      .level,
+      .toast,
+      .sheet {
+        box-shadow: none;
+      }
+      .deck {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+      .key,
+      .tile {
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.2),
+          inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+      }
+      .key.main,
+      .go {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .detail,
+        .sheet,
+        .toast {
+          transition: opacity 200ms ease;
+        }
+
+        .skeleton li > *,
+        li {
+          animation: none;
+        }
+      }
+
+      /* ---- queue rows: a face that slides aside, with its options behind it */
+      li.q {
+        position: relative;
+        display: block;
+        min-height: 0;
+        padding: 0;
+        overflow: hidden;
+        background: none;
+        box-shadow: none;
+      }
+      .q-face {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 62px;
+        padding: 9px 12px 9px 4px;
+        border-radius: 16px;
+        /* Solid underneath, so the options stay hidden until uncovered. */
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)), #150f3c;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.16),
+          inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+        touch-action: pan-y; /* the browser scrolls up and down; sideways is ours */
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      /* The number is also the handle: grab it to pick the row up at once. */
+      .grip {
+        flex: none;
+        display: grid;
+        place-items: center;
+        gap: 3px;
+        width: 34px;
+        align-self: stretch;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-2);
+        touch-action: none;
+        cursor: grab;
+      }
+      .grip::after {
+        content: '';
+        width: 14px;
+        height: 7px;
+        margin-top: -8px;
+        border-top: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        opacity: 0.45;
+      }
+      .q-actions {
+        position: absolute;
+        inset: 0 0 0 auto;
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        padding-left: 8px;
+      }
+      .q-actions button {
+        min-width: 76px;
+        padding: 0 12px;
+        border-radius: 14px;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.16);
+      }
+      .q-actions .next {
+        background: linear-gradient(180deg, #ffe58a, #ffb01f);
+        color: #2a1a00;
+      }
+      .q-actions .remove {
+        background: linear-gradient(180deg, #ff6f8b, #d92a4f);
+        color: #fff;
+      }
+      li.q.dragging {
+        z-index: 5;
+      }
+      li.q.dragging .q-face {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)), #1d1550;
+        box-shadow: inset 0 0 0 1.5px var(--accent);
+      }
+      li.q.dragging .grip {
+        cursor: grabbing;
+        color: var(--accent);
+      }
+      .sorting li.q:not(.dragging) {
+        transition: transform 180ms var(--ease-out);
+      }
+      .tip {
+        margin-top: 6px;
+        text-align: center;
+      }
+      .side li.q {
+        padding: 0;
+      }
+      .side .q-face {
+        min-height: 58px;
+      }
+
+      /* ================= iPad =================
+         A phone shows one thing at a time. A tablet has room to show three:
+         the controls and menu down the left, the songs as a grid of artwork
+         in the middle, and (when held sideways) the queue down the right. */
+      .side {
+        display: none;
+      }
+      @media (min-width: 700px) {
+        body {
+          font-size: 1.0625rem;
+        }
+        .panes {
+          display: grid;
+          grid-template-columns: 318px minmax(0, 1fr);
+        }
+        .pane {
+          position: static;
+          min-height: 0;
+          padding: calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 24px);
+        }
+        /* The sidebar and queue are glass; the middle is open sky. */
+        .home,
+        .side {
+          background: linear-gradient(180deg, rgba(44, 34, 96, 0.46), rgba(14, 10, 40, 0.56));
+          backdrop-filter: blur(26px) saturate(170%);
+          -webkit-backdrop-filter: blur(26px) saturate(170%);
+          border-right: 1px solid var(--hairline);
+        }
+        .detail,
+        body[data-open='false'] .detail {
+          transform: none;
+          background: transparent;
+          box-shadow: none;
+        }
+        .back {
+          display: none !important;
+        }
+
+        .top {
+          flex-wrap: wrap;
+          row-gap: 10px;
+          margin-bottom: 18px;
+        }
+        .brand {
+          flex-basis: 100%;
+          font-size: 1.5rem;
+        }
+        .deck {
+          padding: 16px;
+        }
+        .deck-title {
+          font-size: 1.25rem;
+          white-space: normal;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+        }
+        .transport {
+          grid-template-columns: 1fr 1fr 1fr;
+          gap: 8px;
+        }
+        .key {
+          min-height: 64px;
+          font-size: 0.75rem;
+        }
+        .key.main {
+          order: -1;
+          grid-column: 1 / -1;
+          min-height: 60px;
+          font-size: 0.9375rem;
+        }
+
+        /* The menu: a list down the side, each entry a full-width row. */
+        /* Eight rows have to fit under the deck on an iPad held sideways (about 820 points tall). */
+        .tiles {
+          grid-template-columns: 1fr;
+          gap: 3px;
+          margin-top: 12px;
+        }
+        .tile {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-height: 54px;
+          padding: 6px 12px;
+          border-radius: 16px;
+          background: transparent;
+          box-shadow: none;
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
+        }
+        .tile .glyph {
+          flex: none;
+          width: 40px;
+          height: 40px;
+        }
+        .tile small {
+          display: block;
+        }
+        .tile .dot {
+          position: static;
+          margin-left: auto;
+        }
+        .tile[aria-current='true'] {
+          background: linear-gradient(90deg, hsl(var(--hue) 90% 60% / 0.3), rgba(255, 255, 255, 0.06));
+          box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.16);
+        }
+
+        /* The middle: title and search share a line, then the content. */
+        .detail {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+          align-content: start;
+          column-gap: 24px;
+          padding-left: 28px;
+          padding-right: 28px;
+        }
+        .bar {
+          margin-bottom: 18px;
+        }
+        h1 {
+          font-size: 2.25rem;
+        }
+        .field {
+          justify-self: end;
+          align-self: start;
+          width: min(100%, 400px);
+          margin-top: 2px;
+        }
+        .field input {
+          height: 44px;
+        }
+        #sound,
+        #list {
+          grid-column: 1 / -1;
+          align-self: start;
+        }
+        #sound {
+          max-width: 560px;
+        }
+
+        /* Songs become cards: artwork on top, name and the add button beneath. */
+        #list[data-screen='songs'],
+        #list[data-screen='picks'] {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+          gap: 14px;
+        }
+        #list[data-screen='songs'] li:not(.head),
+        #list[data-screen='picks'] li {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas: 'art art' 'text act';
+          align-items: center;
+          gap: 10px 8px;
+          margin: 0;
+          padding: 10px 10px 8px;
+          border-radius: 18px;
+        }
+        #list[data-screen] li .art {
+          grid-area: art;
+          width: 100%;
+          border-radius: 11px;
+        }
+        #list[data-screen] li .text {
+          grid-area: text;
+          padding-left: 2px;
+        }
+        #list[data-screen] li .act {
+          grid-area: act;
+          margin-right: -4px;
+        }
+        #list[data-screen] li.empty,
+        #list[data-screen] li.head {
+          display: block;
+          grid-column: 1 / -1;
+        }
+        #list[data-screen='queue'] {
+          max-width: 640px;
+        }
+        #list[data-screen='queue'] li {
+          min-height: 68px;
+        }
+      }
+
+      /* Held sideways there is room for the queue to stay on screen all the time. */
+      @media (min-width: 1000px) {
+        .panes {
+          grid-template-columns: 318px minmax(0, 1fr) 300px;
+        }
+        .side {
+          display: block;
+          border-right: 0;
+          border-left: 1px solid var(--hairline);
+        }
+        .side h2 {
+          margin: 6px 0 14px;
+          font: 700 1.375rem ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', -apple-system, sans-serif;
+          letter-spacing: -0.015em;
+        }
+        .side-now {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 14px;
+          padding: 12px;
+          border-radius: 16px;
+          border: 1.5px solid transparent;
+          background:
+            linear-gradient(rgba(20, 14, 58, 0.72), rgba(12, 8, 36, 0.78)) padding-box,
+            linear-gradient(135deg, #ffd66b, #8f6bff 55%, #3aa0ff) border-box;
+        }
+        .side li {
+          min-height: 58px;
+          padding: 8px 10px;
+          gap: 10px;
+        }
+        /* The queue has its own column here, so it leaves the menu. */
+        .tile[data-id='queue'] {
+          display: none;
+        }
+      }
+      /* ---- room for longer languages
+         Spanish, French and Tagalog run a third longer than English, and a label
+         that fitted by luck then gets cut or spills. So nothing below relies on
+         a word being short: each place lets its words wrap or take more room. */
+      /* The line under "Now singing" may run to two lines; it is never cut off mid-word. */
+      .deck-title {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        text-wrap: balance;
+      }
+      /* On a phone the four transport buttons share one row by the width of
+         their words, not in fixed fractions. (A tablet stacks them in its sidebar.) */
+      @media (max-width: 699px) {
+        .transport {
+          display: flex;
+        }
+        .transport .key {
+          flex: 1 1 auto;
+          min-width: min-content;
+          padding-inline: 8px;
+        }
+        .transport .key.main {
+          flex-grow: 1.6;
+        }
+      }
+      .transport .key {
+        line-height: 1.15;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+      /* A tile's hint may take two lines, split evenly, and no more. */
+      .tile small {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        text-wrap: balance;
+      }
+      /* The languages: an even grid, two across on a phone and more on a tablet. */
+      .level-row.wrap {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      }
+      .level-row.wrap .key[aria-pressed] {
+        width: auto;
+        padding-inline: 6px;
+        font-size: 0.9375rem;
+        white-space: nowrap;
+      }
+      /* A row of choices (the scoring modes): each as wide as its word needs. */
+      .level-row:not(.wrap) .key[aria-pressed] {
+        flex: 1 1 auto;
+        min-width: min-content;
+        padding-inline: 10px;
+        white-space: nowrap;
+      }
+      /* A microphone's name is shown whole, on two lines if it must be. */
+      .choice {
+        padding-block: 8px;
+      }
+      .choice span {
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+        line-height: 1.3;
+      }
+      /* The options behind a queue entry: up to four must fit beside each other,
+         so a long label goes onto two lines instead of widening its button. */
+      .q-actions button {
+        min-width: 60px;
+        max-width: 78px;
+        padding: 0 8px;
+        font-size: 0.78rem;
+        line-height: 1.15;
+        white-space: normal;
+        text-wrap: balance;
+      }
+      /* The search box says less in small type rather than trailing off. */
+      #search::placeholder {
+        font-size: 0.9375rem;
+      }
+      /* Chinese in a Chinese face: left to the default, the characters are drawn in their Japanese forms. */
+      :root:lang(zh-Hans) body,
+      :root:lang(zh-Hans) .tile b,
+      :root:lang(zh-Hans) .deck-title,
+      :root:lang(zh-Hans) h1 {
+        font-family: -apple-system, 'PingFang SC', 'Noto Sans CJK SC', system-ui, sans-serif;
+      }
+      :root:lang(zh-TW) body,
+      :root:lang(zh-TW) .tile b,
+      :root:lang(zh-TW) .deck-title,
+      :root:lang(zh-TW) h1 {
+        font-family: -apple-system, 'PingFang TC', 'Noto Sans CJK TC', system-ui, sans-serif;
+      }
+      :root:lang(zh-HK) body,
+      :root:lang(zh-HK) .tile b,
+      :root:lang(zh-HK) .deck-title,
+      :root:lang(zh-HK) h1 {
+        font-family: -apple-system, 'PingFang HK', 'Noto Sans CJK HK', system-ui, sans-serif;
+      }
+    </style>
+  </head>
+  <body data-sheet="closed" data-open="false">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="panes">
+      <section class="pane home">
+        <div class="top">
+          <div class="brand"><i><svg width="17" height="17" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.8l2.3 5.1 5.5.6-4.1 3.8 1.1 5.5L10 14l-4.8 2.8 1.1-5.5L2.2 7.5l5.5-.6z" /></svg></i>Song Star</div>
+          <button class="pill me" id="me"><span class="badge" id="me-badge">?</span><span id="me-name"></span></button>
+        </div>
+
+        <div class="deck" id="deck" data-idle="true">
+          <div class="deck-label" id="deck-label"></div>
+          <div class="deck-title" id="deck-title"></div>
+          <div class="transport">
+            <button class="key" data-control="restart"></button>
+            <button class="key main" data-control="toggle"></button>
+            <button class="key" data-control="stop"></button>
+            <button class="key" data-control="next"></button>
+          </div>
+        </div>
+
+        <div class="tiles" id="tiles"></div>
+      </section>
+
+      <section class="pane detail">
+        <div class="bar">
+          <button class="back" id="back">
+            <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 6.5 10l5.5 5.5" /></svg>
+          </button>
+          <h1 id="heading"></h1>
+        </div>
+        <form class="field" id="search-form" role="search">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.6 3.6" /></svg>
+          <input id="search" type="search" enterkeyhint="search" autocomplete="off" />
+        </form>
+        <div id="sound" hidden></div>
+        <ul id="list"></ul>
+      </section>
+
+      <aside class="pane side" id="side">
+        <h2 id="side-title"></h2>
+        <div class="side-now" id="side-now" hidden></div>
+        <ul id="side-list"></ul>
+      </aside>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+    <form class="sheet" id="sheet">
+      <div class="grabber"></div>
+      <h2 id="sheet-title"></h2>
+      <p id="sheet-text"></p>
+      <input id="name-input" maxlength="24" autocomplete="given-name" enterkeyhint="done" />
+      <button class="go" type="submit" id="sheet-go"></button>
+    </form>
+    <form class="sheet" id="key-sheet">
+      <div class="grabber"></div>
+      <h2 id="key-title"></h2>
+      <p id="key-text"></p>
+      <div class="level-name" id="key-label"></div>
+      <div class="level-row">
+        <button class="key" type="button" id="key-down">−</button>
+        <div class="key-readout" id="key-value"></div>
+        <button class="key" type="button" id="key-up">+</button>
+      </div>
+      <button class="go" type="submit" id="key-go"></button>
+    </form>
+    <div class="toast" id="toast" data-shown="false" role="status"></div>
+
+    <script>
+      // ---------------------------------------------------------------- words
+      // Every language's words, and the list of languages, are filled in by the
+      // computer as it serves this page. They live beside the desktop app's own
+      // (src/shared/locales/), so a language is added in one place for both.
+      const WORDS = /*__WORDS__*/{ en: {} }
+      const LANGUAGES = /*__LANGUAGES__*/[{ code: 'en', name: 'English', tag: 'en' }]
+      // This phone's own choice if it has made one; otherwise the computer's guess from the phone's languages.
+      let language = WORDS[localStorage.language] ? localStorage.language : /*__DEFAULT__*/'en'
+      const t = (key, values = {}) => (WORDS[language]?.[key] ?? WORDS.en[key] ?? key).replace(/\{(\w+)\}/g, (_match, name) => values[name] ?? '')
+
+      // ---------------------------------------------------------------- set-up
+      // The address is /r/<token>; the same token unlocks the API.
+      const token = location.pathname.split('/')[2]
+      const api = (path) => `/api/${token}/${path}`
+      const $ = (id) => document.getElementById(id)
+      // A random id for this device, so it can remove the songs it added (and only those).
+      const client = localStorage.clientId || (localStorage.clientId = crypto.getRandomValues(new Uint32Array(4)).join('-'))
+      const mine = new Set(JSON.parse(localStorage.mine || '[]'))
+      let picks = JSON.parse(localStorage.picks || '[]')
+      let state = { queue: [], nowPlaying: null, jobs: [], songCount: 0, secureUrl: null, mics: [], micIds: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0 } }
+      let songCount = -1
+      let scoreCount = 0
+      let screen = 'songs'
+      let pending = null // what to add once the name sheet is done
+      const wide = matchMedia('(min-width: 700px)')
+      const landscape = matchMedia('(min-width: 1000px)')
+
+      const ICONS = {
+        plus: 'M10 4.5v11M4.5 10h11', check: 'm4.5 10.5 3.5 3.5 7.5-8', remove: 'M5 10h10',
+        songs: 'M7.5 14.5V5l8-1.5V13M7.5 14.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM15.5 13a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+        find: 'M14.5 9a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0zM13.2 13.2l3.6 3.6', queue: 'M4 5.5h12M4 10h12M4 14.5h7',
+        picks: 'M10 16.5s-6-3.6-6-8a3.4 3.4 0 0 1 6-2.1 3.4 3.4 0 0 1 6 2.1c0 4.4-6 8-6 8z', sound: 'M3.5 8v4h3l4 3.5v-11L6.5 8zM13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.5 6.5 0 0 1 0 9',
+        mic: 'M7.5 5a2.5 2.5 0 0 1 5 0v4a2.5 2.5 0 0 1-5 0zM4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5',
+        scores: 'M10 2.8l2.1 4.6 5 .6-3.7 3.4 1 5L10 13.9l-4.4 2.5 1-5L2.9 8l5-.6z', settings: 'M4 6h6M14 6h2M4 14h2M10 14h6M12 4v4M8 12v4',
+        restart: 'M4.5 10a5.5 5.5 0 1 0 1.8-4.1M4 3.5v3h3', pause: 'M7 5v10M13 5v10', resume: 'M6.5 4.5v11l9-5.5z', stop: 'M5.5 5.5h9v9h-9z', next: 'M5 4.5v11l8-5.5zM15 4.5v11',
+      }
+      function icon(name, size = 18, weight = 2.2) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        for (const [key, value] of Object.entries({ width: size, height: size, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': weight, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(key, value)
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        path.setAttribute('d', ICONS[name]) // fixed strings from the table above, never page data
+        svg.append(path)
+        return svg
+      }
+      function el(tag, className, text) {
+        const node = document.createElement(tag)
+        if (className) node.className = className
+        if (text != null) node.textContent = text // never innerHTML: titles come from the internet
+        return node
+      }
+      const HUES = [342, 44, 168, 262, 204, 18]
+      function badge(name) {
+        let hash = 0
+        for (const char of name) hash = (hash * 31 + char.codePointAt(0)) >>> 0
+        const node = el('span', 'badge', [...name.trim()][0]?.toUpperCase() ?? '?')
+        node.style.setProperty('--hue', HUES[hash % HUES.length])
+        return node
+      }
+      function toast(message) {
+        $('toast').textContent = message
+        $('toast').dataset.shown = 'true'
+        clearTimeout(toast.timer)
+        toast.timer = setTimeout(() => ($('toast').dataset.shown = 'false'), 2600)
+      }
+      function clock(seconds) {
+        if (!seconds) return ''
+        const whole = Math.round(seconds)
+        return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+      }
+      async function send(method, path, body) {
+        const response = await fetch(api(path), { method, headers: { 'Content-Type': 'application/json', 'X-Client': client }, body: body ? JSON.stringify(body) : undefined })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || t('error'))
+        return data
+      }
+
+      // ---------------------------------------------------------------- your name
+      function openSheet() {
+        $('name-input').value = localStorage.singer || ''
+        document.body.dataset.sheet = 'open'
+        setTimeout(() => $('name-input').focus(), 250)
+      }
+      function closeSheet() {
+        document.body.dataset.sheet = 'closed'
+        $('name-input').blur()
+      }
+      $('me').addEventListener('click', openSheet)
+      $('scrim').addEventListener('click', () => { pending = null; closeSheet(); closeKeySheet() })
+      $('sheet').addEventListener('submit', (event) => {
+        event.preventDefault()
+        const name = $('name-input').value.trim()
+        if (!name) return $('name-input').focus()
+        localStorage.singer = name
+        closeSheet()
+        renderHome()
+        if (pending) { const run = pending; pending = null; run() }
+      })
+
+      // ---------------------------------------------------------------- adding to the queue
+      async function add(body, title, button) {
+        if (!(localStorage.singer || '').trim()) {
+          pending = () => add(body, title, button)
+          return openSheet()
+        }
+        // Ask which key, starting from the one this singer used last time.
+        if (body.key == null) {
+          const { key = 0 } = await send('GET', `key?singer=${encodeURIComponent(localStorage.singer)}&songId=${encodeURIComponent(body.songId ?? body.videoId)}`).catch(() => ({}))
+          return openKeySheet({ title, key, confirm: t('addToQueue'), done: (chosen) => add({ ...body, key: chosen }, title, button) })
+        }
+        // Show the result at once; put it back if the request fails.
+        button.classList.add('done')
+        button.firstChild.replaceChildren(icon('check'))
+        const restore = () => { button.classList.remove('done'); button.firstChild.replaceChildren(icon('plus')) }
+        try {
+          const { id } = await send('POST', 'queue', { ...body, singer: localStorage.singer })
+          mine.add(id)
+          localStorage.mine = JSON.stringify([...mine].slice(-50))
+          picks = [{ songId: body.songId, videoId: body.videoId, title }, ...picks.filter((pick) => (pick.songId ?? pick.videoId) !== (body.songId ?? body.videoId))].slice(0, 30)
+          localStorage.picks = JSON.stringify(picks)
+          toast(t('added', { title }))
+          setTimeout(restore, 2500)
+        } catch (error) {
+          restore()
+          toast(error.message)
+        }
+      }
+      // ---------------------------------------------------------------- choosing a key
+      let keySheet = null
+      const signed = (value) => (value > 0 ? '+' : '') + value
+      function openKeySheet({ title, key, confirm, done }) {
+        keySheet = { key, done }
+        $('key-title').textContent = title
+        $('key-text').textContent = t('keyText')
+        $('key-label').textContent = t('yourKey')
+        $('key-go').textContent = confirm
+        showKey()
+        document.body.dataset.keysheet = 'open'
+      }
+      function showKey() {
+        $('key-value').textContent = keySheet.key === 0 ? t('keyOriginal') : signed(keySheet.key)
+        $('key-down').disabled = keySheet.key <= -6
+        $('key-up').disabled = keySheet.key >= 6
+      }
+      function closeKeySheet() {
+        document.body.dataset.keysheet = 'closed'
+        keySheet = null
+      }
+      $('key-down').addEventListener('click', () => { keySheet.key--; showKey() })
+      $('key-up').addEventListener('click', () => { keySheet.key++; showKey() })
+      $('key-sheet').addEventListener('submit', (event) => {
+        event.preventDefault()
+        const { key, done } = keySheet
+        closeKeySheet()
+        done(key)
+      })
+
+      function action(kind, label, onTap, extra = '') {
+        const button = el('button', `act ${extra}`.trim())
+        button.setAttribute('aria-label', label)
+        const inner = el('span')
+        inner.append(icon(kind))
+        button.append(inner)
+        button.addEventListener('click', () => onTap(button))
+        return button
+      }
+      function row({ lead, image, title, meta, trailing }) {
+        const item = el('li')
+        if (lead) item.append(lead)
+        if (image !== undefined) {
+          const picture = image ? el('img', 'art') : el('div', 'art blank', '♪')
+          if (image) Object.assign(picture, { src: image, loading: 'lazy', alt: '' })
+          item.append(picture)
+        }
+        const text = el('div', 'text')
+        text.append(el('div', 'name', title), meta ?? '')
+        item.append(text)
+        if (trailing) item.append(trailing)
+        return item
+      }
+      let songsTicket = 0
+      // Recommendations ask YouTube, so the answer is kept for a few minutes.
+      let recommendedAnswer = null
+      function recommended() {
+        if (!recommendedAnswer || Date.now() - recommendedAnswer.at > 5 * 60000) {
+          recommendedAnswer = { at: Date.now(), rows: send('GET', 'recommended').then((data) => data.rows || []) }
+          recommendedAnswer.rows.catch(() => (recommendedAnswer = null))
+        }
+        return recommendedAnswer.rows
+      }
+      /** A line of text that starts a group of rows. */
+      function heading(text, kind = '') {
+        return el('li', `head ${kind}`.trim(), text)
+      }
+      /** Placeholder rows shown while YouTube answers. */
+      function waiting(count) {
+        return Array.from({ length: count }, (_, index) => {
+          const item = el('li', 'waiting'), text = el('div', 'text'), a = el('div', 'line'), b = el('div', 'line')
+          a.style.width = `${60 - index * 12}%`
+          b.style.cssText = 'width:30%;margin-top:8px'
+          text.append(a, b)
+          item.append(el('div', 'art'), text)
+          return item
+        })
+      }
+      function credit(who, seconds, best, tag) {
+        const node = el('div', 'meta')
+        if (tag) node.append(el('span', `tag ${tag}`, t(tag)))
+        if (who) node.append(who)
+        if (seconds) node.append(el('span', 'length', clock(seconds)))
+        if (best) node.append(starScore(best))
+        return node
+      }
+      /** "★ 92.431 Mika": the top score on a song and who holds it. */
+      function starScore(best) {
+        const node = el('span', 'best')
+        node.append(icon('scores', 13, 2), el('b', '', best.score.toFixed(3)), best.singer)
+        return node
+      }
+      function emptyState(heading, detail) {
+        const node = el('li', 'empty')
+        node.style.display = 'block'
+        node.append(el('b', '', heading), detail)
+        return node
+      }
+      function skeleton() {
+        $('list').className = 'skeleton'
+        $('list').replaceChildren(...Array.from({ length: 6 }, (_, index) => {
+          const item = el('li'), text = el('div', 'text'), a = el('div', 'line'), b = el('div', 'line')
+          a.style.width = `${55 + ((index * 17) % 35)}%`
+          b.style.cssText = 'width:35%;margin-top:8px'
+          text.append(a, b)
+          item.append(el('div', 'art'), text)
+          return item
+        }))
+      }
+      function fill(rows, whenEmpty) {
+        $('list').className = ''
+        $('list').replaceChildren(...(rows.length ? rows : [whenEmpty]))
+      }
+
+      // ---------------------------------------------------------------- the lists
+      const SCREENS = {
+        // Every song in one place: the ones ready to sing first, then new ones.
+        // Typing searches both; with nothing typed, recommendations follow the list.
+        songs: { hue: 342, search: 'searchSongs', async show() {
+          const query = $('search').value.trim()
+          const ticket = ++songsTicket
+          const stale = () => screen !== 'songs' || ticket !== songsTicket
+          const { songs } = await send('GET', `library?q=${encodeURIComponent(query)}`)
+          if (stale()) return
+          const ready = songs.map((song) => row({
+            image: song.hasCover ? `/cover/${song.id}` : null, title: song.title, meta: credit(song.artist, song.duration, song.best, 'ready'),
+            trailing: action('plus', t('sing', { title: song.title }), (button) => add({ songId: song.id }, song.title, button)),
+          }))
+          const known = new Set([...songs.map((song) => song.id), ...state.jobs.map((job) => job.songId)])
+          const fresh = (result) => row({
+            image: `https://i.ytimg.com/vi/${encodeURIComponent(result.videoId)}/mqdefault.jpg`, title: result.title, meta: credit(result.channel, result.duration, null, 'fresh'),
+            trailing: action('plus', t('sing', { title: result.title }), (button) => add({ videoId: result.videoId, title: result.title }, result.title, button)),
+          })
+          const lead = ready.length ? [heading(t('readyHead')), ...ready] : []
+
+          if (query.length < 2) {
+            fill(lead, emptyState(t('noSongs'), t('noSongsHint')))
+            const rows = await recommended().catch(() => [])
+            if (stale()) return
+            const extra = rows.flatMap((group) => {
+              const offers = group.results.filter((result) => !known.has(result.videoId))
+              return offers.length ? [heading(t(group.reason === 'sung' ? 'becauseSung' : 'moreBy', { artist: group.artist })), ...offers.map(fresh)] : []
+            })
+            if (extra.length) $('list').append(heading(t('recommended'), 'major'), ...extra)
+            return
+          }
+
+          // The songs already here show at once; YouTube takes a few seconds more.
+          fill([...lead, heading(t('newHead')), ...waiting(3)])
+          try {
+            const { results } = await send('GET', `search?q=${encodeURIComponent(query)}`)
+            if (stale()) return
+            const offers = results.filter((result) => !known.has(result.videoId)).map(fresh)
+            fill([...lead, heading(t('newHead')), ...(offers.length ? offers : [emptyState(ready.length ? t('nothingMore') : t('nothingFound'), t('nothingFoundHint'))])])
+          } catch (error) {
+            if (!stale()) fill([...lead, heading(t('newHead')), emptyState(t('searchFailed'), error.message)])
+          }
+        } },
+        queue: { hue: 168, show() {
+          fill(queueRows(), emptyState(t('nobody'), t('nobodyHint')))
+          if (state.queue.length > 1) $('list').append(el('p', 'note tip', t('queueTip')))
+        } },
+        picks: { hue: 18, show() {
+          fill(picks.map((pick) => row({
+            image: pick.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(pick.videoId)}/mqdefault.jpg` : `/cover/${pick.songId}`, title: pick.title,
+            trailing: action('plus', t('sing', { title: pick.title }), (button) => add(pick.songId ? { songId: pick.songId } : { videoId: pick.videoId, title: pick.title }, pick.title, button)),
+          })), emptyState(t('noPicks'), t('noPicksHint')))
+        } },
+        sound: { hue: 262, show() {
+          $('list').replaceChildren()
+          const playing = state.stage.phase === 'playing' || state.stage.phase === 'paused'
+          $('sound').replaceChildren(...[['music', state.stage.music], ['guide', state.stage.guide]].map(([kind, value]) => {
+            const box = el('div', 'level'), line = el('div', 'level-row'), meter = el('div', 'meter')
+            for (let step = 1; step <= 10; step++) meter.append(el('i', step <= Math.round(value * 10) ? 'on' : ''))
+            const down = el('button', 'key', '−'), up = el('button', 'key', '+')
+            down.disabled = up.disabled = !playing
+            down.addEventListener('click', () => control(`${kind}Down`))
+            up.addEventListener('click', () => control(`${kind}Up`))
+            line.append(down, meter, up)
+            box.append(el('div', 'level-name', t(kind)), line)
+            return box
+          }), (() => {
+            // Key: one step is one semitone, six either way.
+            const box = el('div', 'level'), line = el('div', 'level-row')
+            const value = state.stage.key ?? 0
+            const down = el('button', 'key', '−'), up = el('button', 'key', '+')
+            down.disabled = !playing || value <= -6
+            up.disabled = !playing || value >= 6
+            down.addEventListener('click', () => control('keyDown'))
+            up.addEventListener('click', () => control('keyUp'))
+            const readout = el('div', 'key-readout', value === 0 ? t('keyOriginal') : (value > 0 ? '+' : '') + value)
+            line.append(down, readout, up)
+            box.append(el('div', 'level-name', t('key')), line)
+            return box
+          })(), el('p', 'note', t('soundIdle')))
+        } },
+        scores: { hue: 300, async show() {
+          const { songs } = await send('GET', 'library?q=')
+          if (screen !== 'scores') return
+          // Songs someone has a score on, the most recently won first.
+          const ranked = songs.filter((song) => song.best).sort((a, b) => b.best.at.localeCompare(a.best.at))
+          fill(ranked.map((song) => {
+            const meta = el('div', 'meta')
+            meta.append(starScore(song.best), el('span', 'length', song.plays === 1 ? t('sungOnce') : t('sungTimes', { n: song.plays })))
+            return row({
+              image: song.hasCover ? `/cover/${song.id}` : null, title: song.title, meta,
+              trailing: action('plus', t('sing', { title: song.title }), (button) => add({ songId: song.id }, song.title, button)),
+            })
+          }), emptyState(t('noScores'), t('noScoresHint')))
+        } },
+        mic: { hue: 44, show() {
+          $('list').replaceChildren()
+          const box = el('div', 'level')
+          const canUse = window.isSecureContext && navigator.mediaDevices
+          if (!canUse) {
+            box.append(el('p', 'note', state.secureUrl ? t('micSecure') : t('micNone')))
+            if (state.secureUrl) {
+              const link = el('a', 'go', t('micOpenSecure'))
+              link.href = `${state.secureUrl}#mic`
+              link.style.cssText = 'display:grid;place-items:center;text-decoration:none'
+              box.append(link)
+            }
+            return $('sound').replaceChildren(box)
+          }
+          const toggle = el('button', 'go', phoneMic.on ? t('micStop') : t('micStart'))
+          toggle.addEventListener('click', () => (phoneMic.on ? phoneMic.stop() : phoneMic.start()).then(() => SCREENS.mic.show()))
+          const meter = el('div', 'meter')
+          meter.id = 'mic-meter'
+          for (let step = 0; step < 10; step++) meter.append(el('i'))
+          const note = el('div', 'level-name', '–')
+          note.id = 'mic-note'
+          const line = el('div', 'level-row')
+          line.append(meter, note)
+          box.append(toggle, line)
+          $('sound').replaceChildren(box, el('p', 'note', phoneMic.on ? t('micOn') : t('micOff')))
+        } },
+        settings: { hue: 228, show() {
+          $('list').replaceChildren()
+          // Language: this phone's own choice.
+          const words = el('div', 'level'), choices = el('div', 'level-row wrap')
+          for (const { code, name } of LANGUAGES) {
+            const button = el('button', 'key', name)
+            button.setAttribute('aria-pressed', String(language === code))
+            button.addEventListener('click', () => {
+              language = code
+              localStorage.language = code
+              open('settings', false)
+              renderSide()
+            })
+            choices.append(button)
+          }
+          words.append(el('div', 'level-name', t('setLanguage')), choices)
+
+          // Scoring: one choice for the whole room, kept on the computer.
+          const scoring = el('div', 'level'), modes = el('div', 'level-row')
+          for (const mode of ['off', 'easy', 'hard']) {
+            const button = el('button', 'key', t(mode))
+            button.setAttribute('aria-pressed', String((state.scoring || 'easy') === mode))
+            button.addEventListener('click', () => send('POST', 'scoring', { mode }).catch((error) => toast(error.message)))
+            modes.append(button)
+          }
+          scoring.append(el('div', 'level-name', t('setScoring')), modes, el('p', 'note', t(`${state.scoring || 'easy'}Hint`)))
+
+          // The computer's microphones: tick the ones that should score.
+          const mics = el('div', 'level')
+          mics.append(el('div', 'level-name', t('setMics')))
+          if (!state.mics.length) mics.append(el('p', 'note', t('setMicsNone')))
+          else {
+            const chosen = state.micIds.filter((id) => state.mics.some((mic) => mic.id === id))
+            for (const mic of state.mics) {
+              const line = el('label', 'choice'), box = el('input')
+              box.type = 'checkbox'
+              box.checked = chosen.includes(mic.id)
+              box.disabled = !box.checked && chosen.length >= 4
+              box.addEventListener('change', () => {
+                const next = box.checked ? [...chosen, mic.id] : chosen.filter((id) => id !== mic.id)
+                send('POST', 'microphone', { deviceIds: next }).catch((error) => { toast(error.message); SCREENS.settings.show() })
+              })
+              line.append(box, el('span', '', mic.label))
+              mics.append(line)
+            }
+            mics.append(el('p', 'note', chosen.length ? t('setMicsHint') : t('setMicsDefault')))
+          }
+          $('sound').replaceChildren(words, scoring, mics)
+        } },
+      }
+
+      // ---------------------------------------------------------------- this phone as the microphone
+      // The phone works out the pitch itself and sends only numbers, about 30 a second.
+      const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+      /** YIN pitch detection: find the shortest shift at which the waveform lines up with itself. */
+      function detectPitch(samples, sampleRate) {
+        const half = samples.length >> 1
+        const maxLag = Math.min(half - 1, Math.floor(sampleRate / 70))
+        const minLag = Math.max(2, Math.floor(sampleRate / 1100))
+        let energy = 0
+        for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i]
+        if (Math.sqrt(energy / samples.length) < 0.008) return null
+        const normalised = new Float32Array(maxLag + 2)
+        normalised[0] = 1
+        let running = 0
+        for (let lag = 1; lag <= maxLag + 1; lag++) {
+          let difference = 0
+          for (let i = 0; i < half; i++) { const delta = samples[i] - samples[i + lag]; difference += delta * delta }
+          running += difference
+          normalised[lag] = running > 0 ? (difference * lag) / running : 1
+        }
+        for (let lag = minLag; lag <= maxLag; lag++) {
+          if (normalised[lag] >= 0.15) continue
+          while (lag + 1 <= maxLag && normalised[lag + 1] < normalised[lag]) lag++
+          const curve = normalised[lag - 1] - 2 * normalised[lag] + normalised[lag + 1]
+          const shift = curve !== 0 ? (0.5 * (normalised[lag - 1] - normalised[lag + 1])) / curve : 0
+          return normalised[lag] < 0.2 ? sampleRate / (lag + (Math.abs(shift) < 1 ? shift : 0)) : null
+        }
+        return null
+      }
+      const phoneMic = {
+        on: false, stream: null, context: null, timer: 0, queue: [], lock: null,
+        async start() {
+          try {
+            this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+          } catch {
+            return toast(t('micDenied'))
+          }
+          this.context = new AudioContext()
+          const analyser = this.context.createAnalyser()
+          analyser.fftSize = 2048
+          this.context.createMediaStreamSource(this.stream).connect(analyser)
+          const raw = new Float32Array(2048), halved = new Float32Array(1024)
+          let tick = 0
+          this.on = true
+          this.lock = await navigator.wakeLock?.request('screen').catch(() => null) // keep the screen from sleeping
+          this.timer = setInterval(() => {
+            analyser.getFloatTimeDomainData(raw)
+            let peak = 0
+            for (let i = 0; i < 1024; i++) { halved[i] = 0.5 * (raw[2 * i] + raw[2 * i + 1]); peak = Math.max(peak, Math.abs(halved[i])) }
+            const hz = detectPitch(halved, this.context.sampleRate / 2)
+            const midi = hz ? 69 + 12 * Math.log2(hz / 440) : null
+            const level = Math.min(1, peak * 3)
+            this.queue.push({ midi, level })
+            const meter = $('mic-meter')
+            if (meter) [...meter.children].forEach((bar, index) => bar.classList.toggle('on', index < Math.round(level * 10)))
+            if ($('mic-note')) $('mic-note').textContent = midi == null ? '–' : NOTE_NAMES[((Math.round(midi) % 12) + 12) % 12] + (Math.floor(Math.round(midi) / 12) - 1)
+            if (++tick % 2 === 0) { const readings = this.queue; this.queue = []; send('POST', 'mic', { readings }).catch(() => undefined) }
+          }, 33)
+        },
+        async stop() {
+          clearInterval(this.timer)
+          this.stream?.getTracks().forEach((track) => track.stop())
+          await this.context?.close()
+          this.lock?.release?.()
+          this.on = false
+        },
+      }
+
+      /** One row per person waiting; shared by the Queue screen and the tablet's queue column. */
+      function queueRows() {
+        return state.queue.map((item, index) => {
+          const status = item.status === 'processing' ? t('preparing', { pct: Math.round((item.progress?.pct ?? 0) * 100) }) : item.status === 'failed' ? t('failed') : ''
+          const row = el('li', 'q')
+          row.dataset.id = item.id
+
+          // The options, sitting behind the row until it is swiped aside.
+          const options = el('div', 'q-actions')
+          const option = (label, kind, run) => {
+            const button = el('button', kind, label)
+            button.addEventListener('click', () => { closeSwipes(); run() })
+            options.append(button)
+          }
+          if (index > 0) option(t('singNext'), 'next', () => moveTo(item.id, 0))
+          if (index < state.queue.length - 1) option(t('toEnd'), 'end', () => moveTo(item.id, state.queue.length - 1))
+          if (mine.has(item.id)) option(t('keyShort'), 'end', () => openKeySheet({ title: item.title, key: item.key ?? 0, confirm: t('save'), done: (chosen) => send('POST', `queue/${item.id}/key`, { key: chosen }).catch((error) => toast(error.message)) }))
+          if (mine.has(item.id)) option(t('removeShort'), 'remove', () => send('DELETE', `queue/${item.id}`).catch((error) => toast(error.message)))
+
+          const face = el('div', 'q-face')
+          const grip = el('div', 'grip', String(index + 1))
+          grip.setAttribute('aria-label', t('reorder'))
+          const text = el('div', 'text')
+          const keyNote = item.key ? `, ${t('key')} ${signed(item.key)}` : ''
+          text.append(el('div', 'name', item.title), el('div', 'meta', item.singer + keyNote + status))
+          face.append(grip, text, badge(item.singer))
+          row.append(options, face)
+          return row
+        })
+      }
+
+      function moveTo(id, to) {
+        // Show the new order at once; the server's answer will confirm it.
+        const from = state.queue.findIndex((item) => item.id === id)
+        if (from >= 0) state.queue.splice(Math.max(0, Math.min(to, state.queue.length - 1)), 0, state.queue.splice(from, 1)[0])
+        renderQueues()
+        send('POST', `queue/${id}/move`, { to }).catch((error) => toast(error.message))
+      }
+
+      function renderQueues() {
+        renderSide()
+        if (screen === 'queue') SCREENS.queue.show()
+      }
+
+      function closeSwipes(except) {
+        for (const open of document.querySelectorAll('li.q.open')) {
+          if (open === except) continue
+          open.classList.remove('open')
+          const face = open.querySelector('.q-face')
+          face.style.transition = 'transform 240ms var(--ease-out)'
+          face.style.transform = ''
+        }
+      }
+
+      // ---------------------------------------------------------------- queue gestures
+      // Two gestures share each row. Sliding sideways drags the row's face
+      // aside to uncover its options; holding still for a moment (or grabbing
+      // the number at its left) picks the row up so it can be dropped
+      // elsewhere in the line. The row tracks the finger one-to-one in both.
+      let gesture = null
+      const queueBusy = () => Boolean(gesture) || Boolean(document.querySelector('li.q.open'))
+
+      function pickUp() {
+        const g = gesture
+        if (!g || g.mode) return
+        closeSwipes()
+        g.mode = 'drag'
+        g.rows = [...g.row.parentElement.children].filter((child) => child.classList.contains('q'))
+        g.from = g.to = g.rows.indexOf(g.row)
+        g.step = g.row.getBoundingClientRect().height + parseFloat(getComputedStyle(g.row).marginBottom)
+        g.row.classList.add('dragging')
+        g.row.parentElement.classList.add('sorting')
+        g.face.setPointerCapture?.(g.pointer)
+        navigator.vibrate?.(8)
+      }
+
+      document.addEventListener('pointerdown', (event) => {
+        const face = event.target.closest?.('.q-face')
+        if (!face) {
+          if (!event.target.closest?.('.q-actions')) closeSwipes()
+          return
+        }
+        const row = face.parentElement
+        closeSwipes(row)
+        gesture = {
+          row, face, pointer: event.pointerId, x: event.clientX, y: event.clientY, mode: null,
+          width: row.querySelector('.q-actions').offsetWidth, start: row.classList.contains('open') ? -row.querySelector('.q-actions').offsetWidth : 0,
+          lastX: event.clientX, lastAt: event.timeStamp, speed: 0, offset: 0,
+        }
+        if (event.target.closest('.grip')) pickUp()
+        else gesture.hold = setTimeout(pickUp, 320)
+      })
+
+      document.addEventListener('pointermove', (event) => {
+        const g = gesture
+        if (!g || event.pointerId !== g.pointer) return
+        const dx = event.clientX - g.x, dy = event.clientY - g.y
+        if (!g.mode) {
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) && g.width) {
+            clearTimeout(g.hold)
+            g.mode = 'swipe'
+            g.face.setPointerCapture?.(g.pointer)
+            g.face.style.transition = 'none'
+          } else if (Math.abs(dy) > 10) {
+            clearTimeout(g.hold) // the finger is scrolling the list
+            gesture = null
+            return
+          } else return
+        }
+        if (g.mode === 'swipe') {
+          let x = g.start + dx
+          // Past either end the row resists instead of stopping dead.
+          if (x > 0) x *= 0.25
+          if (x < -g.width) x = -g.width + (x + g.width) * 0.25
+          g.offset = x
+          g.face.style.transform = `translateX(${x}px)`
+          const elapsed = event.timeStamp - g.lastAt
+          if (elapsed > 0) g.speed = (event.clientX - g.lastX) / elapsed
+          g.lastX = event.clientX
+          g.lastAt = event.timeStamp
+        } else {
+          g.row.style.transform = `translateY(${dy}px)`
+          const to = Math.max(0, Math.min(g.rows.length - 1, Math.round(g.from + dy / g.step)))
+          if (to === g.to) return
+          g.to = to
+          // The rows in between step aside to show where this one will land.
+          g.rows.forEach((other, index) => {
+            if (other === g.row) return
+            const shift = index > g.from && index <= to ? -g.step : index < g.from && index >= to ? g.step : 0
+            other.style.transform = shift ? `translateY(${shift}px)` : ''
+          })
+        }
+      })
+
+      function release(event) {
+        const g = gesture
+        if (!g || (event.pointerId != null && event.pointerId !== g.pointer)) return
+        clearTimeout(g.hold)
+        if (g.mode === 'swipe') {
+          // A quick flick decides it; otherwise whichever side it is nearer.
+          const open = g.speed < -0.35 || (g.speed <= 0.35 && g.offset < -g.width / 2)
+          g.face.style.transition = 'transform 260ms var(--ease-out)'
+          g.face.style.transform = open ? `translateX(${-g.width}px)` : ''
+          g.row.classList.toggle('open', open)
+          gesture = null
+          if (!open) renderQueues()
+        } else if (g.mode === 'drag') {
+          g.row.style.transition = 'transform 200ms var(--ease-out)'
+          g.row.style.transform = `translateY(${(g.to - g.from) * g.step}px)`
+          setTimeout(() => {
+            gesture = null
+            if (g.to !== g.from) moveTo(g.row.dataset.id, g.to)
+            else renderQueues()
+          }, 200)
+        } else {
+          // A plain tap: close the row if its options were showing.
+          if (g.row.classList.contains('open')) closeSwipes()
+          gesture = null
+        }
+      }
+      document.addEventListener('pointerup', release)
+      document.addEventListener('pointercancel', release)
+      // While a row is being carried, the page itself must not scroll.
+      document.addEventListener('touchmove', (event) => { if (gesture?.mode === 'drag') event.preventDefault() }, { passive: false })
+
+      /** The queue column that stays on screen when a tablet is held sideways. */
+      function renderSide() {
+        $('side-title').textContent = t('queue')
+        const now = state.nowPlaying
+        $('side-now').hidden = !now
+        if (now) {
+          const text = el('div', 'text')
+          text.append(el('div', 'meta', t('nowSinging')), el('div', 'name', now.title), el('div', 'meta', now.singer))
+          $('side-now').replaceChildren(badge(now.singer), text)
+        }
+        const rows = queueRows()
+        $('side-list').replaceChildren(...(rows.length ? rows : [emptyState(t('nobody'), t('nobodyHint'))]))
+      }
+
+      function open(name, slide = true) {
+        if (name === 'queue' && landscape.matches) name = 'songs' // the queue already has its own column
+        $('list').dataset.screen = name
+        $('list').parentElement.classList.add('fresh')
+        screen = name
+        $('heading').textContent = t(name)
+        $('search-form').hidden = !SCREENS[name].search
+        $('sound').hidden = !['sound', 'mic', 'settings'].includes(name)
+        $('search').value = ''
+        if (SCREENS[name].search) $('search').placeholder = t(SCREENS[name].search)
+        $('list').replaceChildren()
+        SCREENS[name].show()
+        if (slide) document.body.dataset.open = 'true'
+        renderHome()
+        document.querySelector('.detail').scrollTo(0, 0)
+      }
+      $('back').addEventListener('click', () => (document.body.dataset.open = 'false'))
+      $('search').addEventListener('input', () => {
+        if (screen !== 'songs') return
+        clearTimeout(open.timer)
+        open.timer = setTimeout(() => SCREENS.songs.show(), 450)
+      })
+      $('search-form').addEventListener('submit', (event) => {
+        event.preventDefault()
+        $('search').blur()
+        SCREENS[screen].show()
+      })
+
+      // ---------------------------------------------------------------- the remote
+      function control(action) {
+        send('POST', 'control', { action }).catch((error) => toast(error.message))
+      }
+      for (const key of document.querySelectorAll('[data-control]')) key.addEventListener('click', () => control(key.dataset.control))
+
+      function renderHome() {
+        document.documentElement.lang = LANGUAGES.find((option) => option.code === language)?.tag ?? language
+        const name = (localStorage.singer || '').trim()
+        $('me-name').textContent = name || t('name')
+        $('me-badge').replaceWith(Object.assign(badge(name || '?'), { id: 'me-badge' }))
+        $('back').setAttribute('aria-label', t('back'))
+        $('sheet-title').textContent = t('sheetTitle')
+        $('sheet-text').textContent = t('sheetText')
+        $('sheet-go').textContent = t('go')
+        $('name-input').placeholder = t('name')
+
+        const now = state.nowPlaying
+        const phase = state.stage.phase
+        const playing = phase === 'playing' || phase === 'paused'
+        $('deck').dataset.idle = String(!now)
+        $('deck-label').textContent = now ? t('nowSinging') : t('nothingOn')
+        $('deck-title').textContent = now ? t('singerWith', { singer: now.singer, title: now.title }) : t('idleTitle')
+        const ready = state.queue.some((item) => item.status === 'ready')
+        const keys = { restart: ['restart', playing], toggle: [phase === 'paused' ? 'resume' : 'pause', playing], stop: ['stop', playing], next: ['next', ready] }
+        for (const key of document.querySelectorAll('[data-control]')) {
+          const [word, enabled] = keys[key.dataset.control]
+          key.replaceChildren(icon(word, 22), el('span', '', t(word)))
+          key.disabled = !enabled
+        }
+
+        $('tiles').replaceChildren(...Object.entries(SCREENS).map(([id, info]) => {
+          const tile = el('button', 'tile')
+          tile.style.setProperty('--hue', info.hue)
+          tile.dataset.id = id
+          tile.setAttribute('aria-current', String(wide.matches && screen === id))
+          const glyph = el('span', 'glyph')
+          glyph.append(icon(id, 24, 1.8))
+          const words = el('span')
+          words.append(el('b', '', t(id)), el('small', '', t(`${id}Hint`)))
+          tile.append(glyph, words)
+          if (id === 'queue' && state.queue.length) tile.append(el('span', 'dot', String(state.queue.length)))
+          tile.addEventListener('click', () => open(id))
+          return tile
+        }))
+      }
+
+      function listen() {
+        const events = new EventSource(api('events'))
+        events.addEventListener('state', (event) => {
+          state = JSON.parse(event.data)
+          renderHome()
+          $('list').parentElement.classList.remove('fresh') // a refresh, not an arrival: no entrance
+          if (!queueBusy()) renderQueues()
+          if (screen === 'sound' || screen === 'settings') SCREENS[screen].show()
+          if (screen === 'scores' && state.scoreCount !== scoreCount) SCREENS.scores.show() // someone just scored
+          scoreCount = state.scoreCount
+          if (state.songCount !== songCount) { songCount = state.songCount; if (screen === 'songs') SCREENS.songs.show() } // a new song finished
+        })
+        events.onerror = () => { events.close(); setTimeout(listen, 2000) }
+      }
+
+      // ---------------------------------------------------------------- the sky
+      // Stars that twinkle, slide against your finger (or the tilt of the phone),
+      // gather into a constellation under a touch, and flare as a tap's ripple passes.
+      ;(() => {
+        const canvas = $('sky'), c = canvas.getContext('2d')
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+        let seed = 20261224
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+        const stars = Array.from({ length: 130 }, () => ({ x: random(), y: random(), size: 0.5 + random() * random() * 1.8, depth: 0.15 + random() * 0.85, phase: random() * 6.28, speed: 0.4 + random() * 1.8, warm: random() > 0.82 }))
+        const touch = { x: -9999, y: -9999, down: false }
+        const lean = { x: 0, y: 0 }, slide = { x: 0, y: 0 }
+        const ripples = []
+        let streak = null, width = 0, height = 0, last = performance.now()
+        const resize = () => {
+          const ratio = Math.min(devicePixelRatio || 1, 2)
+          width = innerWidth; height = innerHeight
+          canvas.width = width * ratio; canvas.height = height * ratio
+          c.setTransform(ratio, 0, 0, ratio, 0, 0)
+        }
+        addEventListener('resize', resize)
+        addEventListener('pointermove', (event) => { touch.x = event.clientX; touch.y = event.clientY; touch.down = true; lean.x = (event.clientX / width - 0.5) * -34; lean.y = (event.clientY / height - 0.5) * -34 })
+        addEventListener('pointerup', () => { touch.down = false })
+        addEventListener('pointerdown', (event) => {
+          touch.x = event.clientX; touch.y = event.clientY; touch.down = true
+          if (still) return
+          ripples.push({ x: event.clientX, y: event.clientY, age: 0 })
+          streak = { x: event.clientX, y: event.clientY, life: 1 }
+        })
+        // Where the browser reports tilt without asking, the sky leans with the phone.
+        addEventListener('deviceorientation', (event) => {
+          if (touch.down || event.gamma == null) return
+          lean.x = Math.max(-1, Math.min(1, event.gamma / 30)) * -26
+          lean.y = Math.max(-1, Math.min(1, ((event.beta ?? 45) - 45) / 30)) * -26
+        })
+        const draw = (now) => {
+          requestAnimationFrame(draw)
+          const dt = Math.min((now - last) / 1000, 0.05); last = now
+          const seconds = now / 1000
+          c.clearRect(0, 0, width, height)
+          slide.x += (lean.x - slide.x) * Math.min(dt * 4, 1)
+          slide.y += (lean.y - slide.y) * Math.min(dt * 4, 1)
+          for (const ripple of ripples) ripple.age += dt
+          while (ripples.length && ripples[0].age > 2) ripples.shift()
+          const near = []
+          for (const star of stars) {
+            const x = star.x * width + slide.x * star.depth, y = star.y * height + slide.y * star.depth
+            let shine = still ? 0.7 : 0.35 + 0.65 * Math.abs(Math.sin(seconds * star.speed + star.phase)), grow = 1
+            const distance = Math.hypot(x - touch.x, y - touch.y)
+            if (touch.down && distance < 120) { const closeness = 1 - distance / 120; shine = Math.min(1, shine + closeness); grow += closeness * 1.3; near.push({ x, y, closeness }) }
+            for (const ripple of ripples) {
+              const offset = Math.abs(Math.hypot(x - ripple.x, y - ripple.y) - ripple.age * 420)
+              if (offset < 34) { const flare = (1 - offset / 34) * Math.max(1 - ripple.age / 2, 0); shine = Math.min(1, shine + flare); grow += flare * 2 }
+            }
+            c.globalAlpha = shine
+            c.fillStyle = star.warm ? '#ffe7b8' : '#e3e9ff'
+            c.beginPath(); c.arc(x, y, star.size * grow, 0, 6.2832); c.fill()
+          }
+          c.strokeStyle = '#cfd6ff'; c.lineWidth = 1
+          for (const star of near) { c.globalAlpha = star.closeness * 0.55; c.beginPath(); c.moveTo(touch.x, touch.y); c.lineTo(star.x, star.y); c.stroke() }
+          for (const ripple of ripples) { c.globalAlpha = Math.max(1 - ripple.age / 2, 0) * 0.35; c.strokeStyle = '#ffe7b8'; c.beginPath(); c.arc(ripple.x, ripple.y, ripple.age * 420, 0, 6.2832); c.stroke() }
+          if (streak) {
+            streak.x -= 640 * dt; streak.y += 300 * dt; streak.life -= dt * 1.6
+            const tail = c.createLinearGradient(streak.x, streak.y, streak.x + 140, streak.y - 66)
+            tail.addColorStop(0, `rgba(255,255,255,${Math.max(streak.life, 0)})`); tail.addColorStop(1, 'rgba(255,255,255,0)')
+            c.globalAlpha = 1; c.strokeStyle = tail; c.lineWidth = 1.6
+            c.beginPath(); c.moveTo(streak.x, streak.y); c.lineTo(streak.x + 140, streak.y - 66); c.stroke()
+            if (streak.life <= 0) streak = null
+          }
+        }
+        resize()
+        requestAnimationFrame(draw)
+      })()
+
+      wide.addEventListener('change', renderHome)
+      landscape.addEventListener('change', () => { open(screen, false); renderSide() })
+      open(location.hash === '#mic' ? 'mic' : 'songs', location.hash === '#mic')
+      listen()
+      if (!(localStorage.singer || '').trim()) openSheet()
+    </script>
+  </body>
+</html>

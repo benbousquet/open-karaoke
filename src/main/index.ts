@@ -1,0 +1,528 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
+import QRCode from 'qrcode'
+import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteInfo, type SearchResult, type StageStatus } from '@shared/types'
+import { keyMemoryName } from '@shared/keyMemory'
+import { pickArtists, pickNewSongs, type Recommendation, type SungSong } from '@shared/recommend'
+import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
+import { DEFAULT_SCORING, SCORING_CHOICES, type ScoringChoice, type ScoringMode } from '@shared/scoring'
+import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
+import { KeyShifter, keyedName } from './keyshift'
+import { Library } from './library'
+import { JobRunner, Pipeline } from './pipeline'
+import { SingQueue, type QueueEntry } from './queue'
+import { lanAddress, LocalServer } from './server'
+import { startUpdates } from './updater'
+
+const YOUTUBE_PARTITION = 'persist:youtube'
+
+let window: BrowserWindow | null = null
+
+// The app was first called Utabako. Its settings folder keeps that name, so
+// nothing saved there (keys, scores, microphone timing) is lost by the rename.
+const settingsDir = app.getPath('userData')
+app.setName('Song Star')
+app.setPath('userData', settingsDir)
+
+/**
+ * A file or folder that ships with the app but is not part of its code: the
+ * song processor and the phone remote's page. Run from source these are in
+ * the project folder. Installed, they sit beside the app's archive as real
+ * files (electron-builder.yml puts them there), because `uv` and Python
+ * cannot read inside the archive.
+ */
+function bundled(...parts: string[]): string {
+  return path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), ...parts)
+}
+
+/** The system's Music folder. Some Linux desktops do not name one. */
+function musicDir(): string {
+  try {
+    return app.getPath('music')
+  } catch {
+    return path.join(app.getPath('home'), 'Music')
+  }
+}
+
+// Songs live in ~/Music/Utabako (the app's first name; kept so existing songs stay put)
+// unless UTABAKO_LIBRARY points somewhere else.
+const libraryDir = process.env.UTABAKO_LIBRARY || path.join(musicDir(), 'Utabako')
+const library = new Library(libraryDir, path.join(app.getPath('userData'), 'cache'))
+// An installed app cannot write inside itself, so its Python libraries go in the settings folder.
+const pipeline = new Pipeline(bundled('pipeline'), app.isPackaged ? path.join(app.getPath('userData'), 'pipeline-env') : undefined)
+// Songs in other keys. Until ffmpeg has been set up, the song processor does the work instead (slower).
+const keyShifter = new KeyShifter((dir, shift) => pipeline.run(['shift', '--dir', dir, '--semitones', String(shift)], () => undefined).done, MAX_KEY_SHIFT)
+const owners = new Map<string, string>() // queue entry id -> phone that added it
+
+/**
+ * Each singer's key for each song, kept between runs so that adding a song
+ * again starts from the key that person used last time.
+ */
+const keysFile = path.join(app.getPath('userData'), 'keys.json')
+let keys: Record<string, number> = {}
+try {
+  keys = JSON.parse(readFileSync(keysFile, 'utf8')) as Record<string, number>
+} catch {
+  // first run, or an unreadable file: start with no remembered keys
+}
+const rememberedKey = (singer: string, songId: string): number => keys[keyMemoryName(singer, songId)] ?? 0
+function rememberKey(singer: string, songId: string, key: number): void {
+  if (key === 0) delete keys[keyMemoryName(singer, songId)]
+  else keys[keyMemoryName(singer, songId)] = key
+  void fs.writeFile(keysFile, JSON.stringify(keys)).catch(() => undefined)
+}
+/** Change an entry's key and remember it for that singer and song. */
+function setEntryKey(id: string, key: number): boolean {
+  const entry = queue.setKey(id, Math.round(key))
+  if (entry) rememberKey(entry.singer, entry.songId, entry.key)
+  return Boolean(entry)
+}
+/** Scores for every song, kept between runs: each singer's best and the latest runs. */
+const scoresFile = path.join(app.getPath('userData'), 'scores.json')
+let scores: Record<string, SongScores> = {}
+try {
+  scores = JSON.parse(readFileSync(scoresFile, 'utf8')) as Record<string, SongScores>
+} catch {
+  // first run, or an unreadable file: start with an empty board
+}
+/** Choices that apply to the whole room, kept between runs. */
+const settingsFile = path.join(app.getPath('userData'), 'settings.json')
+const settings: { scoring: ScoringChoice } = { scoring: DEFAULT_SCORING }
+try {
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown }
+  settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
+} catch {
+  // first run: the relaxed game
+}
+function setScoring(mode: unknown): boolean {
+  const known = SCORING_CHOICES.find((candidate) => candidate === mode)
+  if (!known) return false
+  settings.scoring = known
+  void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+  publish()
+  return true
+}
+
+/** What has been sung lately, newest first. Recommendations start from here. */
+const historyFile = path.join(app.getPath('userData'), 'history.json')
+let history: SungSong[] = []
+try {
+  history = JSON.parse(readFileSync(historyFile, 'utf8')) as SungSong[]
+} catch {
+  // nothing sung yet
+}
+function noteSung(songId: string, artist: string): void {
+  history = [{ songId, artist, at: new Date().toISOString() }, ...history].slice(0, 60)
+  void fs.writeFile(historyFile, JSON.stringify(history)).catch(() => undefined)
+}
+
+/** Searches are slow (each one asks YouTube), so answers are kept for a while. */
+const searches = new Map<string, { at: number; results: Promise<SearchResult[]> }>()
+function search(query: string, keepMinutes = 5): Promise<SearchResult[]> {
+  const key = query.toLowerCase()
+  const hit = searches.get(key)
+  if (hit && Date.now() - hit.at < keepMinutes * 60_000) return hit.results
+  const results = pipeline.search(query)
+  searches.set(key, { at: Date.now(), results })
+  results.catch(() => searches.delete(key))
+  if (searches.size > 80) searches.delete(searches.keys().next().value as string)
+  return results
+}
+
+/** New songs by artists sung lately, then by artists already in the library. */
+async function recommendations(): Promise<Recommendation[]> {
+  const songs = library.list()
+  const owned = [...songs.map((song) => ({ id: song.id, title: song.title })), ...jobs.list().map((job) => ({ id: job.songId, title: job.title }))]
+  const rows = await Promise.all(
+    pickArtists(history, songs).map(async (pick) => {
+      const results = await search(pick.artist, 6 * 60).catch(() => [])
+      return { ...pick, results: pickNewSongs(results, owned, pick.artist) }
+    }),
+  )
+  return rows.filter((row) => row.results.length > 0)
+}
+
+let stageStatus: StageStatus = { phase: 'idle', music: 1, guide: 0, key: 0 }
+// The window reports which microphones the Mac has; tablets read this to offer the choice.
+let micState: { mics: MicDevice[]; micIds: string[] } = { mics: [], micIds: [] }
+const queue = new SingQueue(() => publish())
+const jobs = new JobRunner(
+  pipeline,
+  library.dir,
+  () => publish(),
+  async (_manifest, file) => {
+    await library.register(file)
+  },
+)
+
+const server = new LocalServer({
+  remotePage: bundled('resources', 'remote', 'index.html'),
+  state: () => snapshot(),
+  search,
+  recommendations,
+  setScoring,
+  queueSong: (songId, singer, owner, key) => {
+    const id = queueSong(songId, singer, key)
+    owners.set(id, owner)
+    return id
+  },
+  rememberedKey,
+  setOwnKey: (id, key, owner) => Boolean(owner) && owners.get(id) === owner && (setEntryKey(id, key) || queue.find(id)?.key === Math.round(key)),
+  queueVideo: ({ videoId, url, title, thumbnail, singer, owner, key }) => {
+    ensureProcessing(videoId, url, title, thumbnail)
+    const id = queue.add({ singer, songId: videoId, title, artist: '', thumbnail, key: key ?? rememberedKey(singer, videoId) }).id
+    if (key != null) rememberKey(singer, videoId, key)
+    owners.set(id, owner)
+    return id
+  },
+  moveInQueue: (id, index) => queue.moveTo(id, index),
+  removeOwn: (id, owner) => {
+    if (!owner || owners.get(id) !== owner) return false
+    queue.remove(id)
+    return true
+  },
+  control: (command) => window?.webContents.send('remote-command', command),
+  selectMics: (deviceIds) => window?.webContents.send('mic-select', deviceIds),
+  phoneMic: (client, readings) => window?.webContents.send('phone-mic', client, readings),
+  mediaFile: (songId, name) => {
+    const manifest = library.get(songId)
+    // A song's own files, or a copy of its audio rendered in another key.
+    const known = manifest && (Object.values(manifest.files).includes(name) || /^(instrumental|vocals)\.key[+-]\d{1,2}\.m4a$/.test(name))
+    if (!known) return null
+    const file = path.join(library.unpackedDir(songId), name)
+    return existsSync(file) ? file : null
+  },
+  coverFile: (songId) => {
+    const file = /^[\w-]+$/.test(songId) ? library.coverPath(songId) : ''
+    return file && existsSync(file) ? file : null
+  },
+})
+
+// ---------------------------------------------------------------- state
+
+/** Turn a queue entry into what the screens show, with its current status. */
+function describe(entry: QueueEntry): QueueItem {
+  const manifest = library.get(entry.songId)
+  const job = jobs.get(entry.songId)
+  return {
+    ...entry,
+    title: manifest?.title ?? entry.title,
+    artist: manifest?.artist ?? entry.artist,
+    thumbnail: manifest?.files.cover ? server.coverUrl(entry.songId) : entry.thumbnail,
+    status: manifest ? 'ready' : job?.status === 'failed' || !job ? 'failed' : 'processing',
+    progress: manifest ? null : (job?.progress ?? null),
+    error: manifest ? null : (job?.error ?? (job ? null : 'This song is no longer available.')),
+  }
+}
+
+function snapshot(): AppState {
+  return {
+    queue: queue.list().map(describe),
+    nowPlaying: queue.nowPlaying ? describe(queue.nowPlaying) : null,
+    library: library.list().map((song) => ({
+      ...song,
+      coverUrl: song.hasCover ? server.coverUrl(song.id) : null,
+      best: scores[song.id]?.best[0] ?? null,
+      plays: scores[song.id]?.plays ?? 0,
+    })),
+    jobs: jobs.list(),
+    stage: stageStatus,
+    ...micState,
+    scoring: settings.scoring,
+  }
+}
+
+/** Tell the window and every phone that something changed. */
+function publish(): void {
+  window?.webContents.send('state', snapshot())
+  server.broadcast()
+}
+
+// ---------------------------------------------------------------- actions
+
+function ensureProcessing(songId: string, url: string, title: string, thumbnail: string | null, names?: { title?: string; artist?: string }): void {
+  if (library.has(songId)) return
+  const args = ['--url', url]
+  if (names?.title) args.push('--title', names.title)
+  if (names?.artist) args.push('--artist', names.artist)
+  jobs.start({ songId, title, thumbnail, args })
+}
+
+function queueSong(songId: string, singer: string, key?: number): string {
+  const manifest = library.get(songId)
+  if (!manifest) throw new Error('That song is not in the library.')
+  if (key != null) rememberKey(singer, songId, key)
+  return queue.add({ singer, songId, title: manifest.title, artist: manifest.artist, thumbnail: null, key: key ?? rememberedKey(singer, songId) }).id
+}
+
+async function load(songId: string): Promise<LoadedSong> {
+  const opened = await library.open(songId)
+  const media: LoadedSong['media'] = {}
+  for (const [role, name] of Object.entries(opened.manifest.files)) {
+    media[role as keyof LoadedSong['media']] = server.mediaUrl(songId, name)
+  }
+  return { manifest: opened.manifest, melody: opened.melody, lyrics: opened.lyrics, media }
+}
+
+function registerIpc(): void {
+  ipcMain.handle('state:get', () => snapshot())
+
+  ipcMain.handle('remote:get', async (): Promise<RemoteInfo> => {
+    const url = server.remoteUrl
+    const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#161618ff', light: '#ffffffff' } })
+    return { url, qrDataUrl }
+  })
+
+  ipcMain.handle('video:info', (_event, url: string) => {
+    if (!parseYouTubeUrl(url)) throw new Error('Open a YouTube video first.')
+    return pipeline.info(url)
+  })
+
+  ipcMain.handle('video:add', (_event, request: AddUrlRequest) => {
+    const videoId = parseYouTubeUrl(request.url)
+    if (!videoId) throw new Error('Open a YouTube video first.')
+    const title = request.title || 'New song'
+    const names = request.namesEdited ? { title: request.title, artist: request.artist } : undefined
+    ensureProcessing(videoId, watchUrl(videoId), title, request.thumbnail ?? null, names)
+    if (!request.libraryOnly) {
+      queue.add({ singer: request.singer, songId: videoId, title, artist: request.artist ?? '', thumbnail: request.thumbnail ?? null, key: request.key ?? rememberedKey(request.singer, videoId) })
+    }
+  })
+
+  ipcMain.handle('file:import', async (): Promise<ImportResult> => {
+    if (!window) return { status: 'cancelled' }
+    const picked = await dialog.showOpenDialog(window, {
+      title: 'Import a song',
+      message: 'Choose an audio or video file to turn into a karaoke song.',
+      buttonLabel: 'Import',
+      properties: ['openFile'],
+      filters: [{ name: 'Audio or video', extensions: ['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg', 'aiff', 'mp4', 'mov', 'mkv', 'webm'] }],
+    })
+    const file = picked.filePaths[0]
+    if (picked.canceled || !file) return { status: 'cancelled' }
+    const title = path.parse(file).name
+    // Same id the pipeline will compute, so the job and the finished song line up.
+    const songId = createHash('sha1').update(await fs.readFile(file)).digest('hex').slice(0, 11)
+    if (library.has(songId)) return { status: 'exists', title: library.get(songId)?.title ?? title }
+    jobs.start({ songId, title, thumbnail: null, args: ['--input-file', file] })
+    return { status: 'started', title }
+  })
+
+  ipcMain.handle('queue:add', (_event, songId: string, singer: string, key?: number) => void queueSong(songId, singer, key))
+  ipcMain.handle('queue:key', (_event, id: string, key: number) => setEntryKey(id, key))
+  ipcMain.handle('queue:remove', (_event, id: string) => queue.remove(id))
+  ipcMain.handle('queue:move', (_event, id: string, delta: number) => queue.move(id, delta))
+
+  ipcMain.handle('stage:next', async (): Promise<LoadedSong | null> => {
+    const entry = queue.next((songId) => library.has(songId))
+    if (entry) noteSung(entry.songId, library.get(entry.songId)?.artist ?? '')
+    return entry ? load(entry.songId) : null
+  })
+
+  ipcMain.handle('stage:sing', async (_event, songId: string, singer: string): Promise<LoadedSong> => {
+    const manifest = library.get(songId)
+    if (!manifest) throw new Error('That song is not in the library.')
+    const loaded = await load(songId)
+    noteSung(songId, manifest.artist)
+    queue.playNow({ singer: singer || 'You', songId, title: manifest.title, artist: manifest.artist, thumbnail: null, key: rememberedKey(singer || 'You', songId) })
+    return loaded
+  })
+
+  ipcMain.handle('stage:finish', () => queue.finish())
+
+  // A finished run goes on the song's board. The answer says what it achieved.
+  ipcMain.handle('score:record', (_event, songId: string, singer: string, score: number, key: number, mode?: ScoringMode): Standing => {
+    if (!library.has(songId)) throw new Error('That song is not in the library.')
+    if (typeof score !== 'number' || !Number.isFinite(score)) throw new Error('That is not a score.')
+    const result = recordScore(scores[songId], { singer: String(singer ?? '').slice(0, 24), score, at: new Date().toISOString(), key: Math.round(Number(key) || 0), ...(mode === 'easy' ? { mode } : {}) })
+    scores[songId] = result.scores
+    void fs.writeFile(scoresFile, JSON.stringify(scores)).catch(() => undefined)
+    publish()
+    return result.standing
+  })
+  ipcMain.handle('settings:scoring', (_event, mode: ScoringChoice) => setScoring(mode))
+  ipcMain.handle('search', (_event, query: string) => {
+    const text = String(query ?? '').trim().slice(0, 120)
+    return text.length < 2 ? [] : search(text)
+  })
+  ipcMain.handle('recommend', () => recommendations())
+  ipcMain.handle('score:get', (_event, songId: string): SongScores | null => scores[songId] ?? null)
+
+  // The song's audio in another key. Rendered once per song and key, then reused.
+  ipcMain.handle('song:key', async (_event, songId: string, semitones: number): Promise<KeyedMedia> => {
+    const manifest = library.get(songId)
+    if (!manifest) throw new Error('That song is not in the library.')
+    const shift = Math.round(semitones)
+    if (!Number.isFinite(shift) || Math.abs(shift) > MAX_KEY_SHIFT) throw new Error('That key is out of range.')
+    const { instrumental, vocals } = manifest.files
+    if (!instrumental) throw new Error('This song file has no backing track.')
+    const dir = library.unpackedDir(songId)
+    if (shift !== 0) {
+      await keyShifter.ensure(dir, { instrumental, vocals }, shift)
+      // Someone adjusting the key usually presses again: have the next step ready.
+      keyShifter.warm(dir, { instrumental, vocals }, shift)
+    }
+    const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 ? original : keyedName(role, shift))
+    return { instrumental: server.mediaUrl(songId, name('instrumental', instrumental)), ...(vocals ? { vocals: server.mediaUrl(songId, name('vocals', vocals)) } : {}) }
+  })
+
+  // The singing screen reports what it is doing; phones show controls to match.
+  ipcMain.on('stage:status', (_event, status: StageStatus) => {
+    stageStatus = status
+    server.broadcast()
+  })
+
+  ipcMain.on('mic:devices', (_event, mics: MicDevice[], micIds: string[]) => {
+    micState = { mics: Array.isArray(mics) ? mics.slice(0, 20) : [], micIds: Array.isArray(micIds) ? micIds.map(String) : [] }
+    server.broadcast()
+  })
+
+  ipcMain.handle('mic:allow', async () => {
+    return process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true
+  })
+
+  ipcMain.handle('song:reveal', (_event, songId: string) => {
+    const file = library.fileOf(songId)
+    if (file) shell.showItemInFolder(file)
+  })
+
+  ipcMain.handle('song:delete', async (_event, songId: string) => {
+    const file = await library.forget(songId)
+    if (file) await shell.trashItem(file) // recoverable from the Trash
+    publish()
+  })
+
+  ipcMain.handle('job:dismiss', (_event, songId: string) => jobs.dismiss(songId))
+}
+
+/**
+ * Japanese songs processed before the app knew about furigana get it added
+ * now, one at a time in the background. Each song file is rewritten once and
+ * marked, so this does nothing on later starts.
+ */
+async function addMissingFurigana(): Promise<void> {
+  for (const song of library.list()) {
+    const manifest = library.get(song.id)
+    const file = library.fileOf(song.id)
+    if (!manifest || !file || manifest.language !== 'ja' || manifest.hasFurigana !== undefined) continue
+    try {
+      await pipeline.run(['furigana', '--song', file], () => undefined).done
+      await library.register(file)
+      publish()
+    } catch (error) {
+      console.error('Could not add furigana to %s:', manifest.title, error)
+    }
+  }
+}
+
+/**
+ * A certificate for the https copy of the phone remote.
+ *
+ * Phone browsers only allow microphone access on https pages. A home network
+ * has no way to get a publicly trusted certificate, so the app makes its own
+ * (with the system's `openssl`), valid for this Mac's address. Phones show a
+ * warning the first time; accepting it once is enough.
+ */
+function ownCertificate(): { key: Buffer; cert: Buffer } | null {
+  const dir = path.join(app.getPath('userData'), 'certificate')
+  const address = lanAddress()
+  const files = { key: path.join(dir, 'key.pem'), cert: path.join(dir, 'cert.pem'), made: path.join(dir, 'address.txt') }
+  try {
+    const current = existsSync(files.made) && readFileSync(files.made, 'utf8') === address
+    if (!current) {
+      mkdirSync(dir, { recursive: true })
+      // macOS always has this one. Elsewhere, whichever `openssl` is installed (Windows has none by default).
+      execFileSync(process.platform === 'darwin' ? '/usr/bin/openssl' : 'openssl', [
+        'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '397',
+        '-keyout', files.key, '-out', files.cert,
+        '-subj', '/CN=Song Star',
+        '-addext', `subjectAltName=IP:${address},IP:127.0.0.1,DNS:localhost`,
+      ], { stdio: 'ignore' })
+      writeFileSync(files.made, address)
+    }
+    return { key: readFileSync(files.key), cert: readFileSync(files.cert) }
+  } catch (error) {
+    console.error('Could not make a certificate, so phones cannot be used as microphones:', error)
+    return null
+  }
+}
+
+// ---------------------------------------------------------------- window
+
+function createWindow(): void {
+  window = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 1040,
+    minHeight: 680,
+    backgroundColor: '#07051a', // the night sky's own colour, so the window never flashes grey
+    titleBarStyle: 'hiddenInset',
+    autoHideMenuBar: true, // Windows and Linux: no File/Edit/View strip above the sky (Alt shows it)
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      webviewTag: true, // the embedded YouTube browser
+      sandbox: false,
+      autoplayPolicy: 'no-user-gesture-required', // songs start once loaded, not on a click
+      // Keep lyrics, scoring and the clock running when another window covers this one.
+      backgroundThrottling: false,
+    },
+  })
+
+  // The embedded browser shows a public website: give it no access to the app.
+  window.webContents.on('will-attach-webview', (_event, preferences, params) => {
+    delete preferences.preload
+    preferences.nodeIntegration = false
+    preferences.contextIsolation = true
+    params.partition = YOUTUBE_PARTITION
+  })
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.on('closed', () => (window = null))
+
+  if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else void window.loadFile(path.join(__dirname, '../renderer/index.html'))
+}
+
+app.on('web-contents-created', (_event, contents) => {
+  if (contents.getType() === 'webview') contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+})
+
+app.whenReady().then(async () => {
+  // Only our own window may use the microphone; the YouTube pane may not.
+  session.defaultSession.setPermissionRequestHandler((contents, permission, allow) => {
+    allow(permission === 'media' && contents === window?.webContents)
+  })
+  session.fromPartition(YOUTUBE_PARTITION).setPermissionRequestHandler((_contents, permission, allow) => {
+    allow(permission === 'fullscreen')
+  })
+
+  await library.scan()
+  await server.start()
+  const certificate = ownCertificate()
+  if (certificate) await server.startSecure(certificate).catch(() => undefined)
+  registerIpc()
+  createWindow()
+  void addMissingFurigana()
+  // An installed app sets up its Python libraries the first time it is used
+  // (about 1 GB). Starting that now means the first search does not wait for all of it.
+  if (app.isPackaged) void pipeline.run(['--help'], () => undefined).done.catch((error) => console.error('Song processor is not ready:', error))
+  startUpdates({
+    window: () => window,
+    busy: () => stageStatus.phase !== 'idle' || jobs.list().some((job) => job.status !== 'failed'),
+  })
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  jobs.stopAll()
+  server.stop()
+})

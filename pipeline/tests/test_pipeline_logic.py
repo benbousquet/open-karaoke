@@ -1,0 +1,324 @@
+"""Tests for the parts of the pipeline that are plain logic (no models, no network)."""
+
+import json
+import zipfile
+from types import SimpleNamespace
+
+import numpy as np
+
+from utabako_pipeline import bundle, furigana, lyrics, melody
+from utabako_pipeline.download import clean_title, guess_song, shift_filter, shifted_name
+
+
+# ---------------------------------------------------------------- song naming
+
+def test_label_metadata_wins():
+    guess = guess_song({"track": "Paper Lanterns", "artist": "The Tide Pools, Guest", "title": "whatever"})
+    assert (guess.title, guess.artist) == ("Paper Lanterns", "The Tide Pools")
+
+
+def test_dash_title_is_split_and_noise_removed():
+    guess = guess_song({"title": "The Tide Pools - Paper Lanterns (Official Music Video) [4K]", "channel": "TidePoolsVEVO"})
+    assert (guess.title, guess.artist) == ("Paper Lanterns", "The Tide Pools")
+
+
+def test_japanese_quoted_title():
+    guess = guess_song({"title": "潮だまり「紙の灯籠」Music Video", "channel": "潮だまり"})
+    assert (guess.title, guess.artist) == ("紙の灯籠", "潮だまり")
+
+
+def test_falls_back_to_channel():
+    guess = guess_song({"title": "Paper Lanterns (Lyric Video)", "channel": "The Tide Pools - Topic"})
+    assert (guess.title, guess.artist) == ("Paper Lanterns", "The Tide Pools")
+
+
+def test_channel_suffix_is_dropped():
+    assert clean_title("Paper Lanterns – The Tide Pools | Harbour Radio") == "Paper Lanterns – The Tide Pools"
+
+
+def test_clean_title_keeps_meaningful_brackets():
+    assert clean_title("Paper Lanterns (Acoustic)") == "Paper Lanterns (Acoustic)"
+
+
+# ---------------------------------------------------------------- melody
+
+def _curve(segments, hop=melody.HOP_SECONDS):
+    """Build a pitch curve from (seconds, midi-or-None) segments."""
+    midi = []
+    for seconds, pitch in segments:
+        midi += [np.nan if pitch is None else pitch] * int(round(seconds / hop))
+    midi = np.array(midi, dtype=float)
+    return np.arange(len(midi)) * hop, midi
+
+
+def test_steady_pitches_become_notes():
+    times, midi = _curve([(0.5, None), (0.6, 60.1), (0.3, None), (0.5, 64.0)])
+    notes = melody.notes_from_pitch(times, midi)
+    assert [n.pitch for n in notes] == [60, 64]
+    assert abs(notes[0].start - 0.5) < 0.05 and abs(notes[0].duration - 0.6) < 0.06
+
+
+def test_pitch_jump_without_silence_splits_note():
+    times, midi = _curve([(0.5, 60.0), (0.5, 62.0)])
+    assert [n.pitch for n in melody.notes_from_pitch(times, midi)] == [60, 62]
+
+
+def test_vibrato_stays_one_note():
+    times, _ = _curve([(1.0, 60.0)])
+    wobble = 60 + 0.3 * np.sin(times * 2 * np.pi * 6)
+    notes = melody.notes_from_pitch(times, wobble)
+    assert len(notes) == 1 and notes[0].pitch == 60
+
+
+def test_blips_are_dropped_and_short_gaps_bridged():
+    times, midi = _curve([(0.4, 60.0), (0.05, None), (0.4, 60.0), (0.5, None), (0.05, 70.0)])
+    notes = melody.notes_from_pitch(times, midi)
+    assert len(notes) == 1 and notes[0].duration > 0.8
+
+
+def test_octave_outliers_are_pulled_back_but_real_leaps_kept():
+    notes = [melody.Note(i * 0.5, 0.4, p) for i, p in enumerate([60, 62, 48, 64, 67, 62, 76, 60])]
+    tamed = [n.pitch for n in melody.tame_octaves(notes)]
+    assert tamed == [60, 62, 60, 64, 67, 62, 64, 60]
+
+
+def test_voiced_spans():
+    times, midi = _curve([(1.0, None), (1.0, 60.0), (1.0, None), (1.0, 62.0)])
+    spans = melody.voiced_spans(times, midi)
+    assert len(spans) == 2 and abs(spans[0][0] - 1.0) < 0.05 and abs(spans[1][1] - 4.0) < 0.05
+
+
+# ---------------------------------------------------------------- lyrics
+
+def test_parse_lrc_handles_metadata_repeats_and_blank_lines():
+    text = "[ar:Someone]\n[00:12.50]first line\n[00:20.00][01:05.25]chorus line\n[00:30.00]\n"
+    assert lyrics.parse_lrc(text) == [
+        (12.5, "first line"),
+        (20.0, "chorus line"),
+        (30.0, ""),
+        (65.25, "chorus line"),
+    ]
+
+
+def test_split_units_words_and_characters():
+    assert lyrics.split_units("Hello there, world") == ["Hello ", "there, ", "world"]
+    assert lyrics.split_units("紙の灯籠、ゆれる") == ["紙", "の", "灯", "籠、", "ゆ", "れ", "る"]
+    assert lyrics.split_units("夜の city lights") == ["夜", "の ", "city ", "lights"]
+
+
+def test_guess_language():
+    assert lyrics.guess_language(["紙の灯籠"]) == "ja"
+    assert lyrics.guess_language(["종이 등불"]) == "ko"
+    assert lyrics.guess_language(["paper lanterns"]) is None
+
+
+def test_spread_words_fills_the_window():
+    words = lyrics.spread_words("one three", 10.0, 12.0)
+    assert [w.text for w in words] == ["one ", "three"]
+    assert words[0].start == 10.0 and abs(words[-1].start + words[-1].duration - 12.0) < 1e-6
+    assert words[1].duration > words[0].duration
+
+
+def test_sung_end_stops_where_the_singing_stops():
+    assert lyrics.sung_end(10.0, 20.0, [(9.0, 13.5), (25.0, 30.0)]) == 13.5
+    assert lyrics.sung_end(10.0, 20.0, []) == 20.0
+
+
+def test_choose_record_prefers_timed_lyrics_of_matching_length():
+    records = [
+        {"id": 1, "duration": 200, "plainLyrics": "a"},
+        {"id": 2, "duration": 241, "syncedLyrics": "[00:01.00]a"},
+        {"id": 3, "duration": 200, "syncedLyrics": "[00:01.00]a"},
+        {"id": 4, "duration": 200, "instrumental": True},
+    ]
+    assert lyrics.choose_record(records, 201.0)["id"] == 3
+
+
+def _w(text, start, end):
+    return SimpleNamespace(word=text, start=start, end=end)
+
+
+def test_assign_words_to_lines_by_character_count():
+    timed = [_w(" paper", 1, 1.5), _w(" lanterns", 1.5, 2), _w(" drift", 3, 3.5), _w("ing", 3.5, 4)]
+    groups = lyrics.assign_words_to_lines(["paper lanterns", "drifting"], timed)
+    assert [[w.word for w in g] for g in groups] == [[" paper", " lanterns"], [" drift", "ing"]]
+
+
+def test_aligned_lines_are_pinned_to_their_known_start():
+    found = lyrics.Found(lines=["paper lanterns", "drifting slowly"], starts=[10.0, 20.0], bounds=[10.0, 20.0, 30.0])
+    aligned = [
+        [lyrics.Word(10.6, 0.5, "paper "), lyrics.Word(11.3, 0.8, "lanterns")],  # 0.6 s late: slid back
+        [lyrics.Word(44.0, 0.5, "drifting "), lyrics.Word(44.6, 0.5, "slowly")],  # way off: not trusted
+    ]
+    lines = lyrics.merge_timing(found, aligned, spans=[(20.0, 24.0)], duration=60.0)
+    assert lines[0].start == 10.0
+    assert abs(lines[0].words[1].start - 10.7) < 1e-6  # the gap between the words is kept
+    assert lines[1].start == 20.0 and lines[1].end <= 20.0 + 2 * lyrics.SPREAD_SECONDS_PER_UNIT + 1e-6
+
+
+def test_a_line_is_squeezed_into_its_slot_and_no_word_is_instant():
+    words = [lyrics.Word(5.0, 0.0, "a "), lyrics.Word(5.5, 0.4, "b "), lyrics.Word(15.0, 3.0, "c")]
+    fitted = lyrics.fit_to_slot(words, start=5.0, limit=9.0)
+    assert fitted[0].start == 5.0 and fitted[-1].start + fitted[-1].duration <= 9.0
+    assert all(word.duration >= lyrics.MIN_WORD_SECONDS for word in fitted)
+    assert [word.start for word in fitted] == sorted(word.start for word in fitted)
+
+
+def test_backing_vocals_after_a_line_do_not_stretch_it():
+    found = lyrics.Found(lines=["one two three"], starts=[10.0], bounds=[10.0, 40.0])
+    lines = lyrics.merge_timing(found, None, spans=[(10.0, 39.0)], duration=60.0)
+    assert lines[0].end - lines[0].start <= 3 * lyrics.SPREAD_SECONDS_PER_UNIT + 1e-6
+
+
+def _found(raw, same_length=True):
+    return lyrics.Found(lines=["a b"] * len(raw), raw_starts=list(raw), raw_bounds=list(raw), same_length=same_length,
+                        starts=list(raw) if same_length else None, bounds=list(raw) if same_length else [])
+
+
+def _aligned(starts):
+    return [[lyrics.Word(t, 0.4, "a "), lyrics.Word(t + 0.5, 0.4, "b")] for t in starts]
+
+
+def test_a_video_that_starts_later_shifts_every_line():
+    raw = [10.0, 14.0, 18.0, 22.0, 26.0, 30.0]
+    found = _found(raw)
+    # Whisper hears every line about 1.25 s after the database time (one line is an outlier).
+    shift = lyrics.settle_line_times(found, _aligned([11.3, 15.2, 19.25, 23.3, 31.0, 31.2]))
+    assert abs(shift - 1.1) < 0.1
+    assert all(abs(new - old - shift) < 1e-9 for new, old in zip(found.starts, raw))
+
+
+def test_a_matching_recording_is_left_exactly_on_the_database_times():
+    raw = [10.0, 14.0, 18.0, 22.0, 26.0]
+    found = _found(raw)
+    assert lyrics.settle_line_times(found, _aligned([t + 0.2 for t in raw])) == 0.0
+    assert found.starts == raw
+
+
+def test_an_offset_rescues_a_recording_of_a_different_length():
+    raw = [10.0, 14.0, 18.0, 22.0, 26.0]
+    found = _found(raw, same_length=False)  # e.g. a video with an 8 s intro
+    shift = lyrics.settle_line_times(found, _aligned([t + 8.15 for t in raw]))
+    assert abs(shift - 8.0) < 1e-6 and found.starts == [t + 8.0 for t in raw]
+
+
+def test_scattered_offsets_are_not_believed():
+    raw = [10.0, 14.0, 18.0, 22.0, 26.0, 30.0]
+    different_length = _found(raw, same_length=False)
+    assert lyrics.settle_line_times(different_length, _aligned([12.0, 9.0, 25.0, 20.0, 31.0, 38.0])) is None
+    assert different_length.starts is None  # a different arrangement: rely on alignment alone
+    same = _found(raw)
+    lyrics.settle_line_times(same, None)
+    assert same.starts == raw
+
+
+def test_merge_without_line_times_keeps_only_aligned_lines():
+    found = lyrics.Found(lines=["paper lanterns", "drifting slowly"])
+    aligned = [[lyrics.Word(5.0, 0.5, "paper "), lyrics.Word(5.6, 0.5, "lanterns")], []]
+    lines = lyrics.merge_timing(found, aligned, spans=[], duration=60.0)
+    assert len(lines) == 1 and lines[0].start == 5.0
+
+
+# ---------------------------------------------------------------- song file
+
+def test_song_file_round_trip(tmp_path):
+    backing = tmp_path / "instrumental.m4a"
+    backing.write_bytes(b"fake audio")
+    path, manifest = bundle.write_song(
+        tmp_path / "library",
+        song_id="abc123",
+        title="Paper: Lanterns?",
+        artist="The Tide Pools",
+        duration=201.5,
+        source={"kind": "file", "name": "x.mp3"},
+        melody={"notes": [{"t": 1, "d": 0.5, "p": 60}], "low": 60, "high": 60},
+        lyrics={"source": "none", "language": None, "lines": []},
+        files={"instrumental": backing, "video": None, "cover": tmp_path / "missing.jpg"},
+    )
+    assert path.name == "The Tide Pools - Paper Lanterns [abc123].uta"
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist()[0] == "manifest.json"
+        stored = json.loads(archive.read("manifest.json"))
+        assert archive.read("instrumental.m4a") == b"fake audio"
+    assert stored == manifest
+    assert stored["files"] == {"instrumental": "instrumental.m4a"} and stored["noteCount"] == 1
+
+
+# ---------------------------------------------------------------- furigana
+
+def test_reading_goes_over_the_kanji_only():
+    assert furigana.split_reading("数える", "カゾエル") == [(0, 1, "かぞ")]
+    assert furigana.split_reading("小さな", "チイサナ") == [(0, 1, "ちい")]
+    assert furigana.split_reading("今日", "キョウ") == [(0, 2, "きょう")]
+
+
+def test_kana_between_kanji_anchors_the_split():
+    assert furigana.split_reading("思い出", "オモイデ") == [(0, 1, "おも"), (2, 3, "で")]
+    assert furigana.split_reading("お祭り", "オマツリ") == [(1, 2, "まつ")]
+
+
+def test_no_furigana_for_kana_or_latin():
+    assert furigana.split_reading("あかり", "アカリ") == []
+    assert furigana.split_reading("ランタン", "ランタン") == []
+    assert furigana.split_reading("harbour", "") == []
+
+
+def test_irregular_reading_falls_back_to_the_whole_word():
+    # The kana in the word does not appear in this reading, so nothing anchors it.
+    assert furigana.split_reading("灯り", "トモシビ") == [(0, 2, "ともしび")]
+
+
+def test_annotate_places_spans_in_the_line():
+    tokens = [("港", "ミナト"), ("の", "ノ"), ("灯り", "アカリ"), ("を", "ヲ"), ("数える", "カゾエル"), ("night", None)]
+    assert furigana.annotate("港の灯りを数える night", tokens) == [
+        {"s": 0, "e": 1, "r": "みなと"},
+        {"s": 2, "e": 3, "r": "あか"},
+        {"s": 5, "e": 6, "r": "かぞ"},
+    ]
+
+
+def test_real_tokenizer_end_to_end():
+    lyrics_data = {"lines": [
+        {"words": [{"text": "静かな"}, {"text": "港で"}]},
+        {"words": [{"text": "hello "}, {"text": "world"}]},
+    ]}
+    assert furigana.add_to_lyrics(lyrics_data) is True
+    assert lyrics_data["lines"][0]["ruby"] == [{"s": 0, "e": 1, "r": "しず"}, {"s": 3, "e": 4, "r": "みなと"}]
+    assert "ruby" not in lyrics_data["lines"][1]
+
+
+def test_english_songs_are_left_alone():
+    assert furigana.add_to_lyrics({"lines": [{"words": [{"text": "paper "}, {"text": "lanterns"}]}]}) is False
+
+
+def test_replace_lyrics_keeps_the_media(tmp_path):
+    backing = tmp_path / "instrumental.m4a"
+    backing.write_bytes(b"fake audio")
+    path, manifest = bundle.write_song(
+        tmp_path / "library", song_id="abc", title="T", artist="A", duration=1.0, source={"kind": "file", "name": "x"},
+        melody={"notes": []}, lyrics={"source": "none", "language": "ja", "lines": []}, files={"instrumental": backing},
+    )
+    manifest["hasFurigana"] = True
+    bundle.replace_lyrics(path, manifest, {"lines": [{"words": [], "ruby": []}], "furigana": True})
+    stored_manifest, stored_lyrics = bundle.read_song(path)
+    assert stored_manifest["hasFurigana"] is True and stored_lyrics["furigana"] is True
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist()[0] == "manifest.json"
+        assert archive.read("instrumental.m4a") == b"fake audio"
+        assert archive.read("melody.json")
+
+
+# ---------------------------------------------------------------- key change
+
+def test_key_change_moves_pitch_and_restores_speed():
+    up_an_octave = shift_filter(12)
+    assert up_an_octave == "asetrate=88200.000,aresample=44100,atempo=0.500000"
+    down_two = shift_filter(-2)
+    rate = float(down_two.split(",")[0].split("=")[1])
+    tempo = float(down_two.split("atempo=")[1])
+    assert abs(rate / 44100 * tempo - 1) < 1e-5  # the two factors cancel: same length as before
+
+
+def test_shifted_files_are_named_by_key():
+    assert shifted_name("instrumental", 2) == "instrumental.key+2.m4a"
+    assert shifted_name("vocals", -3) == "vocals.key-3.m4a"

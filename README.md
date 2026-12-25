@@ -1,0 +1,519 @@
+# Song Star
+
+Home karaoke for the Mac. Find a video, and Song Star turns it into a song you
+can sing along to: vocals removed, lyrics that light up in time, and a scrolling
+melody you are scored against. Guests add songs from their phones by scanning a
+QR code.
+
+<p align="center">
+  <img src="docs/media/demo.gif" width="820" alt="A song being sung in Song Star: the lyrics light up word by word, the singer's pitch is drawn over the melody, and the results screen spins up the score and announces a new Song Star.">
+</p>
+<p align="center">
+  <a href="docs/media/demo.mp4"><b>Watch a whole song (MP4, 55 seconds, silent)</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/benbousquet/song-star/releases/latest"><b>Download</b></a>
+  &nbsp;·&nbsp;
+  <a href="#installing-a-release">Installing</a>
+</p>
+
+## What it does
+
+- **Turns any video into a karaoke song.** Search YouTube from the app, browse
+  it, paste a link, or import a file of your own. The vocals are removed, the
+  melody is worked out, and the lyrics are timed word by word. It all happens
+  on your computer.
+- **Lyrics that light up, and a melody to follow.** Words fill in as they are
+  sung. Above them the melody scrolls past as bars, with your own voice drawn
+  over it as a line. Japanese lyrics get furigana above the kanji.
+- **A score to three decimal places.** Pitch is what counts. Vibrato, scoops,
+  turns, falls and long tones are spotted as you sing, and a combo counts the
+  notes you hit in a row. Scoring can be Off, Easy or Hard.
+- **A results show, then a report on your voice.** The digits spin and lock,
+  with a six-corner chart for pitch, stability, long tone, vibrato, dynamics
+  and timing. A second page describes the voice itself: loudness through the
+  song, tone, how flat or sharp you ran, and what to try next time.
+- **Song Stars.** Every song keeps a board. Whoever holds the top score holds
+  the song's star, until someone takes it.
+- **Any key.** Move a song six semitones up or down. Each singer's key for
+  each song is remembered.
+- **Sing together.** Tick several microphones and they score as one. Phones
+  can be microphones too.
+- **A remote on every phone.** Guests scan a QR code, with nothing to
+  install: they search, queue songs under their own name, choose their key,
+  and pause or skip. A tablet makes a good controller for the sofa.
+- **Suggestions.** New songs by the artists you have been singing.
+- **Seven languages**, chosen separately on the computer and on each phone.
+- **Keeps itself up to date** from this page's releases.
+
+## What it looks like
+
+| | |
+| --- | --- |
+| ![The Songs page: six songs ready to sing, each with its top score and holder, and three people waiting in the queue.](docs/media/library.jpg) **Songs and the queue.** Everything ready to sing, who holds each star, and who is up next. | ![The singing screen: the melody as bars with the singer's pitch drawn over it, technique counters along the top, and two lines of lyrics, one filling with colour.](docs/media/stage.jpg) **Singing.** The melody, your voice over it, and the words. |
+| ![The results screen: the score in gold digits, a six-corner skill chart, and a banner saying New Song Star.](docs/media/results.jpg) **Results.** The score, the chart, and what the run did to the board. | ![The voice report: a loudness curve, tone sliders, a flat-to-sharp spread and three remarks for next time.](docs/media/voice-report.jpg) **Your voice.** Loudness, tone, pitch, and what to try next time. |
+| ![A Japanese song on the singing screen, with furigana above the kanji.](docs/media/stage-japanese.jpg) **Japanese lyrics** with furigana, coloured in step with the line. | ![A song's board: each singer's best score, the Song Star at the top, and the latest runs.](docs/media/song-stars.jpg) **Song Stars.** Each song's board. |
+| ![Settings: language, scoring mode, microphones and automatic microphone timing.](docs/media/settings.jpg) **Settings.** Language, scoring, microphones. | <img src="docs/media/remote-home.jpg" width="31%" alt="The phone remote's home screen: the song in progress with pause and skip buttons, above tiles for songs, queue, sound and more."> <img src="docs/media/remote-songs.jpg" width="31%" alt="The phone remote's song list, with a button to add each song."> <img src="docs/media/remote-stars.jpg" width="31%" alt="The phone remote's Song Stars page: the top score and holder for every song."><br>**The phone remote.** Now singing, songs, and Song Stars. |
+
+<sub>The songs in these pictures are traditional tunes, synthesised for the
+purpose so that no one else's recording or artwork appears here. The "singer"
+is a test tone that follows the melody, which is why it scores so well. To
+take the pictures again after a change, see
+[`scripts/readme-media`](scripts/readme-media).</sub>
+
+> **About the name.** Song Star was first called Utabako, and a few things on
+> disk keep that name so nothing you already have moves: the project folder
+> (`utabako`), the song library (`~/Music/Utabako`), the settings folder, and
+> the `.uta` song files.
+
+**Settings.** The gear at the bottom of the sidebar opens Settings: the app's
+language, and which of the Mac's microphones to score with. The phone and
+tablet remote has its own Settings tile with the same two things; its
+microphone list is the Mac's, so a tablet can switch microphones from the sofa.
+
+**Singing together.** Tick more than one microphone and they score together:
+at each moment the voice closest to the note earns the credit, so a duet
+scores as well as its better half. Phones used as microphones count as voices
+too, and each voice draws its line on the pitch panel in its own colour.
+
+**Song Stars (high scores).** Every song keeps a board: each singer's best,
+highest first, and the latest runs. The top scorer holds the song's star, shown
+beside the song in the library (click it for the full board), on the singing
+screen as the score to beat, and on the remote under Song Stars. The results
+screen says what a run did: a new Song Star, a personal best, or where it
+placed. A run only counts if a microphone was on and it covered at least 90%
+of the song, so finishing early after a good first verse does not take a star.
+Scores are kept in `scores.json` in the settings folder.
+
+
+For personal use with music you have the right to use. Downloading from YouTube
+is against YouTube's terms of service; song files stay on your machine.
+
+## Running it
+
+Needs [Bun](https://bun.sh), [uv](https://docs.astral.sh/uv/) and Node (used by
+the downloader). Everything else, including ffmpeg, is installed per project.
+
+```bash
+bun install                             # also fetches the Electron app itself
+(cd pipeline && uv sync)                # once: Python libraries, about 1 GB
+bun run dev
+```
+
+The first song you process also downloads two models (about 550 MB in total).
+
+Other commands:
+
+```bash
+bun run test            # TypeScript unit tests
+bun run test:pipeline   # Python unit tests
+bun run typecheck
+```
+
+**The sky behind the menus.** Six constellations sit in it (Lyra, Cygnus,
+Cassiopeia, the Big Dipper, Orion, and one of this app's own, The Note). The
+sky traces one of them every few seconds and names it; pointing at one does the
+same. Shooting stars cross every few seconds, a shower falls now and then, and
+an occasional fireball sheds sparks. Shapes and places are in
+`src/renderer/src/constellations.ts`.
+
+## Using it
+
+1. **Songs** is the one place for songs. The ones ready to sing are listed
+   first and marked Ready. Type in the search box and it looks through your
+   songs and YouTube at once: matches you already have come first, new ones
+   (marked New) below, each with **Save** (get it ready) and **Queue** (get it
+   ready and line it up for the current singer). Pasting a YouTube link works
+   too. **Browse YouTube** opens YouTube itself if you would rather look
+   around; open a video there and press **Make this a karaoke song**.
+2. Under your songs, **Recommended** offers new songs by the artists sung most
+   recently, then by other artists you already have. What was sung is kept in
+   `history.json` in the settings folder; the suggestions are a YouTube search
+   for the artist with karaoke versions, clips and songs you own removed (the
+   rules are in `src/shared/recommend.ts`).
+3. Processing takes roughly as long as the song is, often less. You can keep
+   searching and queueing meanwhile; songs are processed one at a time.
+4. **Start singing** plays the next ready song in the queue. Space pauses,
+   R restarts, Esc leaves.
+5. Guests scan the QR code (same Wi-Fi) to search your songs and YouTube
+   and add themselves to the queue. Each phone can remove only its own songs.
+
+### The singing screen
+
+- **Pitch panel** (top): one phrase of the melody per page. A cursor sweeps
+  across; bars fill with gold by the share of them you hold, and a triangle on
+  the cursor shows the pitch you are singing, in whatever octave you sing it.
+  Your voice is drawn behind the cursor as a line: bright where it was on the
+  note, faint where it was not.
+- **Lyrics** (bottom): two rows that take turns, so the next line is always
+  readable. Each line is fitted to one row. A line that has been sung lifts
+  away and the next is uncovered from its own side of the screen. Three dots
+  count you in after a break, and long breaks show an interlude countdown.
+- **Stars** behind the lyrics, for songs with no video: they glimmer, and the
+  whole sky brightens a little while someone is singing.
+- **Title card** through the intro, and an "Added" banner when someone queues
+  a song from their phone.
+- **Controls** hide until the mouse moves. **Guide vocal** mixes the original
+  singer back in; **Mic delay** shifts scoring later for Bluetooth speakers
+  or a TV.
+- **Furigana** above kanji in Japanese lyrics, coloured in step with the line.
+  Readings come from a dictionary, so unusual sung readings can be wrong.
+- **Techniques** are spotted as you sing: vibrato, scoop (sliding up into a
+  note), turn (a quick flick away and back), fall (dropping away at the end of
+  a phrase) and long tone. Each pops a badge with its icon on the bar where it
+  happened and counts up in the panel's top strip. The rules are in
+  `src/shared/techniques.ts`, with their thresholds at the top.
+- **Report** at the end, played as a short show: a drum roll while the digits
+  spin, each locking in turn, then a crash and a burst of stars. Click or
+  press Space to skip. In full it shows the score to three decimals, a six-point
+  skill chart, a tally per technique and how each section went.
+- **Voice** is the report's second page. It comes up by itself three seconds
+  after the score lands; the Score / Voice switch at the top right goes back
+  and forth, and once you use it the screen stops moving on by itself. It
+  describes the voice rather than the score:
+  - *Volume*: loudness through the song as a curve, the range between your
+    soft and loud passages in decibels, whether high notes were louder, and
+    whether long notes faded.
+  - *Tone*: where the voice sits between warm and bright, airy and clear,
+    mellow and ringing, summed up in two words.
+  - *Pitch*: how your singing was spread around the note from flat to sharp,
+    the average in cents, the same for the song's high and low notes, the
+    range you actually sang, and how promptly you joined notes.
+  - *For next time*: up to three remarks drawn from those numbers.
+
+  Volume and tone need a microphone on the computer; a phone sends only pitch.
+  The measurements and the wording rules are in `src/shared/voice.ts`: the
+  scales at the top (`SCALES`) were set from the lead vocals of four commercial
+  recordings, and `voiceNotes()` decides which remarks are made.
+
+### The phone and tablet remote
+
+The QR code opens a remote: a home screen of big tiles (songs, queue, your own
+picks, sound, Song Stars, microphone, settings) above transport buttons for the song in
+progress (restart, pause, stop, next singer). On a tablet the tiles sit beside
+whichever list is open. The Songs tile works like the desktop's Songs page:
+your songs first, YouTube matches below as you type, recommendations when you
+have typed nothing. Its Settings tile has the language (each phone's own), the
+scoring mode and the computer's microphones.
+
+The QR code sits at the bottom right of the menus and stays in that corner,
+smaller, on the singing and results screens.
+
+**Keys in the queue.** Each queue entry carries its singer's key. On the
+remote, tapping + opens a sheet to choose the key (starting from the key that
+person used for that song last time) before adding; swiping your own entry
+offers Key to change it while it waits. On the desktop each entry has flat and
+sharp buttons. Changing the key while singing saves it back to the entry.
+
+**The queue on the remote.** Hold an entry (or grab the number at its left)
+and drag it to a new place in the line. Swipe an entry left for more: Sing
+next, To end, and Remove for songs you added yourself.
+
+**Key.** The singing screen and the remote's Sound page have a Key control,
+six semitones either way. The app renders the backing track and guide vocal in
+the new key with ffmpeg (about a second for a five-minute song the first time,
+then cached). The music keeps playing in the old key meanwhile and the two are
+swapped in place; the notes to sing move with it. Pressing several times is
+fine: only the last key asked for is switched to, and the keys either side of
+it are made in the background ready for the next press
+(`src/main/keyshift.ts`). The key is
+remembered per singer per song: the next time the same person sings that song
+it opens in their key, and nobody else's key is affected.
+
+**A phone as the microphone.** The Microphone tile turns the phone into the
+mic for scoring. The phone works out the pitch itself and sends only numbers,
+so nothing is streamed and your voice is not played through the speakers.
+Phone browsers only allow microphone access on an https page, so the app also
+serves the remote over https with a certificate it makes for itself. The phone
+warns about it once; choose to continue. The delay for phone microphones is
+the `phoneMicDelayMs` setting (220 ms by default).
+
+### The results backdrop
+
+The results play in front of a galaxy: drifting clouds of colour, a spiral
+with a breathing core and stars going round it, and shooting stars. As the
+score lands the galaxy spins up, a ring of light spreads from its core and a
+shower of shooting stars crosses (`src/renderer/src/stage/Galaxy.tsx`). The
+score digits are real 3D objects drawn with three.js, falling back to flat
+digits where 3D is unavailable.
+
+### Fixing a song's lyric timing
+
+```bash
+cd pipeline && uv run python -m utabako_pipeline retime --song ~/Music/Utabako/"<file>.uta"
+```
+
+This looks the lyrics up again and re-times them from the song's own vocal
+track, keeping the previous file beside it as `.before-retime`. Lines start
+exactly where the lyrics database says; Whisper only decides how the words sit
+inside each line. If the video starts later than the
+recording the database was timed to, that offset is measured and every line is
+shifted by it.
+
+### Microphone timing
+
+The microphone button beside your name opens a check: a level meter, the note
+you are singing, and the delay setting. **Measure with beeps** plays six beeps
+and times how long the microphone takes to hear each, which is the simplest
+way to set the delay for Bluetooth speakers or a TV. With headphones the
+microphone cannot hear the beeps, so move the slider by hand.
+
+**Automatic timing** (Settings, on by default) keeps the delay right without
+the beeps. After each song the app tries every delay from 0 to 500 ms and
+finds the one at which the most of your singing lands on its notes, then
+moves the setting part of the way there (at most 80 ms per song, and not at
+all on a song with too little singing to judge). The results screen says when
+it has moved. Phones used as microphones are followed the same way, with a
+delay of their own (`phoneMicDelayMs`, looked for up to 800 ms). The rules are
+at the top of `src/shared/autoDelay.ts`.
+
+Use headphones or keep the speakers away from the microphone: the pitch
+detector hears whatever the microphone hears.
+
+## How it works
+
+```
+ Electron window (React)          Electron main process              Python pipeline (uv)
+ ┌──────────────────────┐  IPC   ┌───────────────────────┐  spawn   ┌──────────────────────┐
+ │ YouTube pane         │◄──────►│ library  queue  jobs  │─────────►│ yt-dlp   download    │
+ │ library, queue, QR   │        │                       │  JSON    │ Demucs   split vocal │
+ │ stage: lyrics, lane, │  HTTP  │ local HTTP server     │◄─────────│ pYIN     melody      │
+ │ mic pitch, score     │◄───────│  media (this Mac)     │  lines   │ LRCLIB   lyrics      │
+ └──────────────────────┘        │  phone page + API     │          │ Whisper  word timing │
+                                 └──────────▲────────────┘          └──────────┬───────────┘
+                                   phones ──┘ (QR code)                        ▼
+                                                                     ~/Music/Utabako/*.uta
+```
+
+| Where | What |
+| --- | --- |
+| `pipeline/utabako_pipeline/` | The song processor. `__main__.py` is the entry point and reads top to bottom as the five stages. |
+| `src/main/` | App start-up, the library of song files, the job runner, the queue, the local server. |
+| `src/renderer/src/` | The window. `stage/` is the singing screen, `audio/` is playback and microphone pitch detection. |
+| `src/shared/` | Types and logic used on both sides, including scoring. |
+| `resources/remote/index.html` | The phone page: one self-contained file. |
+
+### Lyrics timing
+
+Lyrics come from [LRCLIB](https://lrclib.net), a free open database. Three
+levels, best first:
+
+1. Lyrics with a time per line, and Whisper placing each word within its line.
+2. Plain lyrics, with Whisper placing everything.
+3. Nothing found: Whisper transcribes the isolated vocal. Expect mistakes.
+
+Line times from the database are trusted only if its recording is within 2.5
+seconds of the video's length; music videos often have intros the album cut
+lacks.
+
+### The `.uta` song file
+
+A ZIP archive (rename one to `.zip` to look inside), stored uncompressed:
+
+| File | Contents |
+| --- | --- |
+| `manifest.json` | Title, artist, duration, source, and which files are present. Always first in the archive. |
+| `melody.json` | `notes`: `[{t, d, p}]` = start (s), duration (s), MIDI pitch. Plus the `low`/`high` range. |
+| `lyrics.json` | `lines`, each with `words`: `[{t, d, text}]`. Japanese lines also have `ruby`: `[{s, e, r}]` = start and end character, reading. |
+| `instrumental.m4a` | The backing track. |
+| `vocals.m4a` | The original singer, for the guide-vocal slider. |
+| `video.mp4` | The picture, no sound. Optional. |
+| `cover.jpg` | Thumbnail. Optional. |
+
+Songs live in `~/Music/Utabako`. Set `UTABAKO_LIBRARY` to use another folder.
+
+## Off, easy and hard
+
+Settings has a Scoring switch (also on the remote's Settings tile): Off, Easy
+or Hard. It applies to everyone and takes effect from the next song or
+restart. A fresh install starts on Easy.
+
+**Off** is for just singing. There is no pitch map, no counters and no score,
+and nothing goes on the boards. A light at the top still says whether you are
+flat, on pitch (within half a semitone) or sharp, and the song still ends
+with the voice analysis.
+
+| | Hard | Easy |
+| --- | --- | --- |
+| How close counts | within one semitone | within two in full, fading to nothing at three |
+| A late start | costs the part you missed | forgiven for the first 0.3 s, once you are on the note |
+| Your line on the pitch panel | exactly what you sang | pulled most of the way onto the bar |
+
+Scores sung on Easy go on the same boards and are marked Easy there.
+
+## Tuning the scoring
+
+Scoring is in `src/shared/scoring.ts`. Sixty times a second, while a note bar
+is under the cursor, `judgeFrame(sungMidi, targetMidi, mode)` returns the
+credit for that instant, from 0 to 1. A note's credit is the average over its
+length, and the final score is the length-weighted average over all notes.
+
+The windows for both modes are the `WINDOW` table at the top of the file, with
+`EASY_LATE_GRACE` and `MAGNET_STRENGTH` beside it. Hard is still a plain
+pass/fail (within one semitone, any octave). It is the one function that
+decides how the game feels:
+
+- **Tolerance.** One semitone is forgiving. Half a semitone is demanding. Real
+  machines sit in between.
+- **Hard edge or slope.** Pass/fail feels arbitrary at the boundary. Full
+  credit close in, fading to zero further out, rewards getting closer.
+- **Octaves.** `semitonesOff` ignores them, so singing an octave down counts.
+  Use `sungMidi - targetMidi` if you want the exact octave.
+- **Silence.** `sungMidi` is `null` when no pitch was heard. Zero credit is
+  the obvious answer; a little partial credit is kinder to quiet singers.
+
+`NOTE_HIT_SHARE` (same file) sets how much of a note must be earned for it to
+count as "hit" in the note count and combo.
+
+The score itself is pitch only. Four of the other corners of the report chart
+are measured in `src/shared/analysis.ts`, each by one stated rule with its constant
+at the top of the file:
+
+| Corner | Rule |
+| --- | --- |
+| Stability | Share of your credited singing within half a semitone of where you settled on that note. |
+| Long tone | Average share earned on notes of one second or more. |
+| Vibrato | Seconds of vibrato (a 4-9 Hz wobble lasting at least a quarter second), full marks at a quarter of your long-tone time. |
+| Timing | How soon after each note began you first earned credit; 0.4 s late on average scores zero. |
+| Dynamics | The gap between your soft and loud passages (10th and 90th percentile of loudness): 3 dB scores zero, 14 dB full marks. From `src/shared/voice.ts`. |
+
+## Languages
+
+The app and the phone remote speak English, Japanese, Spanish, French,
+Tagalog, Mandarin (Simplified Chinese) and Cantonese (Traditional Chinese).
+The desktop's language is chosen in Settings; each phone chooses its own, and
+starts in the phone's own language when the app speaks it.
+
+All of the wording is in `src/shared/locales/`, one file per language, holding
+three tables: `text` (the desktop app), `remote` (the phone remote) and
+`progress` (what the song processor reports). The computer writes the remote's
+words into the phone page as it serves it, so there is one place for both.
+
+### Adding a language
+
+1. Copy `src/shared/locales/en.ts` to a new file named for the language, for
+   example `de.ts`. Use `ja.ts` as the model for its shape: it exports one
+   object with `code`, `name` (the language's name in itself), `tag` (what
+   browsers call it, used for dates and fonts), `matches` (the start of the
+   device languages it answers to, such as `['de']`) and the three tables.
+2. Translate the values, not the keys. Keep anything in braces, such as
+   `{name}`, exactly as it is.
+3. Add it to the `LOCALES` list in `src/shared/locales/index.ts`.
+
+That is all: its button appears in Settings and on the remote. Run
+`bunx vitest run src/shared/locales` to be told about any key that is missing,
+misspelled, or has lost a `{value}`. A language may leave keys out while it is
+being written; whatever is missing is shown in English.
+
+The five languages after Japanese were machine-translated and have not been
+read by native speakers.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+## Not built yet
+
+- Hearing your own voice through the speakers with echo.
+- Romanisation for Japanese lyrics, and correcting a furigana reading by hand.
+- Fixing lyric timing by hand.
+- Signed installers: the builds are unsigned for now (see [Installing a release](#installing-a-release)).
+
+## Installing a release
+
+Installers are on the [releases page](https://github.com/benbousquet/song-star/releases/latest):
+
+| System | File |
+| --- | --- |
+| Mac with Apple silicon | `Song-Star-…-mac-arm64.dmg` |
+| Mac with an Intel chip | `Song-Star-…-mac-x64.dmg` |
+| Windows | `Song-Star-…-win-x64.exe` |
+| Linux | `Song-Star-…-linux-x86_64.AppImage`, or `…-linux-amd64.deb` |
+
+The app still needs two tools on the computer: [uv](https://docs.astral.sh/uv/),
+which runs the song processor, and [Node](https://nodejs.org), which the
+downloader uses. Without `uv`, searching and making songs fail with a message
+saying so; songs you already have still play.
+
+The first time it starts, the app sets up the song processor's Python
+libraries in its settings folder (about 1 GB, a few minutes; several times
+that on Linux with an NVIDIA card, where the graphics-card build is fetched).
+Searching waits for this to finish. The first song also downloads two models
+(about 550 MB).
+
+**The builds are not signed**, so each system warns before opening them:
+
+- **macOS** says Apple could not verify the app and offers only Done or Move
+  to Trash. Press Done, then open System Settings, Privacy & Security, scroll
+  to the message about Song Star and choose Open Anyway. This is needed once.
+- **Windows** shows "Windows protected your PC". Choose More info, then Run
+  anyway.
+- **Linux** has no such warning. Make the AppImage executable first
+  (`chmod +x Song-Star-*.AppImage`); on Ubuntu it also needs `libfuse2`.
+
+**Only the Mac build on Apple silicon has been run by anyone.** The Windows
+and Linux builds come out of the same process and the code avoids
+Mac-only assumptions, but they are untested. Known differences:
+
+- The look was designed around fonts that ship with macOS, so it will differ.
+- Phones as microphones need `openssl` to be installed, which Windows does not
+  have by default. Everything else about the remote works without it.
+- Removing vocals uses the Mac's graphics chip or an NVIDIA card. On Windows
+  it runs on the processor alone, which is several times slower.
+
+**Updates.** An installed copy looks at the releases page when it starts and
+every six hours after. On Windows and with the Linux AppImage it downloads the
+new version quietly and asks to restart (say Later and it is installed when
+you quit). On macOS, and with the Linux `.deb`, it tells you a new version
+exists and opens the download page: a Mac app may only replace itself if it is
+signed with an Apple Developer ID, so this becomes automatic once the builds
+are signed. It never asks while someone is singing or a song is being made.
+Installing a new version over an old one keeps your songs, scores and settings.
+
+## Releasing
+
+```bash
+bun run dist        # installers for this computer's system, in dist/
+bun run dist:dir    # the same app as a plain folder, without installers (quicker)
+```
+
+To publish a release, push a tag that starts with `v`:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The [Release workflow](.github/workflows/release.yml) then builds on macOS,
+Windows and Linux, and when all three succeed it creates the GitHub release
+with the installers attached and notes written from the commits since the last
+one. The tag is the version: `v0.2.0` makes Song Star 0.2.0 whatever
+`package.json` says, so there is nothing to edit first. It has to be a full
+three-part version. A tag with a suffix, like `v0.3.0-beta.1`, is published as
+a pre-release, which installed copies do not update to.
+
+Making the release on the GitHub website works as well, provided its tag
+starts with `v`: publishing it creates the tag, the tag starts the workflow,
+and the installers are added to the release you made. For a practice run that
+publishes nothing, start the workflow by hand from the Actions tab; the
+installers are kept with that run for download.
+
+Each release also carries `latest.yml`, `latest-mac.yml`, `latest-linux.yml`
+and some `.blockmap` files. Those are what installed copies read to find and
+download updates; leave them in place.
+
+**Signing.** With these repository secrets the Mac build is signed and
+notarised, the warning above goes away, and Mac copies update themselves:
+
+| Secret | What it is |
+| --- | --- |
+| `MAC_CERTIFICATE` | A "Developer ID Application" certificate exported as `.p12`, base64-encoded |
+| `MAC_CERTIFICATE_PASSWORD` | The password chosen when exporting it |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | For notarising: the Apple account, an app-specific password for it, and the team's id |
+
+Signing for Windows is not set up.
+
+Where things are: [`electron-builder.js`](electron-builder.js) says what goes
+into the installers (the song processor and the phone remote's page are
+shipped as plain files beside the app, because Python cannot read inside the
+app's archive), [`build/`](build) holds the icon and the Mac permissions, and
+[`src/main/updater.ts`](src/main/updater.ts) is the update check.

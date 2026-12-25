@@ -1,0 +1,4906 @@
+/* Song Star's menus: the sidebar, library, queue and dialogs.
+   The singing screen has its own section further down. */
+
+:root {
+  --bg: #161618;
+  --sidebar: rgba(30, 30, 32, 0.8);
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --text: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #75757a;
+  --accent: #ff375f;
+  --accent-strong: #ff5c7c;
+  --gold: #ffcf3a;
+  --ok: #45e3c5;
+  /* Older names still used by the singing screen. */
+  --ink: #161618;
+  --paper: #f5f5f7;
+  --muted: #a1a1a6;
+  --line: rgba(255, 255, 255, 0.08);
+
+  --body: -apple-system, 'SF Pro Text', 'Hiragino Sans', system-ui, sans-serif;
+  --display: -apple-system, 'SF Pro Display', 'Hiragino Sans', system-ui, sans-serif;
+  --brand: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', ui-rounded, system-ui, sans-serif;
+  /* Starts fast and settles: things respond the instant they are asked to. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- buttons, inputs */
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 600 13px var(--body);
+  color: var(--text);
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 13px;
+  cursor: default;
+  background: transparent;
+  transition:
+    transform 120ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+/* Feedback on the press itself, not on release. */
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+button:disabled {
+  opacity: 0.38;
+}
+button.primary {
+  background: var(--accent);
+  color: #fff;
+}
+button.secondary {
+  background: var(--surface-2);
+}
+button.ghost {
+  color: var(--text-2);
+}
+button.danger {
+  background: #5c1d2b;
+  color: #ffc2cb;
+}
+button.icon {
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+button.icon.tool {
+  background: var(--surface-2);
+}
+button.icon.quiet {
+  color: var(--text-3);
+  width: 26px;
+  height: 26px;
+}
+button.big {
+  width: 100%;
+  padding: 11px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-strong);
+  }
+  button.secondary:hover:not(:disabled),
+  button.icon.tool:hover:not(:disabled) {
+    background: var(--surface-3);
+  }
+  button.ghost:hover:not(:disabled),
+  button.icon.quiet:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--hairline);
+  }
+}
+
+input:not([type='range']) {
+  font: 13px var(--body);
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 7px 10px;
+  outline: none;
+  width: 100%;
+  user-select: text;
+  transition:
+    border-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+input:not([type='range']):focus {
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 3px rgba(255, 55, 95, 0.28);
+}
+input::placeholder {
+  color: var(--text-3);
+}
+input[type='search']::-webkit-search-cancel-button {
+  filter: invert(1) opacity(0.5);
+}
+input[type='range'] {
+  accent-color: var(--accent);
+  width: 90px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.hint {
+  color: var(--text-3);
+  font-size: 12px;
+  margin: 0;
+  max-width: 62ch;
+}
+.count {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background: var(--hairline);
+  border-radius: 99px;
+  padding: 1px 7px;
+}
+
+/* ---------------------------------------------------------------- layout */
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 188px 1fr 312px;
+  /* One row exactly as tall as the window: long lists scroll inside their column. */
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* The sidebar and queue panel are the heavier material; content sits between. */
+.rail {
+  padding: 44px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--sidebar);
+  backdrop-filter: blur(30px) saturate(160%);
+  border-right: 1px solid var(--hairline);
+  -webkit-app-region: drag;
+}
+.rail button {
+  -webkit-app-region: no-drag;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px 16px;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  font: 700 16px var(--brand);
+  color: #fff;
+}
+.brand-name {
+  font: 700 16px var(--brand);
+}
+.rail-link {
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  font-weight: 500;
+  color: var(--text-2);
+  padding: 7px 9px;
+}
+.rail-link svg {
+  color: var(--accent-strong);
+}
+.rail-link .count {
+  margin-left: auto;
+}
+.rail-link[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rail-link:hover:not([aria-current='page']) {
+    background: var(--hairline);
+    color: var(--text);
+  }
+}
+.rail-space {
+  flex: 1;
+}
+/* Two-way switch between the app's languages. */
+.language {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-top: 6px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.language button {
+  flex: 1;
+  padding: 5px 4px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.language button[aria-pressed='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.rail-jobs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  padding: 8px 9px;
+}
+.spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  border: 2px solid var(--surface-3);
+  border-top-color: var(--gold);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.main {
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+.view {
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- find songs */
+
+.find {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.address {
+  flex: 1;
+  min-width: 0;
+  margin: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 8px;
+  padding: 6px 11px;
+}
+.browser {
+  flex: 1;
+  background: #0f0f0f;
+}
+
+/* ---------------------------------------------------------------- dialogs */
+
+/* A dialog asks for a decision, so the rest of the app dims and steps back. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  transition: opacity 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
+}
+.dialog {
+  width: min(520px, 90%);
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 22px 22px 18px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+  transition:
+    transform 240ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+  /* Arrives from slightly small, never from nothing. */
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.dialog h2 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+.dialog h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.dialog-text {
+  margin: 0 0 12px;
+  color: var(--text-2);
+  max-width: 62ch;
+}
+.dialog-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.dialog-actions,
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.sheet-body {
+  display: flex;
+  gap: 16px;
+}
+.sheet-thumb {
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  align-self: flex-start;
+}
+.fields {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mic-live {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+.mic-level {
+  flex: 1;
+  height: 10px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.mic-level div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--ok), var(--gold));
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.mic-note {
+  width: 86px;
+  text-align: right;
+}
+.mic-note span {
+  display: block;
+  font: 600 26px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.mic-note small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.delay-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.delay-row input {
+  flex: 1;
+}
+.delay-row output {
+  width: 86px;
+  text-align: right;
+  font: 600 26px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.delay-row small {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+.delay-actions {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+.outcome {
+  margin: 0 0 10px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(255, 207, 58, 0.12);
+  color: #ffe08a;
+  max-width: 62ch;
+}
+.outcome.ok {
+  background: rgba(69, 227, 197, 0.12);
+  color: #9af2df;
+}
+
+/* ---------------------------------------------------------------- library */
+
+.library {
+  height: 100%;
+  overflow-y: auto;
+  padding: 40px 24px 24px;
+}
+.library-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.library-head h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+  margin-right: auto;
+}
+.search {
+  position: relative;
+  flex-direction: row;
+  width: 230px;
+}
+.search svg {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.search input {
+  padding-left: 30px;
+}
+.section-title {
+  font: 600 12px var(--body);
+  color: var(--text-2);
+  margin: 0 0 6px 10px;
+}
+.songs {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+}
+.song,
+.job {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  transition: background-color 120ms var(--ease-out);
+}
+/* A hairline between rows, inset to start where the text does. */
+.song + .song,
+.job + .job {
+  box-shadow: inset 0 1px 0 0 var(--hairline);
+}
+.cover {
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.cover.blank {
+  display: grid;
+  place-items: center;
+  background: var(--surface-3);
+  color: var(--text-3);
+  font-size: 16px;
+}
+.song-text {
+  flex: 1;
+  min-width: 0;
+}
+.song-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.song-meta {
+  display: flex;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.lyric-kind {
+  color: var(--text-3);
+}
+.song-length {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+/* Housekeeping buttons stay out of the way until the row has attention. */
+.song .reveal {
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.song:focus-within .reveal {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .song:hover {
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: none;
+  }
+  .song:hover + .song {
+    box-shadow: none;
+  }
+  .song:hover .reveal {
+    opacity: 1;
+  }
+}
+.job-error {
+  color: #ff9db0;
+  font-size: 12px;
+}
+.bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.bar.thin {
+  height: 3px;
+  margin: 5px 0 0;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 400ms var(--ease-out);
+}
+.empty {
+  text-align: center;
+  color: var(--text-2);
+  padding: 90px 20px;
+}
+.empty p {
+  margin: 4px auto;
+  max-width: 44ch;
+}
+.empty-mark {
+  font: 700 52px var(--brand);
+  opacity: 0.2;
+}
+
+/* ---------------------------------------------------------------- queue panel */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 44px 14px 14px;
+  min-height: 0;
+  background: var(--sidebar);
+  backdrop-filter: blur(30px) saturate(160%);
+  border-left: 1px solid var(--hairline);
+}
+.panel-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.singer-field {
+  flex: 1;
+}
+.panel-top .icon {
+  width: 31px;
+  height: 31px;
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-top: 8px;
+}
+.panel-empty {
+  color: var(--text-2);
+  margin: 0;
+  flex: 1;
+}
+.queue {
+  list-style: none;
+  margin: 0 -4px;
+  padding: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 4px 7px 6px;
+  border-radius: 10px;
+}
+.queue-item.failed {
+  opacity: 0.6;
+}
+.badge {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  font: 700 13px var(--brand);
+  color: hsl(var(--hue) 90% 12%);
+  background: hsl(var(--hue) 88% 68%);
+}
+.queue-item.processing .badge {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.queue-text {
+  flex: 1;
+  min-width: 0;
+}
+.queue-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queue-meta {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.queue-key-tag {
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  line-height: 17px;
+  color: #ffe7a8;
+  background: rgba(255, 184, 31, 0.2);
+}
+.failed-text {
+  color: #ff9db0;
+}
+.queue-actions {
+  display: flex;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.queue-item:focus-within .queue-actions {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .queue-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .queue-item:hover .queue-actions {
+    opacity: 1;
+  }
+}
+.qr-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.qr-card img,
+.qr-placeholder {
+  width: 92px;
+  height: 92px;
+  border-radius: 7px;
+  background: #fff;
+  flex: none;
+}
+.qr-card strong {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.qr-card p {
+  margin: 3px 0 0;
+}
+
+/* A short status message. It leaves the way it came. */
+.notice {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  translate: -50% 0;
+  background: rgba(245, 245, 247, 0.96);
+  color: var(--bg);
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 99px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  z-index: 50;
+  max-width: 70%;
+  transition:
+    transform 260ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .notice {
+    transition: opacity 200ms ease;
+    @starting-style {
+      transform: none;
+    }
+  }
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .rail,
+  .panel {
+    background: #1e1e20;
+    backdrop-filter: none;
+  }
+  .scrim {
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --hairline: rgba(255, 255, 255, 0.3);
+    --text-2: #d1d1d6;
+    --text-3: #b4b4ba;
+  }
+}
+
+/* ---------------------------------------------------------------- depth, colour and motion
+
+   The rules above lay the menus out. These give them body: glass panels over
+   a slow drift of coloured light, buttons with a lit top edge and a coloured
+   shadow, and song rows that sit up off the page. */
+
+/* Two large pools of light wander slowly behind everything. */
+.app {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.app::before,
+.app::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.5;
+  animation: wander 46s ease-in-out infinite alternate;
+}
+.app::before {
+  left: -18vmax;
+  top: -26vmax;
+  background: radial-gradient(circle, #ff2d6f, transparent 62%);
+}
+.app::after {
+  right: -22vmax;
+  bottom: -30vmax;
+  background: radial-gradient(circle, #5a45ff, #1fb6ff 45%, transparent 66%);
+  animation-duration: 58s;
+  animation-direction: alternate-reverse;
+}
+@keyframes wander {
+  to {
+    transform: translate3d(16vmax, 10vmax, 0) scale(1.15);
+  }
+}
+/* The content area becomes smoked glass so the light shows through it. */
+.main {
+  background: rgba(22, 22, 26, 0.74);
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, 0.06),
+    inset -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+.rail,
+.panel {
+  background: linear-gradient(180deg, rgba(40, 38, 52, 0.62), rgba(22, 22, 28, 0.74));
+}
+
+.brand-mark {
+  background: linear-gradient(140deg, #ff5c7c, #ff2d6f 45%, #8a4bff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 18px -4px rgba(255, 45, 111, 0.75);
+  animation: breathe 3.6s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 8px 26px -2px rgba(255, 45, 111, 0.95);
+  }
+}
+.brand-name {
+  background: linear-gradient(90deg, #fff, #ffc4d3);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.rail-link[aria-current='page'] {
+  background: linear-gradient(90deg, rgba(255, 55, 95, 0.3), rgba(255, 255, 255, 0.07));
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.language {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.language button[aria-pressed='true'] {
+  background: linear-gradient(180deg, #54545c, #3a3a40);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Buttons: lit from above, with a shadow in their own colour. */
+button.primary {
+  background: linear-gradient(180deg, #ff6f8b, #ff2d55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(120, 0, 30, 0.35),
+    0 8px 20px -8px rgba(255, 45, 85, 0.85);
+  text-shadow: 0 1px 1px rgba(120, 0, 30, 0.45);
+}
+button.secondary,
+button.icon.tool {
+  background: linear-gradient(180deg, #46464e, #303036);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ff86a0, #ff3f66);
+  }
+  button.secondary:hover:not(:disabled),
+  button.icon.tool:hover:not(:disabled) {
+    background: linear-gradient(180deg, #56565f, #3a3a41);
+  }
+}
+/* The big "Start singing" button has a slow glint crossing it. */
+button.big.primary {
+  position: relative;
+  overflow: hidden;
+  padding: 13px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+button.big.primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.5) 50%, transparent 62%);
+  transform: translateX(-120%);
+  animation: glint 4.5s ease-in-out infinite;
+}
+button.big.primary:disabled::after {
+  animation: none;
+}
+@keyframes glint {
+  0%,
+  60% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+input:not([type='range']) {
+  background: rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.library-head h1 {
+  background: linear-gradient(95deg, #fff 30%, #ffb3c6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Song rows become raised cards. */
+.songs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.song,
+.job {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 6px 16px -10px rgba(0, 0, 0, 0.9);
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+.song + .song,
+.job + .job {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 6px 16px -10px rgba(0, 0, 0, 0.9);
+}
+.cover {
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 6px 14px -6px rgba(0, 0, 0, 0.9);
+}
+.cover.blank {
+  background: linear-gradient(140deg, #4b3fa8, #b03a7c);
+  color: rgba(255, 255, 255, 0.85);
+}
+@media (hover: hover) and (pointer: fine) {
+  .song:hover,
+  .song:hover + .song {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 6px 16px -10px rgba(0, 0, 0, 0.9);
+  }
+  .song:hover {
+    transform: translateY(-1px);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 0 0 1px rgba(255, 55, 95, 0.45),
+      0 12px 26px -12px rgba(255, 45, 85, 0.6);
+  }
+}
+/* Progress bars are a moving ribbon of colour. */
+.bar-fill {
+  background: linear-gradient(90deg, #ff2d6f, #ff8a3d, #ff2d6f);
+  background-size: 200% 100%;
+  animation: ribbon 2.4s linear infinite;
+  box-shadow: 0 0 10px rgba(255, 80, 110, 0.7);
+}
+@keyframes ribbon {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.count {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+.badge {
+  background: linear-gradient(140deg, hsl(var(--hue) 95% 76%), hsl(calc(var(--hue) + 40) 85% 60%));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 4px 12px -4px hsl(var(--hue) 90% 55% / 0.8);
+}
+.queue-item {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  margin-bottom: 5px;
+}
+/* The QR card gets a rim of colour. */
+.qr-card {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(rgba(26, 26, 32, 0.92), rgba(26, 26, 32, 0.92)) padding-box,
+    linear-gradient(135deg, #ff2d6f, #8a4bff, #1fb6ff) border-box;
+  box-shadow: 0 10px 26px -14px rgba(138, 75, 255, 0.9);
+}
+.qr-card img {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.dialog {
+  background: linear-gradient(180deg, #3a3a42, #2a2a30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(255, 55, 95, 0.18),
+    0 30px 90px rgba(0, 0, 0, 0.6),
+    0 0 80px -20px rgba(255, 45, 111, 0.45);
+}
+.notice {
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.5),
+    0 0 0 2px rgba(255, 55, 95, 0.55);
+}
+
+/* ---------------------------------------------------------------- Night Sky
+
+   The look of the menus. Deep space with drifting clouds of colour and real
+   twinkling stars (see Sky.tsx); panels of frosted glass floating over it;
+   and gold for everything you press, so the next step is always the
+   brightest thing on screen. These rules come last and settle the final look. */
+
+:root {
+  --bg: #07051a;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-2: rgba(255, 255, 255, 0.1);
+  --surface-3: rgba(255, 255, 255, 0.16);
+  --hairline: rgba(210, 205, 255, 0.14);
+  --text: #f5f2ff;
+  --text-2: #b4aee0;
+  --text-3: #837db3;
+  --accent: #ffb81f;
+  --accent-strong: #ffd66b;
+  --violet: #8f6bff;
+  --body: -apple-system, 'SF Pro Text', 'Hiragino Sans', system-ui, sans-serif;
+  --display: 'SF Pro Rounded', ui-rounded, 'Hiragino Maru Gothic ProN', -apple-system, system-ui, sans-serif;
+}
+body {
+  background: var(--bg);
+}
+
+/* The sky: three clouds of colour, slowly breathing, and the star canvas over them. */
+.app {
+  background:
+    radial-gradient(58% 52% at 82% 14%, rgba(124, 70, 235, 0.55) 0%, rgba(124, 70, 235, 0.26) 34%, rgba(124, 70, 235, 0.08) 60%, transparent 78%),
+    radial-gradient(52% 50% at 8% 92%, rgba(40, 118, 255, 0.42) 0%, rgba(40, 118, 255, 0.18) 38%, rgba(40, 118, 255, 0.05) 62%, transparent 80%),
+    radial-gradient(44% 40% at 58% 106%, rgba(255, 70, 150, 0.3) 0%, rgba(255, 70, 150, 0.1) 46%, transparent 76%),
+    linear-gradient(160deg, #0a0726, #05030f 70%);
+}
+.app::before {
+  left: 46%;
+  top: -34vmax;
+  width: 80vmax;
+  height: 80vmax;
+  background: radial-gradient(circle, rgba(150, 100, 255, 0.5), transparent 60%);
+  filter: blur(60px);
+  opacity: 0.55;
+  animation: breathe-sky 22s ease-in-out infinite alternate;
+}
+.app::after {
+  display: none;
+}
+@keyframes breathe-sky {
+  to {
+    opacity: 0.25;
+    transform: translate3d(-6vmax, 4vmax, 0) scale(1.12);
+  }
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Glass: see-through, blurred, with a lit upper edge and a hairline all round. */
+.rail,
+.panel {
+  background: linear-gradient(180deg, rgba(44, 34, 96, 0.5), rgba(14, 10, 40, 0.58));
+  backdrop-filter: blur(26px) saturate(170%);
+  border-color: var(--hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.main {
+  background: rgba(8, 6, 26, 0.34);
+  box-shadow: none;
+}
+
+.brand-mark {
+  background: linear-gradient(140deg, #ffe07a, #ffb01f 48%, #8f6bff);
+  color: #2a1a00;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 6px 20px -4px rgba(255, 184, 31, 0.75);
+  animation-name: breathe-gold;
+}
+@keyframes breathe-gold {
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      0 8px 30px -2px rgba(255, 184, 31, 1);
+  }
+}
+.brand-name {
+  background: linear-gradient(90deg, #fff, #ffe7a8);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.rail-link {
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.rail-link svg {
+  color: var(--accent-strong);
+}
+.rail-link[aria-current='page'] {
+  background: linear-gradient(90deg, rgba(255, 184, 31, 0.24), rgba(143, 107, 255, 0.16));
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 20px -12px rgba(255, 184, 31, 0.9);
+}
+.language {
+  background: rgba(0, 0, 0, 0.3);
+}
+.language button[aria-pressed='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1));
+}
+.spinner {
+  border-top-color: var(--accent);
+}
+
+/* Gold is for pressing. */
+button.primary {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  color: #2a1a00;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(140, 80, 0, 0.35),
+    0 8px 22px -8px rgba(255, 184, 31, 0.9);
+}
+button.secondary,
+button.icon.tool {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  backdrop-filter: blur(10px);
+}
+button.danger {
+  background: linear-gradient(180deg, #ff6f8b, #d92a4f);
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #fff0b0, #ffc23f);
+  }
+  button.secondary:hover:not(:disabled),
+  button.icon.tool:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.11));
+  }
+}
+:focus-visible {
+  outline-color: var(--accent-strong);
+}
+input:not([type='range']) {
+  background: rgba(4, 2, 18, 0.5);
+  border-color: var(--hairline);
+}
+input:not([type='range']):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 184, 31, 0.25);
+}
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+.library {
+  padding: 40px 26px 26px;
+}
+.library-head h1,
+.panel-title,
+.dialog h2 {
+  font-family: var(--display);
+}
+.library-head h1 {
+  font-size: 30px;
+  background: linear-gradient(95deg, #fff 20%, #d9ccff 60%, #ffe7a8);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.section-title {
+  color: var(--accent-strong);
+}
+
+/* Songs: panes of glass that lift and catch a violet light under the pointer. */
+.song,
+.job,
+.song + .song,
+.job + .job {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.1),
+    0 10px 24px -16px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(14px);
+}
+.song,
+.job {
+  padding: 9px 12px 9px 9px;
+  border-radius: 14px;
+}
+.song-title {
+  font-family: var(--display);
+  font-size: 14.5px;
+}
+.cover {
+  width: 70px;
+  border-radius: 9px;
+}
+.cover.blank {
+  background: linear-gradient(140deg, #3b2fa0, #8f6bff 55%, #ff7ab0);
+}
+@media (hover: hover) and (pointer: fine) {
+  .song:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 0 0 1px rgba(190, 170, 255, 0.5),
+      0 16px 34px -16px rgba(143, 107, 255, 0.95);
+  }
+  .song:hover + .song {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 0 0 1px rgba(210, 205, 255, 0.1),
+      0 10px 24px -16px rgba(0, 0, 0, 0.9);
+  }
+}
+.bar {
+  background: rgba(4, 2, 18, 0.55);
+}
+.bar-fill {
+  background: linear-gradient(90deg, #8f6bff, #ffb81f, #8f6bff);
+  background-size: 200% 100%;
+  box-shadow: 0 0 10px rgba(255, 184, 31, 0.7);
+}
+.empty-mark {
+  opacity: 0.35;
+  background: linear-gradient(180deg, #ffe7a8, #8f6bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.queue-item {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.08);
+  border-radius: 12px;
+}
+.queue-title {
+  font-family: var(--display);
+}
+.count {
+  background: rgba(255, 184, 31, 0.2);
+  color: #ffe7a8;
+}
+.qr-card {
+  border-radius: 14px;
+  background:
+    linear-gradient(rgba(12, 8, 36, 0.86), rgba(12, 8, 36, 0.86)) padding-box,
+    linear-gradient(135deg, #ffd66b, #8f6bff 55%, #3aa0ff) border-box;
+  box-shadow: 0 12px 30px -16px rgba(143, 107, 255, 0.95);
+}
+
+.scrim {
+  background: rgba(4, 2, 16, 0.55);
+  backdrop-filter: blur(10px);
+}
+.dialog {
+  background: linear-gradient(180deg, rgba(58, 46, 120, 0.82), rgba(20, 14, 54, 0.88));
+  backdrop-filter: blur(30px) saturate(160%);
+  border: 1px solid rgba(210, 205, 255, 0.2);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 30px 90px rgba(0, 0, 0, 0.65),
+    0 0 90px -24px rgba(143, 107, 255, 0.8);
+}
+.dialog-section {
+  border-top-color: var(--hairline);
+}
+.outcome {
+  background: rgba(255, 184, 31, 0.14);
+}
+.notice {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  color: #2a1a00;
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.5),
+    0 0 30px -4px rgba(255, 184, 31, 0.8);
+}
+.toolbar {
+  border-bottom-color: var(--hairline);
+}
+.address {
+  background: rgba(4, 2, 18, 0.5);
+}
+
+/* ---- no shadows
+
+   The menus are lit from the sky behind them, not from drop shadows. Glass is
+   shown by its edge: a hairline all round and a brighter line along the top. */
+
+.app {
+  background-position:
+    var(--sky-x, 0) var(--sky-y, 0),
+    calc(var(--sky-x, 0) * -1) calc(var(--sky-y, 0) * -1),
+    0 0,
+    0 0;
+}
+.app::before {
+  translate: var(--sky-x, 0) var(--sky-y, 0);
+}
+.rail,
+.panel,
+.brand-mark,
+.language,
+.language button[aria-pressed='true'],
+.cover,
+.qr-card,
+.qr-card img,
+.badge,
+.bar-fill,
+.notice,
+.count,
+input:not([type='range']) {
+  box-shadow: none;
+}
+.brand-mark {
+  animation: none;
+}
+button.primary,
+button.danger {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  text-shadow: none;
+}
+button.secondary,
+button.icon.tool {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+}
+.rail-link[aria-current='page'] {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+}
+.song,
+.job,
+.song + .song,
+.job + .job,
+.queue-item {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+}
+@media (hover: hover) and (pointer: fine) {
+  .song:hover {
+    transform: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 0 0 1px rgba(255, 214, 107, 0.7);
+  }
+  .song:hover + .song {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  }
+}
+.dialog {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* ---- settings */
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 760px;
+  padding: 18px 20px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  backdrop-filter: blur(14px);
+}
+.setting-text {
+  flex: 1;
+  min-width: 0;
+}
+.setting h2 {
+  font: 600 15px var(--display);
+}
+.setting p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+.setting .language {
+  width: 220px;
+  margin: 0;
+}
+.setting-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 280px;
+}
+/* The microphone checklist: tick one or several. */
+.mic-picker {
+  display: grid;
+  gap: 2px;
+}
+.mic-picker label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 140ms var(--ease-out);
+}
+.mic-picker label:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.mic-picker label {
+  flex-direction: row;
+  justify-content: flex-start;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+/* A tick box, not a text field: undo what text inputs get. */
+.mic-picker input[type='checkbox'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-appearance: auto;
+  appearance: auto;
+  accent-color: var(--accent);
+}
+.setting:has(.mic-picker) {
+  align-items: flex-start;
+}
+.mic-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mic-picker .hint {
+  margin: 4px 9px 0;
+  min-height: 1.3em;
+}
+.mic-setup .mic-picker {
+  margin-bottom: 16px;
+}
+
+/* ---- the name: a star that turns, slowly, like one seen through a telescope */
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+}
+.brand-mark svg {
+  width: 62%;
+  height: 62%;
+  animation: brand-turn 9s ease-in-out infinite;
+}
+@keyframes brand-turn {
+  0%,
+  70%,
+  100% {
+    rotate: 0deg;
+    scale: 1;
+  }
+  80% {
+    rotate: 72deg;
+    scale: 1.18;
+  }
+  90% {
+    rotate: 72deg;
+    scale: 1;
+  }
+}
+.empty-mark svg {
+  width: 56px;
+  height: 56px;
+  color: #c9b8ff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark svg {
+    animation: none;
+  }
+}
+
+/* ---- scores: who holds each song's star */
+
+.star-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid rgba(255, 207, 58, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 207, 58, 0.08);
+  color: var(--text-2);
+  font: 12px var(--body);
+  white-space: nowrap;
+  transition:
+    background 160ms var(--ease-out),
+    scale 160ms var(--ease-out);
+}
+.star-chip svg {
+  color: var(--gold);
+}
+.star-chip b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.star-chip span {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.star-chip:hover {
+  background: rgba(255, 207, 58, 0.16);
+}
+.star-chip:active {
+  scale: 0.97;
+}
+.dialog.board {
+  width: min(440px, 92vw);
+}
+.board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.board-list li {
+  display: grid;
+  grid-template-columns: 26px 1fr auto 74px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.board-list.plain li {
+  grid-template-columns: 1fr auto 74px;
+}
+.board-list li:last-child {
+  border-bottom: 0;
+}
+.board-place {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.board-list .top .board-place {
+  color: var(--gold);
+}
+.board-list .top .board-singer {
+  font-weight: 650;
+}
+.board-singer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-when {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.board-list b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+/* ---- finishing touches */
+
+/* The window can be dragged by any empty strip along its top, not just the sidebar. */
+.library-head,
+.toolbar,
+.panel {
+  -webkit-app-region: drag;
+}
+.library-head > *,
+.toolbar > *,
+.panel > * {
+  -webkit-app-region: no-drag;
+}
+
+.library-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-right: auto;
+}
+.library-title h1 {
+  margin: 0;
+}
+.library-title span {
+  color: var(--text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What kind of lyrics a song has, as a small tag. */
+.lyric-kind {
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--text-2);
+  background: rgba(210, 205, 255, 0.1);
+}
+
+/* A gold button that cannot be pressed yet becomes plain glass, not dull gold. */
+button.primary:disabled {
+  opacity: 1;
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+}
+button.big.primary:disabled::after {
+  display: none;
+}
+
+/* New rows ease in instead of popping into place. */
+.song,
+.job,
+.queue-item {
+  transition:
+    opacity 320ms var(--ease-out),
+    translate 320ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* Slim scrollbars that match the glass. */
+.library::-webkit-scrollbar,
+.queue::-webkit-scrollbar {
+  width: 10px;
+}
+.library::-webkit-scrollbar-thumb,
+.queue::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: rgba(210, 205, 255, 0.22) padding-box;
+}
+.library::-webkit-scrollbar-thumb:hover,
+.queue::-webkit-scrollbar-thumb:hover {
+  background: rgba(210, 205, 255, 0.4) padding-box;
+}
+::selection {
+  background: rgba(255, 184, 31, 0.35);
+}
+
+.empty {
+  padding: 110px 20px;
+}
+.empty p:first-of-type {
+  font: 600 17px var(--display);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .song,
+  .job,
+  .queue-item {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- stage */
+
+.stage {
+  --panel: rgba(24, 24, 26, 0.8);
+  --outline: #0c0c0e;
+  --dim: #a1a1a6;
+  --wipe: #ff375f;
+  --gold: #ffcf3a;
+  --cursor: #53e0ff;
+  --lyric-face: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Helvetica Neue', sans-serif;
+  --digit-face: 'DIN Condensed', 'DIN Alternate', 'Avenir Next Condensed', sans-serif;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #050506;
+  overflow: hidden;
+}
+.stage.controls-hidden {
+  cursor: none;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.backdrop.plain {
+  background:
+    radial-gradient(58% 52% at 82% 14%, rgba(124, 70, 235, 0.6) 0%, rgba(124, 70, 235, 0.24) 38%, transparent 76%),
+    radial-gradient(52% 50% at 8% 92%, rgba(40, 118, 255, 0.45) 0%, rgba(40, 118, 255, 0.16) 42%, transparent 78%),
+    radial-gradient(44% 40% at 58% 106%, rgba(255, 70, 150, 0.3) 0%, transparent 74%),
+    linear-gradient(160deg, #0a0726, #05030f 70%);
+  background-size: cover;
+  background-position: center;
+}
+/* With a cover picture, that picture, softened, is the backdrop instead. */
+.backdrop.plain[style] {
+  filter: blur(30px) saturate(1.2) brightness(0.7);
+  transform: scale(1.15);
+}
+/* Only the bottom third is darkened, where the lyrics sit. The picture stays clear. */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.7));
+  pointer-events: none;
+}
+
+/* ---- pitch panel, across the top */
+
+.pitch-panel {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 27%;
+  min-height: 150px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(44, 34, 110, 0.84), rgba(10, 7, 34, 0.86));
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, #8f6bff, #ffd66b 50%, #8f6bff) 1;
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.5),
+    0 4px 30px -8px rgba(138, 75, 255, 0.55);
+  backdrop-filter: blur(10px) saturate(150%);
+}
+.panel-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 30px 22px 6px;
+  font: 700 14px var(--lyric-face);
+  -webkit-app-region: drag;
+}
+.strip-song {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.strip-note {
+  color: var(--gold);
+}
+.strip-title {
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.strip-artist {
+  color: var(--dim);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.strip-stats {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: none;
+  color: var(--dim);
+  font-weight: 600;
+}
+.strip-singer {
+  color: #1c1c1e;
+  background: linear-gradient(180deg, #ffe680, #ffb81f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 4px 14px -4px rgba(255, 190, 40, 0.85);
+  border-radius: 4px;
+  padding: 1px 10px;
+  font-weight: 800;
+}
+.stat b {
+  display: inline-block;
+  min-width: 1ch;
+  margin-left: 6px;
+  font: 700 26px/1 var(--digit-face);
+  color: #fff;
+  vertical-align: -3px;
+  font-variant-numeric: tabular-nums;
+}
+.phone-mic {
+  color: var(--cursor);
+  font-weight: 700;
+}
+/* One chip per technique: grey until it has been sung once, then its colour. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #6e6e73;
+  transition: color 200ms var(--ease-out);
+}
+.chip {
+  padding: 3px 9px 3px 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  transition:
+    color 200ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out);
+}
+.chip[data-lit='true'] {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tone) 55%, transparent),
+    0 0 16px -4px var(--tone);
+}
+.chip-name {
+  font-weight: 600;
+  color: var(--dim);
+}
+.chip b {
+  min-width: 1ch;
+  font: 700 24px/1 var(--digit-face);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.chip[data-lit='false'] b {
+  color: #6e6e73;
+}
+@media (max-width: 1250px) {
+  .chip-name {
+    display: none;
+  }
+}
+.pitch-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.pitch-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.panel-note {
+  position: absolute;
+  left: 22px;
+  bottom: 8px;
+  font-size: 12.5px;
+  color: var(--gold);
+}
+
+/* ---- announcements */
+
+.reserved {
+  position: absolute;
+  top: calc(max(27%, 150px) + 14px);
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 60%;
+  padding: 9px 22px 9px 14px;
+  background: var(--panel);
+  border-left: 5px solid var(--gold);
+  font: 700 16px var(--lyric-face);
+  animation: reserved 6s both;
+}
+.reserved-tag {
+  color: var(--gold);
+}
+.reserved-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reserved-singer {
+  color: var(--dim);
+  font-weight: 500;
+  flex: none;
+}
+@keyframes reserved {
+  0% {
+    transform: translateX(100%);
+  }
+  6%,
+  92% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.title-card {
+  position: absolute;
+  inset: 27% 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 8%;
+  text-align: center;
+  font-family: var(--lyric-face);
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+.title-card[data-shown='false'] {
+  opacity: 0;
+}
+.title-card-title {
+  font-size: clamp(38px, 6vw, 84px);
+  font-weight: 800;
+  line-height: 1.12;
+  color: #fff;
+  -webkit-text-stroke: 10px var(--outline);
+  paint-order: stroke fill;
+}
+.title-card-artist {
+  font-size: clamp(20px, 2.6vw, 36px);
+  font-weight: 700;
+  -webkit-text-stroke: 7px var(--outline);
+  paint-order: stroke fill;
+}
+.title-card-singer {
+  margin-top: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #1c1c1e;
+  background: linear-gradient(180deg, #ffe680, #ffb81f);
+  box-shadow: 0 6px 20px -6px rgba(255, 190, 40, 0.9);
+  border-radius: 4px;
+  padding: 2px 14px;
+}
+
+/* ---- lyrics, in the bottom third */
+
+.lyrics {
+  position: absolute;
+  inset: auto 5% 9%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42em;
+  font: 800 clamp(30px, 4.5vw, 66px) / 1.18 var(--lyric-face);
+  letter-spacing: 0.01em;
+}
+.lyrics.none {
+  font: 500 16px var(--body);
+  color: var(--muted);
+  text-align: center;
+}
+.lyric-row {
+  height: 1.18em;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.35s;
+}
+.lyric-row.row-0 {
+  justify-content: flex-start;
+  padding-right: 5%;
+}
+.lyric-row.row-1 {
+  justify-content: flex-end;
+  padding-left: 5%;
+}
+.lyrics[data-resting='true'] .lyric-row {
+  opacity: 0;
+}
+.lyric-line {
+  white-space: nowrap;
+  animation: line-in 0.3s ease-out;
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Each word is drawn twice: white with a navy outline underneath, and a
+   coloured copy with a white outline on top that is uncovered from the left
+   as --sung goes from 0 to 1. */
+.word {
+  position: relative;
+  white-space: pre;
+  color: #fff;
+  -webkit-text-stroke: 0.17em var(--outline);
+  paint-order: stroke fill;
+}
+.word::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre;
+  color: var(--wipe);
+  -webkit-text-stroke: 0.17em #fff;
+  paint-order: stroke fill;
+  /* The left edge opens up only once the word has started, so nothing of the
+     coloured copy peeks out beforehand. */
+  clip-path: inset(-20% calc((1 - var(--sung, 0)) * 100%) -20% calc(min(var(--sung, 0) * 25, 1) * -0.2em));
+}
+/* Furigana: small kana centred above the kanji they belong to. They take the
+   same outline and the same left-to-right colouring as the line below. */
+.lyrics.has-ruby {
+  gap: 0.82em;
+}
+.rt {
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  transform: translateX(-50%);
+  font-size: 0.42em;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  -webkit-text-stroke-width: 0.26em;
+  pointer-events: none;
+}
+.rt::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre;
+  color: var(--wipe);
+  -webkit-text-stroke: 0.26em #fff;
+  paint-order: stroke fill;
+  clip-path: inset(-30% calc((1 - var(--sung, 0)) * 100%) -30% calc(min(var(--sung, 0) * 25, 1) * -0.3em));
+}
+/* The coloured copy of a padded piece must start where the text starts. */
+.word::after {
+  padding-inline: inherit;
+}
+.lyrics.has-ruby .count-in {
+  bottom: calc(100% + 0.55em);
+}
+.count-in {
+  position: absolute;
+  bottom: calc(100% + 0.1em);
+  display: flex;
+  gap: 0.22em;
+}
+.count-in[data-row='0'] {
+  left: 0;
+}
+.count-in[data-row='1'] {
+  right: 0;
+}
+.count-in i {
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 99px;
+  background: var(--gold);
+  border: 0.05em solid var(--outline);
+}
+.count-in[data-count='2'] i:nth-child(3),
+.count-in[data-count='1'] i:nth-child(n + 2) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.interlude {
+  position: absolute;
+  left: 0;
+  bottom: 0.2em;
+  font: 700 20px var(--lyric-face);
+  letter-spacing: 0;
+  color: var(--dim);
+  background: var(--panel);
+  border-left: 5px solid var(--cursor);
+  padding: 8px 18px 8px 14px;
+}
+.interlude span {
+  font: 700 30px/1 var(--digit-face);
+  color: #fff;
+  margin-left: 8px;
+  vertical-align: -3px;
+}
+
+/* ---- counters: every number shares a baseline with its label
+
+   The numbers use a condensed display face whose digits sit high in their
+   line box, so centring the boxes left the digits floating above the words.
+   Lining the two up on their baselines is what makes them read as one line.
+   The icon has no baseline, so it alone is centred. */
+.stat,
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+}
+.stat {
+  gap: 6px;
+}
+.stat b,
+.chip b {
+  margin: 0;
+  line-height: 1;
+  vertical-align: baseline;
+}
+.stat b {
+  font-size: 22px;
+}
+.chip b {
+  font-size: 20px;
+}
+.chip svg {
+  align-self: center;
+}
+.chip-name {
+  line-height: 1;
+}
+
+/* ---- scores on the singing and results screens */
+
+.to-beat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 14px;
+  padding: 2px 10px 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 207, 58, 0.14);
+  color: rgba(255, 255, 255, 0.78);
+  font: 600 13px var(--lyric-face);
+  white-space: nowrap;
+}
+.to-beat svg {
+  color: var(--gold);
+}
+.to-beat b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.report-under {
+  display: flex;
+  align-items: flex-start;
+  gap: 34px;
+}
+.standing {
+  min-width: 0;
+  padding-left: 30px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.standing-headline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.standing.win .standing-headline {
+  color: var(--gold);
+}
+.standing.win .standing-headline svg {
+  width: 19px;
+  height: 19px;
+}
+.report.revealed .standing.win .standing-headline svg {
+  animation: star-spin 900ms 900ms var(--ease-out) both;
+}
+@keyframes star-spin {
+  from {
+    rotate: -180deg;
+    scale: 0;
+  }
+}
+.standing-detail,
+.standing-note {
+  margin: 2px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 500;
+}
+.standing-note {
+  max-width: 260px;
+  padding-left: 30px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.standing-board {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 15px;
+}
+.standing-board li {
+  display: grid;
+  grid-template-columns: 22px minmax(60px, 150px) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 0;
+  color: rgba(255, 255, 255, 0.72);
+}
+.standing-board li span:first-child {
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.standing-board li span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standing-board li:first-child span:first-child {
+  color: var(--gold);
+}
+.standing-board b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.standing-board .you {
+  color: #fff;
+  font-weight: 700;
+}
+@media (max-height: 760px) {
+  .standing-board {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report.revealed .standing.win .standing-headline svg {
+    animation: none;
+  }
+}
+
+/* ---- the phone code: always in the bottom-right corner, small while singing */
+
+.stage-qr {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 6px 4px;
+  border-radius: 10px;
+  background: #fff;
+  color: #1c1c1e;
+  font: 700 10px var(--lyric-face);
+  transition: translate 300ms var(--ease-out);
+}
+.stage-qr img {
+  display: block;
+  width: 68px;
+  height: 68px;
+}
+/* It steps up out of the way when the controls slide in underneath it. */
+.controls-shown .stage-qr {
+  translate: 0 -62px;
+}
+/* The lower line of lyrics ends short of the code, and the results buttons stop beside it. */
+.lyrics {
+  right: max(5%, 112px);
+}
+.report-actions {
+  margin-right: max(0px, calc(104px - 6vw));
+}
+
+/* ---- controls: out of sight until the mouse moves */
+
+.stage-bottom {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  padding: 0 22px 12px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.88) 40%);
+  transition: opacity 0.3s, transform 0.3s;
+}
+.controls-hidden .stage-bottom {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+}
+.progress {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-bottom: 8px;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #8a4bff, #ff2d6f, #ffcf3a);
+  box-shadow: 0 0 10px rgba(255, 60, 110, 0.9);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.controls .spacer {
+  flex: 1;
+}
+.controls .clock {
+  color: var(--dim);
+  font: 600 20px var(--digit-face);
+  font-variant-numeric: tabular-nums;
+}
+button.icon.round {
+  border-radius: 99px;
+  width: 36px;
+  height: 36px;
+  font-size: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.slider {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.key-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.key-control output {
+  min-width: 2.2ch;
+  text-align: center;
+  font: 700 20px/1 var(--digit-face);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.key-control .icon {
+  width: 26px;
+  height: 26px;
+  font-size: 16px;
+}
+/* A short message in the middle of the screen, e.g. while the key is changing. */
+.stage-toast {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 5;
+  translate: -50% -50%;
+  padding: 10px 20px;
+  border-radius: 99px;
+  background: var(--panel);
+  border: 1px solid rgba(210, 205, 255, 0.2);
+  font: 700 18px var(--lyric-face);
+}
+.mic-meter {
+  width: 46px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.mic-meter div {
+  height: 100%;
+  background: var(--cursor);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.stage-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+  font: 600 18px var(--display);
+}
+.stage-cover p {
+  margin: 0;
+}
+
+/* ---- the report: a short show, then the breakdown */
+
+.report {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  padding: 44px 6% 26px;
+  cursor: default;
+  overflow: hidden;
+  background: #04030d;
+  font-family: var(--lyric-face);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+.report > * {
+  position: relative;
+}
+/* The sky sits behind everything on the report. */
+.report > .galaxy {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Stage lights turning slowly behind the score. */
+.report-rays {
+  position: absolute;
+  left: 28%;
+  top: 44%;
+  width: 190vmax;
+  height: 190vmax;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 150, 0.09) 0deg 5deg, transparent 5deg 22deg);
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(circle, #000 0%, transparent 46%);
+  opacity: 0;
+  animation: rays-turn 70s linear infinite;
+  transition: opacity 900ms var(--ease-out);
+}
+.report.revealed .report-rays {
+  opacity: 0.4;
+}
+.report.revealed.grand .report-rays {
+  opacity: 1;
+}
+@keyframes rays-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+.burst {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.report-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+.report-singer {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1c1c1e;
+  background: var(--gold);
+  border-radius: 4px;
+  padding: 1px 12px;
+}
+.report-song {
+  font-size: 22px;
+  font-weight: 800;
+}
+.report-song span {
+  margin-left: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.report-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  grid-template-rows: 1fr auto;
+  column-gap: 5%;
+  align-items: center;
+}
+.report-body.empty {
+  display: flex;
+  justify-content: center;
+}
+.report-remark {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* ---- result-screen styles: a backdrop and an accent colour each */
+
+.report {
+  --pop: var(--wipe);
+}
+.style-spotlight {
+  --pop: #ffb347;
+}
+.style-neon {
+  --pop: #19e6ff;
+}
+.style-fireworks {
+  --pop: #ffcf3a;
+}
+.report .tier-stamp {
+  border-color: var(--pop);
+  color: var(--pop);
+  box-shadow: 3px 4px 0 color-mix(in srgb, var(--pop) 35%, transparent);
+  text-shadow: 2px 3px 0 color-mix(in srgb, var(--pop) 35%, transparent);
+}
+.report .radar-shape {
+  stroke: var(--pop);
+  fill: color-mix(in srgb, var(--pop) 40%, transparent);
+}
+.report > [class^='backdrop-'] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Spotlight: a dark stage with three beams swinging through haze. */
+.backdrop-spot {
+  background:
+    radial-gradient(90% 40% at 50% 104%, rgba(255, 170, 80, 0.35), transparent 70%),
+    linear-gradient(180deg, #07060b, #17121c 60%, #241a1f);
+}
+.backdrop-spot i {
+  position: absolute;
+  top: -12%;
+  width: 46vmax;
+  height: 130vmax;
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg, rgba(255, 244, 214, 0.55), rgba(255, 222, 160, 0.16) 45%, transparent 82%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  filter: blur(6px);
+  mix-blend-mode: screen;
+  animation: beam 7s ease-in-out infinite alternate;
+}
+.backdrop-spot i:nth-child(1) {
+  left: 2%;
+  --from: -30deg;
+  --to: 12deg;
+}
+.backdrop-spot i:nth-child(2) {
+  left: 34%;
+  --from: 16deg;
+  --to: -18deg;
+  animation-duration: 9s;
+  background: linear-gradient(180deg, rgba(255, 190, 210, 0.5), rgba(255, 120, 160, 0.14) 45%, transparent 82%);
+}
+.backdrop-spot i:nth-child(3) {
+  left: 62%;
+  --from: 34deg;
+  --to: -10deg;
+  animation-duration: 8s;
+  background: linear-gradient(180deg, rgba(190, 220, 255, 0.5), rgba(120, 170, 255, 0.14) 45%, transparent 82%);
+}
+@keyframes beam {
+  from {
+    transform: rotate(var(--from));
+  }
+  to {
+    transform: rotate(var(--to));
+  }
+}
+
+/* Neon: a glowing grid rushing toward you under a striped sun. */
+.backdrop-neon {
+  background: linear-gradient(180deg, #0b0320 0%, #2a0a52 46%, #ff3d8b 58%, #12042b 58.2%, #05010f 100%);
+}
+.backdrop-neon .sun {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 46vmin;
+  height: 46vmin;
+  translate: -50% -78%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe45c, #ff7a3d 45%, #ff2d9a);
+  -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 7%, transparent 7% 9.5%), linear-gradient(180deg, #000 52%, transparent 52%);
+  -webkit-mask-composite: source-out;
+  mask-image: linear-gradient(180deg, #000 55%, transparent 55%), repeating-linear-gradient(180deg, #000 0 7%, transparent 7% 9.5%);
+  mask-composite: add;
+  box-shadow: 0 0 12vmin rgba(255, 80, 160, 0.7);
+  filter: drop-shadow(0 0 5vmin rgba(255, 90, 170, 0.7));
+}
+.backdrop-neon .floor {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  top: 58%;
+  bottom: -40%;
+  transform: perspective(420px) rotateX(64deg);
+  transform-origin: 50% 0;
+  background-image:
+    linear-gradient(90deg, rgba(25, 230, 255, 0.75) 2px, transparent 2px), linear-gradient(0deg, rgba(255, 61, 240, 0.75) 2px, transparent 2px);
+  background-size: 70px 70px;
+  animation: rush 1.1s linear infinite;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 28%);
+  mask-image: linear-gradient(180deg, transparent, #000 28%);
+}
+@keyframes rush {
+  to {
+    background-position:
+      0 70px,
+      0 70px;
+  }
+}
+
+/* Fireworks: a deep evening sky; the shells themselves are drawn by the star canvas. */
+.backdrop-sky {
+  background:
+    radial-gradient(70% 36% at 50% 104%, rgba(255, 150, 70, 0.4), transparent 72%),
+    radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 31% 9%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 52% 31%, #fff, transparent), radial-gradient(1px 1px at 71% 14%, #fff, transparent),
+    radial-gradient(1px 1px at 86% 37%, #fff, transparent), radial-gradient(1.5px 1.5px at 93% 8%, #fff, transparent),
+    radial-gradient(1px 1px at 22% 44%, #fff, transparent), radial-gradient(1px 1px at 64% 48%, #fff, transparent),
+    linear-gradient(180deg, #03061a, #0a1238 55%, #241743);
+}
+.style-spotlight .report-rays,
+.style-neon .report-rays,
+.style-fireworks .report-rays {
+  display: none;
+}
+
+/* The style picker, bottom left: one swatch per look. */
+.style-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--dim);
+}
+.swatch {
+  padding: 5px 11px 5px 26px;
+  border-radius: 99px;
+  font-size: 12px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  background-repeat: no-repeat;
+  position: relative;
+}
+.swatch::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+}
+.swatch-galaxy::before {
+  background: radial-gradient(circle, #fff4d6, #7a3ee6 60%, #0a0722);
+}
+.swatch-spotlight::before {
+  background: conic-gradient(from 150deg at 50% 0, #fff4d6 0 60deg, #241a1f 60deg);
+}
+.swatch-neon::before {
+  background: linear-gradient(180deg, #ffe45c, #ff2d9a 55%, #19e6ff 55%);
+}
+.swatch-fireworks::before {
+  background: radial-gradient(circle, #fff 0 18%, #ffcf3a 18% 42%, #ff3b4e 42% 70%, #0a1238 70%);
+}
+.swatch[aria-pressed='true'] {
+  background-color: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+
+/* ---- the moment of impact */
+
+.impact {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.impact i {
+  position: absolute;
+  opacity: 0;
+}
+.impact .flash {
+  inset: 0;
+  background: radial-gradient(circle at 30% 40%, #fff, rgba(255, 220, 150, 0.7) 30%, transparent 70%);
+}
+.impact .ring {
+  left: 30%;
+  top: 40%;
+  width: 20vmax;
+  height: 20vmax;
+  margin: -10vmax;
+  border-radius: 50%;
+  border: 0.5vmax solid rgba(255, 235, 190, 0.9);
+  box-shadow:
+    0 0 4vmax rgba(255, 190, 80, 0.8),
+    inset 0 0 3vmax rgba(255, 190, 80, 0.6);
+}
+.impact .glint {
+  inset: -20% auto -20% 0;
+  width: 26%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55) 50%, transparent);
+  transform: skewX(-18deg) translateX(-140%);
+}
+.report.revealed .impact .flash {
+  animation: impact-flash 620ms ease-out;
+}
+.report.revealed .impact .ring {
+  animation: impact-ring 950ms var(--ease-out);
+}
+.report.revealed .impact .ring.late {
+  animation-delay: 180ms;
+}
+.report.revealed .impact .glint {
+  animation: impact-glint 1100ms 250ms ease-in-out;
+}
+@keyframes impact-flash {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes impact-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(7);
+  }
+}
+@keyframes impact-glint {
+  0% {
+    opacity: 1;
+    transform: skewX(-18deg) translateX(-140%);
+  }
+  100% {
+    opacity: 1;
+    transform: skewX(-18deg) translateX(520%);
+  }
+}
+/* The whole breakdown jolts once as the score lands. */
+.report.revealed .report-body {
+  animation: jolt 420ms ease-out;
+}
+@keyframes jolt {
+  0% {
+    transform: translate(0, 0);
+  }
+  18% {
+    transform: translate(-7px, 5px);
+  }
+  36% {
+    transform: translate(6px, -4px);
+  }
+  54% {
+    transform: translate(-4px, 2px);
+  }
+  72% {
+    transform: translate(2px, -1px);
+  }
+}
+/* The digits themselves are drawn by three.js into this box. */
+.score-3d {
+  position: relative;
+}
+.score-webgl {
+  width: 116%;
+  height: 1.55em;
+  margin: -0.28em 0 -0.34em -8%;
+}
+.score-webgl canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.08em 0.12em rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.3em rgba(255, 180, 60, 0.25));
+}
+/* "pts" sits just past the last digit, on the digits' baseline. */
+.score-unit.solid {
+  position: absolute;
+  left: 99%;
+  top: 56%;
+  margin: 0;
+  font: 800 0.13em var(--lyric-face);
+  white-space: nowrap;
+}
+
+/* ---- the number, without 3D: solid-looking digits built from layered text
+
+   Each digit is drawn twice. Behind is a dark copy whose stacked shadows
+   step down and to the right, making the sides of a block. In front is the
+   face, lit from above with a gradient. The whole row is then turned in 3D
+   space, and mirrored faintly on the floor below. */
+
+.score-3d {
+  perspective: 1100px;
+  perspective-origin: 30% 35%;
+  padding-bottom: 0.4em;
+  font: 700 clamp(120px, 19vw, 250px) / 0.9 var(--digit-face);
+}
+.report.revealed .score-3d {
+  animation: score-land 560ms var(--ease-out);
+}
+@keyframes score-land {
+  0% {
+    scale: 1.14;
+    filter: brightness(2.6);
+  }
+}
+.score-digits {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform-style: preserve-3d;
+  transform: rotateX(9deg) rotateY(-16deg);
+  -webkit-box-reflect: below -0.16em linear-gradient(transparent 58%, rgba(255, 255, 255, 0.17));
+}
+/* Once the score is in, the row turns slowly so the light plays over it. */
+.report.revealed .score-digits {
+  animation: sway 9s ease-in-out 700ms infinite alternate;
+}
+@keyframes sway {
+  to {
+    transform: rotateX(5deg) rotateY(11deg);
+  }
+}
+.digit {
+  position: relative;
+  display: inline-block;
+  transform-style: preserve-3d;
+  transform-origin: 50% 52%;
+  /* Unlocked digits are brushed steel; they turn gold as they lock. */
+  --top: #f4f4f7;
+  --mid: #b4b4be;
+  --low: #74747f;
+  --side: #34343b;
+}
+.digit.small {
+  font-size: 0.46em;
+}
+.digit.locked {
+  --top: #fff6c4;
+  --mid: #ffcf3a;
+  --low: #e38a00;
+  --side: #8a4a00;
+  animation: lock 480ms cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+.digit.spinning {
+  animation: reel 300ms linear infinite;
+  filter: blur(0.6px);
+}
+/* A spinning digit tumbles forward like a reel; locking it snaps it upright. */
+@keyframes reel {
+  to {
+    transform: rotateX(-360deg);
+  }
+}
+@keyframes lock {
+  0% {
+    transform: rotateX(-110deg) scale(1.3);
+  }
+  55% {
+    transform: rotateX(16deg) scale(1.05);
+  }
+}
+.digit::before {
+  content: attr(data-char);
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--side);
+  text-shadow:
+    0.006em 0.006em 0 var(--side),
+    0.012em 0.012em 0 var(--side),
+    0.018em 0.018em 0 var(--side),
+    0.024em 0.024em 0 var(--side),
+    0.030em 0.030em 0 var(--side),
+    0.036em 0.036em 0 var(--side),
+    0.042em 0.042em 0 var(--side),
+    0.048em 0.048em 0 var(--side),
+    0.054em 0.054em 0 var(--side),
+    0.060em 0.060em 0 var(--side),
+    0.066em 0.066em 0 var(--side),
+    0.072em 0.072em 0 var(--side),
+    0.078em 0.078em 0 var(--side),
+    0.084em 0.084em 0 var(--side),
+    0.11em 0.13em 0.14em rgba(0, 0, 0, 0.65);
+}
+.face {
+  position: relative;
+  /* The report's soft text shadow would be drawn over a see-through face and dull it. */
+  text-shadow: none;
+  background-image:
+    linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%),
+    linear-gradient(180deg, #fff 0%, var(--top) 22%, var(--mid) 56%, var(--low) 100%);
+  background-size:
+    320% 100%,
+    100% 100%;
+  background-position:
+    130% 0,
+    0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* A thin bright edge, like a bevel catching the light. */
+  -webkit-text-stroke: 0.012em rgba(255, 255, 255, 0.55);
+}
+/* A band of light crossing the finished score every few seconds. */
+.report.revealed .face {
+  animation: shine 4.2s 1100ms ease-in-out infinite;
+}
+@keyframes shine {
+  0%,
+  55% {
+    background-position:
+      130% 0,
+      0 0;
+  }
+  100% {
+    background-position:
+      -70% 0,
+      0 0;
+  }
+}
+.score-unit {
+  align-self: baseline;
+  margin-left: 0.3em;
+  font: 800 0.13em var(--lyric-face);
+  color: #fff;
+  text-shadow: 0.05em 0.06em 0 rgba(0, 0, 0, 0.6);
+}
+
+/* The verdict, stamped on at an angle just after the score lands. */
+.tier-stamp {
+  display: inline-block;
+  margin: 16px 0 18px;
+  padding: 3px 16px 4px;
+  border: 3px solid var(--wipe);
+  border-radius: 8px;
+  color: var(--wipe);
+  font-size: 26px;
+  font-weight: 800;
+  rotate: -4deg;
+  opacity: 0;
+  /* A second, offset impression gives the stamp some thickness. */
+  box-shadow: 3px 4px 0 rgba(255, 55, 95, 0.35);
+  text-shadow: 2px 3px 0 rgba(255, 55, 95, 0.35);
+}
+.report.revealed .tier-stamp {
+  opacity: 1;
+  animation: stamp 380ms 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+
+/* ---- the breakdown: each piece arrives in turn once the score is in */
+
+.arrives {
+  opacity: 0;
+}
+.report.revealed .arrives {
+  animation: arrive 480ms calc(420ms + var(--order, 0) * 130ms) var(--ease-out) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.report-facts {
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.report-facts th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--dim);
+  padding: 3px 26px 3px 0;
+}
+.report-facts td {
+  font-weight: 700;
+}
+.report-chart {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  height: 100%;
+}
+.radar {
+  width: 100%;
+  height: 100%;
+  max-height: 420px;
+  overflow: visible;
+}
+.radar-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+.radar-edge {
+  fill: rgba(18, 14, 44, 0.55);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5;
+}
+.radar-shape {
+  fill: rgba(255, 55, 95, 0.42);
+  stroke: var(--wipe);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  transform-origin: center;
+  scale: 0.2;
+  opacity: 0;
+}
+.report.revealed .radar-shape {
+  animation: radar-open 900ms 760ms var(--ease-out) forwards;
+}
+@keyframes radar-open {
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+.radar-label {
+  fill: #a1a1a6;
+  font: 600 12px var(--lyric-face);
+}
+.radar-value {
+  fill: #fff;
+  font: 700 21px var(--digit-face);
+}
+
+.report-lower {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5%;
+  align-items: end;
+  padding-top: 8px;
+}
+.technique-tiles {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  perspective: 800px;
+}
+/* The tiles tip up into place, hinged at their lower edge. */
+.report.revealed .technique-tiles li.arrives {
+  animation-name: tile-up;
+  transform-origin: 50% 100%;
+}
+@keyframes tile-up {
+  from {
+    opacity: 0;
+    transform: rotateX(78deg) translateY(18px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+.technique-tiles li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 92px;
+  padding: 10px 6px 8px;
+  border-radius: 12px;
+  /* Glass: the galaxy shows through, blurred, with a lit top edge. */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.14),
+    inset 0 -3px 0 var(--tone);
+  color: var(--tone);
+}
+.technique-tiles b {
+  font: 700 34px/1 var(--digit-face);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.technique-tiles span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.sections-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+.sections-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 62px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+.sections-bars i {
+  flex: 1;
+  max-width: 34px;
+  background: #8e8e93;
+  transform-origin: bottom;
+}
+.report.revealed .sections-bars i {
+  animation: bar-grow 500ms calc(1100ms + var(--bar) * 35ms) var(--ease-out) both;
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.sections-bars i.strong {
+  background: var(--gold);
+}
+.sections-bars i.weak {
+  background: #48484a;
+}
+/* The "next up" button doubles as the countdown: a lighter band sweeps across it. */
+.next-up {
+  position: relative;
+  overflow: hidden;
+}
+.next-up span {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.next-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.45);
+  transform-origin: left;
+  animation: next-fill linear both;
+}
+@keyframes next-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reserved,
+  .lyric-line,
+  .report-rays,
+  .backdrop-spot i,
+  .backdrop-neon .floor,
+  .app::before,
+  .app::after,
+  .brand-mark,
+  button.big.primary::after,
+  .bar-fill,
+  .report.revealed .score-3d,
+  .report.revealed .impact i,
+  .report.revealed .report-body,
+  .report.revealed .score-digits,
+  .report.revealed .face,
+  .digit.locked,
+  .digit.spinning,
+  .report.revealed .tier-stamp,
+  .report.revealed .arrives,
+  .report.revealed .radar-shape,
+  .report.revealed .sections-bars i {
+    animation: none;
+  }
+  .arrives,
+  .radar-shape {
+    opacity: 1;
+    scale: 1;
+  }
+  .digit.spinning {
+    filter: none;
+  }
+}
+
+/* ---------------------------------------------------------------- one place for songs */
+.library-head .search.wide {
+  flex: 1;
+  width: auto;
+  max-width: 460px;
+  min-width: 180px;
+}
+.search.wide input {
+  height: 34px;
+  border-radius: 17px;
+  padding-left: 34px;
+  font-size: 13.5px;
+}
+.search.wide svg {
+  left: 12px;
+}
+.songs-page section + section {
+  margin-top: 6px;
+}
+.songs-page .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+.section-title .spinner {
+  width: 12px;
+  height: 12px;
+}
+/* What can be sung right now, and what would need preparing first. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font: 600 10.5px/17px var(--body);
+  letter-spacing: 0.02em;
+}
+.tag.ready {
+  background: rgba(69, 227, 197, 0.14);
+  color: #7ff0d8;
+  box-shadow: inset 0 0 0 1px rgba(69, 227, 197, 0.32);
+}
+.tag.ready::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tag.new {
+  background: rgba(143, 107, 255, 0.2);
+  color: #cdbdff;
+  box-shadow: inset 0 0 0 1px rgba(170, 145, 255, 0.4);
+}
+.song-meta {
+  align-items: center;
+  overflow: hidden;
+}
+.song-meta > * {
+  flex: none;
+}
+.song-meta > .lyric-kind {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.song.new {
+  background: linear-gradient(180deg, rgba(160, 135, 255, 0.1), rgba(255, 255, 255, 0.025));
+}
+.cover.wide {
+  width: 88px;
+}
+.songs.stale {
+  opacity: 0.5;
+  transition: opacity 200ms var(--ease-out);
+}
+.section-note {
+  margin: 4px 10px 22px;
+  color: var(--text-2);
+}
+.songs.skeleton .song {
+  pointer-events: none;
+}
+.songs.skeleton .cover,
+.songs.skeleton i {
+  display: block;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  box-shadow: none;
+}
+.songs.skeleton i {
+  height: 10px;
+  border-radius: 5px;
+  margin: 7px 0;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Recommended: a shelf of covers for each artist. */
+.shelf {
+  margin: 0 0 20px;
+}
+.shelf h3 {
+  font: 600 14px var(--display);
+  color: var(--text);
+  margin: 0 0 8px 10px;
+}
+.shelf ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  backdrop-filter: blur(14px);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+.card-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(140deg, #3b2fa0, #8f6bff 55%, #ff7ab0);
+}
+.card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.card-art span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(6, 4, 20, 0.78);
+  font: 600 11px var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.card-title {
+  font: 600 13px/1.3 var(--display);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.6em;
+  padding: 0 2px;
+}
+.card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+.card-actions button {
+  flex: 1;
+  min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 0 0 1px rgba(190, 170, 255, 0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .songs.skeleton .cover,
+  .songs.skeleton i {
+    animation: none;
+  }
+  .card {
+    transition: none;
+  }
+}
+
+/* The YouTube browser, opened from Songs. */
+.toolbar .back-to-songs {
+  padding-left: 8px;
+}
+.toolbar-gap {
+  width: 1px;
+  height: 20px;
+  background: var(--hairline);
+  margin: 0 2px;
+}
+
+/* Singing screen: the run is being scored the easy way. */
+.mode-tag {
+  padding: 1px 9px;
+  border-radius: 99px;
+  font: 700 12px var(--body);
+  color: #06281f;
+  background: linear-gradient(180deg, #9df7e2, #45e3c5);
+}
+
+/* ---------------------------------------------------------------- results: score and voice pages */
+.report-head {
+  align-items: center;
+}
+.report-tabs {
+  margin-left: auto;
+  display: flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgba(6, 4, 22, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.18);
+  position: relative;
+  z-index: 4;
+}
+.report-tabs button {
+  padding: 5px 18px;
+  border-radius: 99px;
+  background: none;
+  color: var(--dim);
+  font: 700 14px var(--body);
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+/* About to open by itself: the tab fills up as the moment comes. */
+.report-tabs button {
+  position: relative;
+  overflow: hidden;
+}
+.report-tabs button.soon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 207, 58, 0.26);
+  transform-origin: left;
+  animation: tab-fill var(--soon) linear both;
+}
+@keyframes tab-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.report-tabs button[aria-selected='true'] {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  color: #2a1a00;
+}
+/* A score sung on Easy says so wherever it is listed. */
+.easy-mark {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 99px;
+  font: 700 10px/15px var(--body);
+  color: #7ff0d8;
+  box-shadow: inset 0 0 0 1px rgba(69, 227, 197, 0.45);
+  vertical-align: 1px;
+}
+
+/* ---------------------------------------------------------------- settings, second pass */
+.settings .setting {
+  padding: 16px 20px;
+  margin-bottom: 12px;
+}
+.setting.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.setting-row > button {
+  flex: none;
+}
+.setting p {
+  max-width: 52ch;
+  line-height: 1.45;
+}
+.setting .language {
+  flex: none;
+}
+/* The microphones as rows in a well: the whole row is the target. */
+.mic-list {
+  display: grid;
+  border-radius: 11px;
+  background: rgba(4, 2, 18, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  overflow: hidden;
+}
+.mic-list:empty {
+  display: none;
+}
+.mic-picker .mic-list label {
+  padding: 10px 12px;
+  border-radius: 0;
+  gap: 11px;
+  font-size: 13.5px;
+}
+.mic-picker .mic-list label + label {
+  box-shadow: inset 0 1px 0 rgba(210, 205, 255, 0.09);
+}
+.mic-picker .mic-list label:has(input:checked) {
+  background: linear-gradient(90deg, rgba(255, 184, 31, 0.13), rgba(255, 184, 31, 0.02) 70%);
+}
+.mic-picker .mic-list label:has(input:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+.mic-picker .mic-list input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.4);
+  display: grid;
+  place-items: center;
+  transition:
+    background-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.mic-picker .mic-list input[type='checkbox']::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid #2a1a00;
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+  scale: 0;
+  transition: scale 160ms var(--ease-out);
+}
+.mic-picker .mic-list input[type='checkbox']:checked {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+}
+.mic-picker .mic-list input[type='checkbox']:checked::after {
+  scale: 1;
+}
+.mic-picker .mic-list input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.mic-picker .hint {
+  margin: 8px 2px 0;
+  min-height: 0;
+}
+
+/* ---------------------------------------------------------------- voice page, second pass */
+.easy-mark {
+  display: inline-block;
+  font-style: normal;
+}
+/* ---------------------------------------------------------------- score board, second pass */
+.dialog.board {
+  width: min(460px, 92vw);
+}
+.dialog.board h2 {
+  font-size: 22px;
+}
+/* The holder of the song's star gets a row of their own making. */
+.board-list li.top {
+  margin: 2px -10px 6px;
+  padding: 11px 10px;
+  border-bottom: 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255, 184, 31, 0.22), rgba(143, 107, 255, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.36);
+}
+.board-list li.top b {
+  font-size: 17px;
+  color: #ffe08a;
+}
+.board-list li.top .board-place svg {
+  width: 18px;
+  height: 18px;
+}
+.board-list li.top .board-singer {
+  font-size: 15px;
+}
+.star-mark {
+  display: inline-block;
+  margin-left: 8px;
+  font: 700 10px/15px var(--body);
+  font-style: normal;
+  letter-spacing: 0.03em;
+  color: #ffd766;
+  vertical-align: 1px;
+}
+.board-list b {
+  font-variant-numeric: tabular-nums;
+}
+.board-list.plain li {
+  padding: 6px 0;
+  color: var(--text-2);
+}
+.board-list.plain b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- results: the voice page */
+/* Two wide cards with the charts (volume, pitch); beside them the tone and what to take away. */
+.report-voice {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  position: relative;
+  /* In front of the falling stars, so the numbers stay readable. */
+  z-index: 4;
+}
+.voice-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dim);
+  animation: arrive 420ms var(--ease-out) both;
+}
+.voice-score b {
+  font: 700 30px/1 var(--digit-face);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.voice-score span {
+  margin-left: 8px;
+  padding: 1px 10px;
+  border-radius: 99px;
+  color: var(--pop);
+  box-shadow: inset 0 0 0 1.5px var(--pop);
+  font-size: 13px;
+  font-weight: 700;
+}
+.voice {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 14px;
+}
+/* Dense enough that stars falling behind do not show through the figures. */
+.voice-card,
+.voice-notes {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 22px 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(42, 36, 96, 0.95), rgba(22, 18, 58, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.11);
+  animation: arrive 460ms var(--ease-out) both;
+}
+.voice > :nth-child(2) {
+  animation-delay: 70ms;
+}
+.voice > :nth-child(3) {
+  animation-delay: 140ms;
+}
+.voice > :nth-child(4) {
+  animation-delay: 210ms;
+}
+/* With nothing to take away, the pitch card has the row to itself. */
+.voice:not(:has(.voice-notes)) .pitch-card {
+  grid-column: 1 / -1;
+}
+
+/* A card's name, and across from it the one figure to remember. */
+.voice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 28px;
+}
+.voice h3 {
+  font: 700 15px var(--body);
+  color: var(--pop);
+}
+.voice-head p {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+.voice-head p span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.voice-head p b {
+  font: 700 23px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.voice-none {
+  margin: auto 0;
+  color: var(--dim);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 36ch;
+}
+.voice-foot {
+  margin: auto 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+/* ---- volume: loudness along the song */
+.volume-chart,
+.pitch-chart {
+  flex: 1;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+}
+.volume-plot {
+  --gutter: 38px;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.plot-high,
+.plot-low {
+  position: absolute;
+  left: 0;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.plot-high {
+  top: 4px;
+}
+.plot-low {
+  bottom: 2px;
+}
+.plot-area {
+  position: absolute;
+  inset: 0 0 0 var(--gutter);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+}
+.plot-area svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: curve-draw 1100ms 260ms var(--ease-out) both;
+}
+@keyframes curve-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.curve-grid {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-dasharray: 2 5;
+  vector-effect: non-scaling-stroke;
+}
+.curve-line {
+  fill: none;
+  stroke: #ffd766;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.plot-peak {
+  position: absolute;
+  width: 0;
+  height: 0;
+  color: #fff3c4;
+  animation: peak-land 420ms 1250ms var(--ease-out) both;
+}
+.plot-peak svg {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 0 5px rgba(255, 207, 58, 0.95));
+}
+.plot-peak span {
+  position: absolute;
+  left: 13px;
+  top: -9px;
+  font: 700 11.5px/18px var(--body);
+  font-style: normal;
+  color: #ffe9a8;
+  white-space: nowrap;
+}
+.plot-peak.left span {
+  left: auto;
+  right: 13px;
+}
+@keyframes peak-land {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+.chart-ends {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 5px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.volume-chart .chart-ends {
+  padding-left: 38px;
+}
+.chart-ends.three span {
+  flex: 1;
+  text-align: center;
+}
+.chart-ends.three span:first-child {
+  text-align: left;
+}
+.chart-ends.three span:last-child {
+  text-align: right;
+}
+
+/* ---- the small facts under or beside a chart */
+.voice-facts {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14.5px;
+}
+.voice-facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.voice-facts dt {
+  color: var(--dim);
+  font-weight: 500;
+}
+.voice-facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Side by side under the wide chart: the name above, the reading below. */
+.voice-facts.across {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.voice-facts.across div {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding-left: 16px;
+  box-shadow: inset 1px 0 0 rgba(210, 205, 255, 0.14);
+}
+.voice-facts.across div:first-child {
+  padding-left: 0;
+  box-shadow: none;
+}
+.voice-facts.across dt {
+  font-size: 12.5px;
+}
+.voice-facts.across dd {
+  text-align: left;
+  font-size: 15.5px;
+}
+.voice-facts .meter {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, #8f6bff, #ffcf3a) left / calc(var(--at) * 100%) 100% no-repeat,
+    rgba(255, 255, 255, 0.14);
+}
+.signal.good {
+  color: #7ff0d8;
+}
+.signal.low,
+.signal.hot {
+  color: #ff9db0;
+}
+
+/* ---- tone: three scales between opposites, a star marking where this voice sits */
+.tone-card {
+  gap: 6px;
+}
+.tone-name {
+  font: 700 27px/1.15 var(--display);
+  color: #fff;
+}
+.tone-scales {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: space-evenly;
+  gap: 8px;
+}
+.tone-scale {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.tone-scale span:nth-child(2) {
+  text-align: right;
+}
+/* The word the voice leans toward is the one that is lit. */
+.tone-scale.low span:nth-child(1),
+.tone-scale.high span:nth-child(2) {
+  color: #fff;
+}
+.tone-track {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(143, 107, 255, 0.55), rgba(255, 255, 255, 0.16) 50%, rgba(255, 207, 58, 0.6));
+}
+/* A notch at the middle, where a voice is neither one nor the other. */
+.tone-track::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 1px);
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.tone-track i {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at) * 100%);
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  color: #ffd766;
+  filter: drop-shadow(0 0 6px rgba(255, 207, 58, 0.9));
+  animation: tone-land 700ms calc(260ms + var(--order) * 140ms) var(--ease-out) both;
+}
+.tone-track i svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@keyframes tone-land {
+  from {
+    left: 50%;
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+/* ---- pitch: where the singing landed around the note */
+.pitch-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 28px;
+}
+.pitch-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.pitch-side .voice-facts {
+  margin: auto 0;
+  gap: 9px;
+}
+.pitch-side .voice-foot {
+  margin: 0;
+}
+.pitch-spread {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding-top: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+}
+.pitch-spread i {
+  flex: 1;
+  border-radius: 5px 5px 0 0;
+  background: rgba(143, 107, 255, 0.5);
+  transform-origin: bottom;
+  animation: bar-grow 500ms calc(200ms + var(--bar) * 40ms) var(--ease-out) both;
+}
+.pitch-spread i.near {
+  background: rgba(190, 170, 255, 0.78);
+}
+.pitch-spread i.on {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+}
+/* A line through the chart at the average, so the figure above has a place in it. */
+.pitch-average {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed rgba(255, 255, 255, 0.75);
+  animation: peak-land 420ms 700ms var(--ease-out) both;
+  transform-origin: bottom;
+}
+.pitch-average span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  translate: -50% 0;
+  padding: 0 7px;
+  border-radius: 99px;
+  font: 700 11px/16px var(--body);
+  color: #1b1640;
+  background: #fff;
+  white-space: nowrap;
+}
+
+/* ---- what to take away */
+.voice-notes {
+  gap: 14px;
+  background: linear-gradient(180deg, rgba(74, 56, 104, 0.95), rgba(34, 24, 66, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 150, 0.3),
+    inset 0 0 0 1px rgba(255, 207, 58, 0.24);
+}
+.voice-notes h3 {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+}
+.voice-notes ul {
+  flex: 1;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+.voice-notes li {
+  display: flex;
+  gap: 12px;
+  font-size: 15.5px;
+  line-height: 1.42;
+  animation: arrive 420ms calc(420ms + var(--order) * 110ms) var(--ease-out) both;
+}
+.voice-notes li p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.voice-notes li > span {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+  color: #cfc2ff;
+  background: rgba(160, 135, 255, 0.2);
+}
+.voice-notes li.good > span {
+  color: #ffd766;
+  background: rgba(255, 207, 58, 0.16);
+}
+.voice-notes li > span svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- sung through phones only: pitch, what to take away, and a line saying why that is all */
+.voice.pitch-only {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.voice-strip {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 13.5px;
+  color: var(--dim);
+}
+
+/* ---- shorter windows: the notes and the small print give way first */
+@media (max-height: 780px) {
+  .voice-score,
+  .voice-foot {
+    display: none;
+  }
+  .voice-card,
+  .voice-notes {
+    padding: 12px 18px 14px;
+    gap: 9px;
+  }
+  .tone-name {
+    font-size: 22px;
+  }
+  .voice-notes li {
+    font-size: 14.5px;
+  }
+  .voice-notes ul {
+    gap: 10px;
+  }
+  .pitch-side .voice-facts {
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-score,
+  .voice-card,
+  .voice-notes,
+  .voice-notes li,
+  .plot-area svg,
+  .plot-peak,
+  .pitch-average,
+  .tone-track i,
+  .pitch-spread i {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- singing: notes about the key */
+/* Up under the pitch map, clear of the words being sung. */
+.stage-toast {
+  top: 30%;
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+  animation: arrive 260ms var(--ease-out) both;
+}
+/* Three dots taking turns to hop: something is being made. */
+.dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 7px;
+}
+.dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot-hop 1.1s ease-in-out infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dot-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+    opacity: 0.35;
+  }
+  30% {
+    translate: 0 -5px;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-toast {
+    animation: none;
+  }
+  .dots i {
+    animation-name: dot-fade;
+  }
+  @keyframes dot-fade {
+    0%,
+    60%,
+    100% {
+      opacity: 0.35;
+    }
+    30% {
+      opacity: 1;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- singing with scoring off */
+/* No pitch map: the top of the screen is just the strip, and a light for the pitch. */
+.pitch-panel.no-map {
+  height: auto;
+  min-height: 0;
+  padding-bottom: 14px;
+}
+.pitch-panel.no-map .pitch-canvas {
+  display: none;
+}
+/* Three lamps, one lit: under the note, on it, or over it. All dark between notes. */
+.pitch-hint {
+  display: flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgba(6, 4, 22, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.18);
+}
+.pitch-hint span {
+  min-width: 4.6em;
+  padding: 4px 14px;
+  border-radius: 99px;
+  text-align: center;
+  font: 700 13.5px var(--body);
+  color: rgba(255, 255, 255, 0.36);
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+.pitch-hint[data-state='flat'] .flat {
+  background: #7cc0ff;
+  color: #04213d;
+}
+.pitch-hint[data-state='on'] .on {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  color: #2a1a00;
+}
+.pitch-hint[data-state='sharp'] .sharp {
+  background: #ff9bb8;
+  color: #3d0418;
+}
+
+/* ---------------------------------------------------------------- results: technique tiles, second pass */
+/* A tile is lit in its technique's colour once that technique was sung; until then it is plain glass. */
+.technique-tiles {
+  gap: 10px;
+}
+.technique-tiles li {
+  position: relative;
+  overflow: hidden;
+  width: 100px;
+  gap: 3px;
+  padding: 12px 8px 10px;
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 85% at 50% 118%, color-mix(in srgb, var(--tone) 42%, transparent), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.04));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px color-mix(in srgb, var(--tone) 42%, rgba(210, 205, 255, 0.14));
+}
+.technique-tiles li svg {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--tone) 85%, transparent));
+}
+.technique-tiles li b {
+  font-size: 36px;
+  text-shadow: 0 0 20px color-mix(in srgb, var(--tone) 60%, transparent);
+}
+.technique-tiles li span {
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--tone) 30%, #dcd9f5);
+}
+.technique-tiles li.none {
+  color: #77738f;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+}
+.technique-tiles li.none svg {
+  filter: none;
+}
+.technique-tiles li.none b {
+  color: rgba(255, 255, 255, 0.34);
+  text-shadow: none;
+}
+.technique-tiles li.none span {
+  color: #8d89a6;
+}
+/* A glint crosses each lit tile once, after its number has counted up. */
+.report.revealed .technique-tiles li.earned::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.34) 50%, transparent 62%);
+  translate: -110% 0;
+  animation: tile-glint 900ms calc(1700ms + var(--place) * 130ms) var(--ease-out) both;
+}
+@keyframes tile-glint {
+  to {
+    translate: 110% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report.revealed .technique-tiles li.earned::after {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- automatic mic timing */
+/* A second row inside a settings card, set off from what is above it by a hairline. */
+.setting-row.split {
+  padding-top: 14px;
+  box-shadow: inset 0 1px 0 rgba(210, 205, 255, 0.1);
+}
+.setting-row.split .setting-text {
+  flex: 1;
+}
+/* On the results: a quiet line, bottom left, saying the delay was moved. */
+.timing-note {
+  margin: 0 auto 0 0;
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- singing: the counters, second pass */
+/* Each counter is a capsule in two parts: what is being counted, and a cell for
+   the count. The digits are a different face and size from the words, and its
+   metrics sit them high in their line; so every piece of text is trimmed to the
+   height of its capitals, and the capsule is built around those trimmed boxes.
+   The middle of each number then sits exactly on the middle of its word. */
+.stat,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+}
+.strip-stats {
+  gap: 8px;
+}
+.strip-stats .strip-singer {
+  margin-right: 6px;
+}
+.chip svg {
+  align-self: center;
+  margin: 0 6px 0 10px;
+}
+.stat-name,
+.chip-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: #a9a5c6;
+  text-box: trim-both cap alphabetic;
+}
+.stat-name {
+  padding-left: 12px;
+}
+.stat b,
+.chip b {
+  align-self: stretch;
+  min-width: 1ch;
+  margin: 0 0 0 9px;
+  padding: 7px 11px 7px 9px;
+  box-sizing: content-box;
+  text-align: center;
+  font: 700 19px/1 var(--digit-face);
+  font-variant-numeric: tabular-nums;
+  text-box: trim-both cap alphabetic;
+  color: #fff;
+  background: rgba(4, 2, 18, 0.42);
+}
+.chip[data-lit='false'] {
+  color: #77738f;
+}
+.chip[data-lit='false'] .chip-name {
+  color: #8d89a6;
+}
+.chip[data-lit='false'] b {
+  color: #77738f;
+}
+.chip[data-lit='true'] {
+  background: color-mix(in srgb, var(--tone) 15%, rgba(255, 255, 255, 0.05));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tone) 60%, transparent),
+    0 0 16px -5px var(--tone);
+}
+.chip[data-lit='true'] .chip-name {
+  color: #f1eeff;
+}
+.chip[data-lit='true'] b {
+  background: color-mix(in srgb, var(--tone) 30%, rgba(4, 2, 18, 0.5));
+}
+/* With the names hidden on narrow windows, the icon sits closer to its count. */
+@media (max-width: 1250px) {
+  .chip svg {
+    margin-right: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- voice page, small fixes */
+/* The page's headings keep to gold: the rank's own colour can be red, which reads as a warning here. */
+.voice h3 {
+  color: #ffd766;
+}
+/* The label for the loudest moment sits over its star, clear of the curve beside it. */
+.plot-peak span {
+  left: 0;
+  top: -27px;
+  translate: -50% 0;
+}
+.plot-peak.left span {
+  left: 0;
+  right: auto;
+  translate: -85% 0;
+}
+
+/* ---------------------------------------------------------------- results: pitch through the song, in the sky's colours */
+.sections-bars {
+  gap: 4px;
+}
+.sections-bars i {
+  border-radius: 4px 4px 0 0;
+  background: rgba(170, 150, 255, 0.62);
+}
+.sections-bars i.strong {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+}
+.sections-bars i.weak {
+  background: rgba(143, 107, 255, 0.3);
+}
+
+/* ---------------------------------------------------------------- singing screen, another pass */
+/* Stars behind the lyrics for songs with no video. Over the backdrop, under everything else. */
+.stage-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---- the control bar: one family of capsules, in the sky's colours */
+.stage-bottom {
+  padding: 0 22px 14px;
+  background: linear-gradient(180deg, transparent, rgba(7, 5, 26, 0.94) 46%);
+}
+.progress {
+  height: 4px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  background: rgba(210, 205, 255, 0.16);
+}
+.progress-fill {
+  position: relative;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #8f6bff, #ff7fb0 60%, #ffcf3a);
+  box-shadow: 0 0 10px rgba(255, 150, 120, 0.7);
+}
+/* A bead on the end of the line, where the song has got to. */
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #ffe9a8;
+  box-shadow: 0 0 8px rgba(255, 207, 58, 0.95);
+}
+.controls {
+  gap: 8px;
+}
+.controls button.icon.round {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  transition: scale 140ms var(--ease-out);
+}
+.controls button.icon.round:active {
+  scale: 0.94;
+}
+.controls .clock {
+  margin-left: 8px;
+  font: 600 19px/1 var(--digit-face);
+  color: #d5d1ee;
+  text-box: trim-both cap alphabetic;
+}
+.key-control,
+.controls .slider,
+.mic-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b9b5d6;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  white-space: nowrap;
+}
+.key-control {
+  gap: 5px;
+  padding-right: 5px;
+}
+.key-control output {
+  min-width: 2.4ch;
+  font: 700 19px/1 var(--digit-face);
+  text-box: trim-both cap alphabetic;
+}
+.key-control .icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+.controls .slider input {
+  width: 96px;
+}
+.mic-level {
+  color: #8d89a6;
+}
+.mic-level svg {
+  width: 14px;
+  height: 14px;
+}
+.mic-meter {
+  width: 52px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(210, 205, 255, 0.2);
+}
+.mic-meter div {
+  border-radius: 3px;
+  background: linear-gradient(90deg, #53e0ff, #ffe58a);
+}
+
+/* ---- between verses: a capsule like the counters, with the seconds in its own cell */
+.interlude {
+  left: 0;
+  bottom: 0.2em;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0 0 18px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  font: 700 17px/1 var(--lyric-face);
+  color: #cfcbea;
+  background: rgba(10, 7, 34, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.2);
+}
+.interlude[hidden] {
+  display: none;
+}
+.interlude span {
+  min-width: 1.6ch;
+  margin-left: 14px;
+  padding: 11px 16px 11px 14px;
+  text-align: center;
+  font: 700 26px/1 var(--digit-face);
+  font-variant-numeric: tabular-nums;
+  text-box: trim-both cap alphabetic;
+  vertical-align: baseline;
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+}
+
+/* ---- paused: said in the middle of the screen, so nobody wonders why the music stopped */
+.stage-paused {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 5;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 26px 14px 20px;
+  border-radius: 99px;
+  color: #ffe58a;
+  background: rgba(10, 7, 34, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.4);
+  animation: arrive 220ms var(--ease-out) both;
+}
+.stage-paused b {
+  font: 700 22px/1 var(--lyric-face);
+  color: #fff;
+}
+.stage-paused span {
+  padding-left: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--dim);
+  box-shadow: inset 1px 0 0 rgba(210, 205, 255, 0.22);
+}
+/* The lyrics step back while paused, so the sign is what is read. */
+.stage.phase-paused .lyrics,
+.stage.phase-paused .title-card[data-shown='true'] {
+  opacity: 0.45;
+  transition: opacity 200ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-paused {
+    animation: none;
+  }
+}
+
+/* On the results, each delay that was moved gets its own line. */
+.timing-note {
+  display: grid;
+  gap: 2px;
+}
+
+/* ---------------------------------------------------------------- lyrics: one line giving way to the next */
+/* A new line is uncovered from its own side of the screen as it drifts into
+   place. The line it replaces, fully sung, lifts away and dissolves first. */
+.lyric-row {
+  position: relative;
+}
+.lyric-row.row-0 {
+  --from: -0.45em;
+  --open: inset(-130% 100% -60% -10%);
+}
+.lyric-row.row-1 {
+  --from: 0.45em;
+  --open: inset(-130% -10% -60% 100%);
+}
+.lyric-line {
+  /* Held back until the line before it has lifted away, so the two never sit on top of each other. */
+  animation: line-in 520ms 270ms var(--ease-out) both;
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    translate: var(--from) 0;
+    clip-path: var(--open);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(-130% -10% -60% -10%);
+    filter: blur(0);
+  }
+}
+.lyric-line.leaving {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+  animation: line-out 300ms cubic-bezier(0.4, 0, 0.9, 0.6) both;
+}
+.lyric-row.row-0 .lyric-line.leaving {
+  left: 0;
+}
+.lyric-row.row-1 .lyric-line.leaving {
+  right: 0;
+}
+@keyframes line-out {
+  from {
+    opacity: 1;
+    translate: 0 -50%;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    translate: 0 calc(-50% - 0.36em);
+    filter: blur(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric-line {
+    animation: line-fade 200ms ease-out both;
+  }
+  .lyric-line.leaving {
+    animation: line-fade 200ms ease-out reverse both;
+  }
+  @keyframes line-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- page titles and the sidebar, small fixes */
+/* The titles are filled with a gradient, which is only painted inside the
+   text's own box. The tail of a "g" hangs below a tight line box and was left
+   unpainted, so the box is made taller underneath and the space taken back. */
+.library-head h1 {
+  line-height: 1.25;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+/* The page you are on, in the sidebar: a quiet lit pill. No stripe, no colour wash. */
+.rail-link[aria-current='page'] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+}
+/* Sidebar links do not shrink when pressed; they dim for a moment instead. */
+.rail-link:active:not(:disabled) {
+  transform: none;
+  opacity: 0.75;
+}
+
+/* ---------------------------------------------------------------- languages */
+/* With many languages the choice is a grid of buttons under its heading, however many there are. */
+.setting .language.many {
+  width: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-top: 0;
+}
+.setting .language.many button {
+  padding: 8px 6px;
+  font-size: 13px;
+}
+/* Chinese is set in a Chinese face. Left to the default, the same characters
+   are drawn in their Japanese forms, which read as slightly wrong to a
+   Chinese reader. The page's language (set from the chosen language) decides. */
+:root:lang(zh-Hans) {
+  --body: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --display: 'SF Pro Rounded', ui-rounded, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', -apple-system, system-ui, sans-serif;
+  --brand: 'SF Pro Rounded', ui-rounded, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+:root:lang(zh-TW) {
+  --body: -apple-system, 'SF Pro Text', 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --display: 'SF Pro Rounded', ui-rounded, 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', -apple-system, system-ui, sans-serif;
+  --brand: 'SF Pro Rounded', ui-rounded, 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', system-ui, sans-serif;
+}
+:root:lang(zh-HK) {
+  --body: -apple-system, 'SF Pro Text', 'PingFang HK', 'Noto Sans CJK HK', 'Microsoft JhengHei', system-ui, sans-serif;
+  --display: 'SF Pro Rounded', ui-rounded, 'PingFang HK', 'Noto Sans CJK HK', 'Microsoft JhengHei', -apple-system, system-ui, sans-serif;
+  --brand: 'SF Pro Rounded', ui-rounded, 'PingFang HK', 'Noto Sans CJK HK', 'Microsoft JhengHei', system-ui, sans-serif;
+}

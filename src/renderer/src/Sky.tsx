@@ -1,0 +1,524 @@
+import { getLanguage } from '@shared/i18n'
+import { useEffect, useRef } from 'react'
+import { CONSTELLATIONS } from './constellations'
+import { glimmer, makeGlimmer, paintStar, type Glimmer } from './starlight'
+
+interface Star {
+  x: number
+  y: number
+  size: number
+  depth: number
+  /** The star's colour: most are blue-white, some gold, a few rose or ice blue. */
+  tint: string
+  /** 1 for a full star; the galaxy's fine dust is fainter. */
+  dim: number
+  /** The brightest few get four fine rays, like a star seen through a lens. */
+  rays: boolean
+  /** Its flicker, and whether it is big enough to flash now and then. */
+  light: Glimmer
+  flashes: boolean
+}
+
+interface Ripple {
+  x: number
+  y: number
+  age: number
+}
+
+interface Meteor {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  /** Seconds left, and how long it had to begin with. */
+  life: number
+  span: number
+  width: number
+  /** How much of its path stays lit behind it, in seconds of travel. */
+  tail: number
+  tint: string
+  /** A fireball: slower, brighter, shedding sparks, ending in a flash. */
+  fire: boolean
+}
+
+interface Spark {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+}
+
+/** A constellation laid out in window pixels, and how brightly it is showing (0-1). */
+interface Figure {
+  points: { x: number; y: number; size: number; warm: boolean }[]
+  centre: { x: number; y: number }
+  reach: number
+  glow: number
+  /** How much of its outline has been traced so far, 0-1. */
+  drawn: number
+  /** Whether its name would land on open sky rather than under a song or a button. */
+  nameFits: boolean
+  nameChecked: number
+}
+
+/** Stars within this many pixels of the pointer light up. */
+const REACH = 150
+/** The pointer leaves a mote of stardust behind for every this many pixels it travels. */
+const DUST_EVERY = 16
+/** How long a mote of stardust lasts, in seconds. */
+const DUST_LIFE = 0.9
+/** How far the nearest stars slide when the pointer crosses the whole window. */
+const PARALLAX = 46
+/** Constellations are far away: they slide this share of the full distance. */
+const FIGURE_DEPTH = 0.3
+/** Every so often the sky points one constellation out: this long on, then on to the next. */
+const TOUR_SHOW = 9
+const TOUR_REST = 5
+
+const TINTS = ['227,233,255', '227,233,255', '227,233,255', '255,231,184', '255,231,184', '255,205,214', '190,222,255']
+const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255', '200,255,232']
+
+/**
+ * The night sky behind the menus, and it notices you.
+ *
+ *  - Six constellations are always there, their outlines faint. Every few
+ *    seconds the sky traces one of them star to star and names it; pointing at
+ *    one does the same.
+ *  - Shooting stars cross every few seconds, each a different speed, length
+ *    and colour. Now and then a whole shower falls from one corner, and once
+ *    in a while a slow fireball sheds sparks and goes out with a flash.
+ *  - Moving the pointer slides the stars the other way, near ones further than
+ *    far ones, so the sky has depth; stars close to the pointer brighten, and
+ *    a little stardust trails behind it.
+ *  - Clicking sends a ring outward that makes each star flare as it passes,
+ *    and launches a shooting star from that spot.
+ *
+ * It stops drawing while the singing screen covers it.
+ */
+export function Sky() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const element = canvas.current!
+    const c = element.getContext('2d')!
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let seed = 20261224
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const stars: Star[] = Array.from({ length: 280 }, () => {
+      const size = 0.5 + random() * random() * 1.9
+      return {
+        x: random(),
+        y: random(),
+        size,
+        depth: 0.15 + random() * 0.85,
+        tint: TINTS[Math.floor(random() * TINTS.length)],
+        dim: 1,
+        rays: size > 1.75,
+        light: makeGlimmer(random),
+        flashes: size > 0.95,
+      }
+    })
+    // A band of faint, fine stars running corner to corner: the galaxy seen edge-on.
+    // Random numbers added together bunch toward the middle, which gives the band its soft edges.
+    for (let index = 0; index < 560; index++) {
+      const along = random()
+      const across = (random() + random() + random() - 1.5) * 0.16
+      stars.push({
+        x: along + across * 0.45,
+        y: 0.92 - along * 0.84 + across,
+        size: 0.4 + random() * 0.8,
+        depth: 0.08 + random() * 0.2,
+        tint: random() > 0.6 ? '255,231,184' : '227,233,255',
+        dim: 0.4 + random() * 0.4,
+        rays: false,
+        light: makeGlimmer(random),
+        flashes: false,
+      })
+    }
+
+    let width = 0
+    let height = 0
+    let figures: Figure[] = []
+    const layOut = () => {
+      const span = Math.min(width, height)
+      figures = CONSTELLATIONS.map((shape, index) => {
+        const angle = (shape.turn * Math.PI) / 180
+        const size = shape.size * span
+        const centre = { x: shape.at[0] * width, y: shape.at[1] * height }
+        const points = shape.stars.map(([x, y, rank, warm]) => {
+          const dx = (x - 0.5) * size
+          const dy = (y - 0.5) * size
+          return { x: centre.x + dx * Math.cos(angle) - dy * Math.sin(angle), y: centre.y + dx * Math.sin(angle) + dy * Math.cos(angle), size: 2.5 - rank * 0.55, warm: Boolean(warm) }
+        })
+        return { points, centre, reach: size * 0.62, glow: figures[index]?.glow ?? 0, drawn: figures[index]?.drawn ?? 0, nameFits: false, nameChecked: 0 }
+      })
+    }
+
+    /** True where nothing but the page's background is in front of the sky. */
+    const isOpenSky = (x: number, y: number) => {
+      const top = document.elementFromPoint(x, y)
+      return top != null && top.matches('.app, .main, .view, .library, .library > section, .songs, .shelf, .shelf ul, .empty')
+    }
+
+    const pointer = { x: -9999, y: -9999, inside: false }
+    // Where the sky has slid to; it eases toward the pointer instead of jumping.
+    const slide = { x: 0, y: 0 }
+    const ripples: Ripple[] = []
+    const meteors: Meteor[] = []
+    const sparks: Spark[] = []
+    const flashes: { x: number; y: number; age: number }[] = []
+    let nextMeteor = 2.5
+    let nextShower = 24
+    // A shower in progress: how many are still to fall, from where, and which way.
+    let shower = { left: 0, gap: 0, angle: 0, fromRight: true }
+    let touring = -CONSTELLATIONS.length
+    let tourClock = 2
+
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      width = element.clientWidth
+      height = element.clientHeight
+      element.width = width * ratio
+      element.height = height * ratio
+      c.setTransform(ratio, 0, 0, ratio, 0, 0)
+      layOut()
+    }
+    // Stardust left behind the pointer: a few motes that drift and go out.
+    const dust: { x: number; y: number; vx: number; vy: number; age: number; size: number; warm: boolean }[] = []
+    let travelled = 0
+    const onMove = (event: PointerEvent) => {
+      if (pointer.inside && !still) {
+        travelled += Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y)
+        while (travelled > DUST_EVERY && dust.length < 60) {
+          travelled -= DUST_EVERY
+          dust.push({
+            x: event.clientX + (Math.random() - 0.5) * 14,
+            y: event.clientY + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 16,
+            vy: 6 + Math.random() * 14,
+            age: 0,
+            size: 0.6 + Math.random() * 1.1,
+            warm: Math.random() < 0.4,
+          })
+        }
+        travelled = Math.min(travelled, DUST_EVERY)
+      }
+      pointer.x = event.clientX
+      pointer.y = event.clientY
+      pointer.inside = true
+    }
+    const onLeave = () => (pointer.inside = false)
+
+    /** Send a shooting star on its way. `angle` is how steeply it falls, in radians below level. */
+    const launch = (x: number, y: number, angle: number, leftward: boolean, fire = false) => {
+      const speed = fire ? 300 + Math.random() * 120 : 520 + Math.random() * 640
+      const span = fire ? 1.9 + Math.random() * 0.6 : 0.55 + Math.random() * 0.6
+      meteors.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed * (leftward ? -1 : 1),
+        vy: Math.sin(angle) * speed,
+        life: span,
+        span,
+        width: fire ? 3 : 1 + Math.random() * 1.5,
+        tail: fire ? 0.5 : 0.14 + Math.random() * 0.2,
+        tint: fire ? '255,226,170' : METEOR_TINTS[Math.floor(Math.random() * METEOR_TINTS.length)],
+        fire,
+      })
+    }
+    const onDown = (event: PointerEvent) => {
+      if (still) return
+      ripples.push({ x: event.clientX, y: event.clientY, age: 0 })
+      launch(event.clientX, event.clientY, Math.PI * (0.15 + Math.random() * 0.2), true)
+    }
+
+    let frame = 0
+    let last = performance.now()
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw)
+      if (document.querySelector('.stage')) return
+      const dt = Math.min((now - last) / 1000, 0.05)
+      last = now
+      const seconds = now / 1000
+      c.clearRect(0, 0, width, height)
+
+      const targetX = pointer.inside ? (pointer.x / width - 0.5) * -PARALLAX : 0
+      const targetY = pointer.inside ? (pointer.y / height - 0.5) * -PARALLAX : 0
+      slide.x += (targetX - slide.x) * Math.min(dt * 4, 1)
+      slide.y += (targetY - slide.y) * Math.min(dt * 4, 1)
+      // The coloured clouds lean the same way, a little less (see `.app` in styles.css).
+      element.parentElement?.style.setProperty('--sky-x', `${slide.x * 0.6}px`)
+      element.parentElement?.style.setProperty('--sky-y', `${slide.y * 0.6}px`)
+
+      for (const ripple of ripples) ripple.age += dt
+      while (ripples.length && ripples[0].age > 2.2) ripples.shift()
+
+      /** How much a passing ripple lights a point up, 0-1. */
+      const flareAt = (x: number, y: number) => {
+        let flare = 0
+        for (const ripple of ripples) {
+          // The ring is 40 px thick and travels at 520 px a second.
+          const offset = Math.abs(Math.hypot(x - ripple.x, y - ripple.y) - ripple.age * 520)
+          if (offset < 40) flare = Math.max(flare, (1 - offset / 40) * Math.max(1 - ripple.age / 2.2, 0))
+        }
+        return flare
+      }
+      /** A soft halo, and for the brightest stars four fine rays. */
+      const shineOn = (x: number, y: number, radius: number, tint: string, alpha: number, rays: boolean) => {
+        const glow = c.createRadialGradient(x, y, 0, x, y, radius * 5)
+        glow.addColorStop(0, `rgba(${tint},${0.45 * alpha})`)
+        glow.addColorStop(1, `rgba(${tint},0)`)
+        c.globalAlpha = 1
+        c.fillStyle = glow
+        c.beginPath()
+        c.arc(x, y, radius * 5, 0, Math.PI * 2)
+        c.fill()
+        if (!rays) return
+        // Each ray is brightest at the star and thins to nothing.
+        const reach = radius * (4 + 3 * alpha)
+        for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+          const ray = c.createLinearGradient(x - dx * reach, y - dy * reach, x + dx * reach, y + dy * reach)
+          ray.addColorStop(0, `rgba(${tint},0)`)
+          ray.addColorStop(0.5, `rgba(${tint},${0.55 * alpha})`)
+          ray.addColorStop(1, `rgba(${tint},0)`)
+          c.strokeStyle = ray
+          c.lineWidth = 0.9
+          c.beginPath()
+          c.moveTo(x - dx * reach, y - dy * reach)
+          c.lineTo(x + dx * reach, y + dy * reach)
+          c.stroke()
+        }
+      }
+
+      // ---- the field of stars
+      for (const star of stars) {
+        const x = star.x * width + slide.x * star.depth
+        const y = star.y * height + slide.y * star.depth
+        if (!still) glimmer(star.light, seconds, star.flashes)
+        let shine = (still ? 0.7 : star.light.shine) * star.dim
+        let grow = 1
+
+        const distance = Math.hypot(x - pointer.x, y - pointer.y)
+        if (pointer.inside && distance < REACH) {
+          // Eased, so the light falls away softly at the edge instead of at a line.
+          const closeness = (1 - distance / REACH) ** 2
+          shine = Math.min(1, shine + closeness)
+          grow += closeness * 1.1
+        }
+        const flare = flareAt(x, y)
+        shine = Math.min(1, shine + flare)
+        grow += flare * 2
+
+        paintStar(c, x, y, star.size * grow, shine, star.tint, still ? 0 : star.light.glint, star.rays)
+      }
+
+      // ---- the constellations
+      // The tour moves on by itself; pointing at one always shows it.
+      if (!still) {
+        tourClock -= dt
+        if (tourClock <= 0) {
+          touring = touring >= 0 ? -1 - touring : (-touring % figures.length)
+          tourClock = touring >= 0 ? TOUR_SHOW : TOUR_REST
+        }
+      }
+      const japanese = getLanguage() === 'ja'
+      figures.forEach((figure, index) => {
+        const ox = slide.x * FIGURE_DEPTH
+        const oy = slide.y * FIGURE_DEPTH
+        const pointed = pointer.inside && Math.hypot(figure.centre.x + ox - pointer.x, figure.centre.y + oy - pointer.y) < figure.reach
+        const showing = pointed || (!still && touring === index)
+        figure.glow += ((showing ? 1 : 0) - figure.glow) * Math.min(dt * (showing ? 2.2 : 1.1), 1)
+        // The outline is traced while it brightens, and stays whole as it fades.
+        figure.drawn = showing ? Math.min(figure.drawn + dt / 2.4, 1) : figure.glow < 0.03 ? 0 : figure.drawn
+        const lines = CONSTELLATIONS[index].lines
+
+        const stroke = (alpha: number, upTo: number) => {
+          c.globalAlpha = alpha
+          c.strokeStyle = '#cfd6ff'
+          c.lineWidth = 1
+          c.beginPath()
+          lines.forEach(([from, to], step) => {
+            const share = Math.min(Math.max(upTo * lines.length - step, 0), 1)
+            if (share <= 0) return
+            const a = figure.points[from]
+            const b = figure.points[to]
+            c.moveTo(a.x + ox, a.y + oy)
+            c.lineTo(a.x + ox + (b.x - a.x) * share, a.y + oy + (b.y - a.y) * share)
+          })
+          c.stroke()
+        }
+        stroke(0.13, 1) // always there, barely
+        if (figure.glow > 0.01) stroke(figure.glow * 0.62, still ? 1 : figure.drawn)
+
+        for (const point of figure.points) {
+          const x = point.x + ox
+          const y = point.y + oy
+          const twinkle = still ? 0.85 : 0.75 + 0.25 * Math.sin(seconds * 1.3 + point.x)
+          const flare = flareAt(x, y)
+          const radius = point.size * (1 + figure.glow * 0.5 + flare * 1.5)
+          const tint = point.warm ? '255,214,170' : '236,240,255'
+          c.globalAlpha = Math.min(1, twinkle + figure.glow * 0.25 + flare)
+          c.fillStyle = `rgb(${tint})`
+          c.beginPath()
+          c.arc(x, y, radius, 0, Math.PI * 2)
+          c.fill()
+          shineOn(x, y, radius, tint, Math.min(1, 0.55 + figure.glow * 0.45 + flare), point.size > 1.6)
+        }
+
+        if (figure.glow > 0.05) {
+          const lowest = Math.max(...figure.points.map((point) => point.y))
+          // A name half-hidden behind a row of the list reads as a glitch, so it
+          // is only written where the sky is open. Looked up a few times a second.
+          if (now - figure.nameChecked > 300) {
+            figure.nameChecked = now
+            figure.nameFits = [-16, 0, 12].every((dy) => isOpenSky(figure.centre.x + ox, lowest + oy + 20 + dy))
+          }
+          if (!figure.nameFits) return
+          c.globalAlpha = figure.glow * 0.8
+          c.fillStyle = '#d9dcff'
+          c.font = `600 ${japanese ? 12 : 11.5}px 'SF Pro Rounded', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif`
+          c.textAlign = 'center'
+          c.letterSpacing = japanese ? '0.12em' : '0.16em'
+          const name = CONSTELLATIONS[index].name
+          c.fillText(japanese ? name.ja : name.en.toUpperCase(), figure.centre.x + ox, lowest + oy + 24)
+          c.letterSpacing = '0px'
+        }
+      })
+
+      // ---- stardust behind the pointer
+      for (let index = dust.length - 1; index >= 0; index--) {
+        const mote = dust[index]
+        mote.age += dt
+        if (mote.age >= DUST_LIFE) {
+          dust.splice(index, 1)
+          continue
+        }
+        mote.x += mote.vx * dt
+        mote.y += mote.vy * dt
+        const left = 1 - mote.age / DUST_LIFE
+        c.globalAlpha = left * 0.85
+        c.fillStyle = mote.warm ? '#ffe2a8' : '#dfe4ff'
+        c.beginPath()
+        c.arc(mote.x, mote.y, mote.size * (0.5 + left * 0.5), 0, Math.PI * 2)
+        c.fill()
+      }
+
+      // The ring of each ripple, faint and widening.
+      for (const ripple of ripples) {
+        c.globalAlpha = Math.max(1 - ripple.age / 2.2, 0) * 0.35
+        c.strokeStyle = '#ffe7b8'
+        c.lineWidth = 1.5
+        c.beginPath()
+        c.arc(ripple.x, ripple.y, ripple.age * 520, 0, Math.PI * 2)
+        c.stroke()
+      }
+
+      if (still) return
+
+      // ---- shooting stars
+      nextMeteor -= dt
+      if (nextMeteor <= 0) {
+        const fire = Math.random() < 0.12
+        const leftward = Math.random() < 0.7
+        launch(width * (leftward ? 0.3 + Math.random() * 0.75 : Math.random() * 0.6), height * (Math.random() * 0.45 - 0.05), Math.PI * (0.08 + Math.random() * 0.22), leftward, fire)
+        nextMeteor = 2.2 + Math.random() * 3.8
+      }
+      // A shower: a handful in quick succession, all falling the same way from one corner.
+      nextShower -= dt
+      if (nextShower <= 0 && shower.left === 0) {
+        shower = { left: 6 + Math.floor(Math.random() * 5), gap: 0, angle: Math.PI * (0.14 + Math.random() * 0.12), fromRight: Math.random() < 0.6 }
+        nextShower = 38 + Math.random() * 30
+      }
+      if (shower.left > 0) {
+        shower.gap -= dt
+        if (shower.gap <= 0) {
+          const x = shower.fromRight ? width * (0.45 + Math.random() * 0.6) : width * (-0.05 + Math.random() * 0.6)
+          launch(x, height * (Math.random() * 0.3 - 0.08), shower.angle + (Math.random() - 0.5) * 0.08, shower.fromRight)
+          shower.left--
+          shower.gap = 0.12 + Math.random() * 0.38
+        }
+      }
+
+      c.lineCap = 'round'
+      for (const meteor of meteors) {
+        meteor.x += meteor.vx * dt
+        meteor.y += meteor.vy * dt
+        meteor.life -= dt
+        // Fades in quickly as it appears, and out as it burns up.
+        const age = meteor.span - meteor.life
+        const bright = Math.max(Math.min(age / 0.12, 1, meteor.life / (meteor.span * 0.45)), 0)
+        const tailX = meteor.x - meteor.vx * meteor.tail
+        const tailY = meteor.y - meteor.vy * meteor.tail
+        const tail = c.createLinearGradient(meteor.x, meteor.y, tailX, tailY)
+        tail.addColorStop(0, `rgba(${meteor.tint},${bright})`)
+        tail.addColorStop(0.3, `rgba(${meteor.tint},${bright * 0.45})`)
+        tail.addColorStop(1, `rgba(${meteor.tint},0)`)
+        c.globalAlpha = 1
+        c.strokeStyle = tail
+        c.lineWidth = meteor.width
+        c.beginPath()
+        c.moveTo(meteor.x, meteor.y)
+        c.lineTo(tailX, tailY)
+        c.stroke()
+        // The head: a point of light with a halo.
+        const head = c.createRadialGradient(meteor.x, meteor.y, 0, meteor.x, meteor.y, meteor.width * 5)
+        head.addColorStop(0, `rgba(255,255,255,${bright})`)
+        head.addColorStop(0.3, `rgba(${meteor.tint},${bright * 0.5})`)
+        head.addColorStop(1, `rgba(${meteor.tint},0)`)
+        c.fillStyle = head
+        c.beginPath()
+        c.arc(meteor.x, meteor.y, meteor.width * 5, 0, Math.PI * 2)
+        c.fill()
+        if (meteor.fire) {
+          if (sparks.length < 160 && Math.random() < 0.7) {
+            sparks.push({ x: meteor.x, y: meteor.y, vx: -meteor.vx * 0.12 + (Math.random() - 0.5) * 60, vy: -meteor.vy * 0.12 + (Math.random() - 0.5) * 60, life: 0.5 + Math.random() * 0.5 })
+          }
+          if (meteor.life <= 0) flashes.push({ x: meteor.x, y: meteor.y, age: 0 })
+        }
+      }
+      for (let i = meteors.length - 1; i >= 0; i--) if (meteors[i].life <= 0) meteors.splice(i, 1)
+
+      for (const spark of sparks) {
+        spark.x += spark.vx * dt
+        spark.y += spark.vy * dt
+        spark.vy += 40 * dt
+        spark.life -= dt
+        c.globalAlpha = Math.max(spark.life, 0)
+        c.fillStyle = '#ffe2aa'
+        c.fillRect(spark.x - 0.8, spark.y - 0.8, 1.6, 1.6)
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) sparks.splice(i, 1)
+
+      for (const flash of flashes) {
+        flash.age += dt
+        const fade = Math.max(1 - flash.age / 0.5, 0)
+        const burst = c.createRadialGradient(flash.x, flash.y, 0, flash.x, flash.y, 26 + flash.age * 90)
+        burst.addColorStop(0, `rgba(255,244,214,${fade * 0.9})`)
+        burst.addColorStop(1, 'rgba(255,226,170,0)')
+        c.globalAlpha = 1
+        c.fillStyle = burst
+        c.beginPath()
+        c.arc(flash.x, flash.y, 26 + flash.age * 90, 0, Math.PI * 2)
+        c.fill()
+      }
+      for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i].age > 0.5) flashes.splice(i, 1)
+    }
+
+    resize()
+    window.addEventListener('resize', resize)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerdown', onDown)
+    document.documentElement.addEventListener('pointerleave', onLeave)
+    frame = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onDown)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
+    }
+  }, [])
+
+  return <canvas ref={canvas} className="sky" aria-hidden="true" />
+}

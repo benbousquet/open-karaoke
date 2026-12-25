@@ -1,0 +1,57 @@
+import type { Recommendation } from '@shared/recommend'
+import type { SongScores, Standing } from '@shared/scoreboard'
+import type { ScoringChoice, ScoringMode } from '@shared/scoring'
+import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteInfo, SearchResult, StageStatus, VideoInfo } from '@shared/types'
+
+/** Everything the window may ask the main process to do. */
+export interface UtabakoApi {
+  getState(): Promise<AppState>
+  /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
+  onState(listener: (state: AppState) => void): () => void
+  getRemote(): Promise<RemoteInfo>
+  videoInfo(url: string): Promise<VideoInfo>
+  addVideo(request: AddUrlRequest): Promise<void>
+  /** Ask for an audio or video file and start turning it into a song. */
+  importFile(): Promise<ImportResult>
+  queueSong(songId: string, singer: string, key?: number): Promise<void>
+  /** Change the key of a queued entry, or of the song being sung. */
+  setQueueKey(id: string, key: number): Promise<boolean>
+  removeFromQueue(id: string): Promise<void>
+  moveInQueue(id: string, delta: number): Promise<void>
+  /** Take the next ready song off the queue and open it. */
+  startNext(): Promise<LoadedSong | null>
+  singNow(songId: string, singer: string): Promise<LoadedSong>
+  finishSong(): Promise<void>
+  /** The song's audio moved up or down by `semitones`. Takes a couple of seconds the first time. */
+  songInKey(songId: string, semitones: number): Promise<KeyedMedia>
+  /** Put a finished run on the song's board. Resolves with what it achieved. */
+  recordScore(songId: string, singer: string, score: number, key: number, mode: ScoringMode): Promise<Standing>
+  /** A song's board and latest runs, or null if nobody has a score on it. */
+  songScores(songId: string): Promise<SongScores | null>
+  /** Choose easy or hard scoring for everyone, or none. */
+  setScoring(mode: ScoringChoice): Promise<boolean>
+  /** Look for new songs on YouTube. Takes a few seconds. */
+  search(query: string): Promise<SearchResult[]>
+  /** New songs by artists sung lately or already in the library. */
+  recommendations(): Promise<Recommendation[]>
+  allowMicrophone(): Promise<boolean>
+  /** Tell tablets which microphones this Mac has and which is in use. */
+  reportMics(mics: MicDevice[], micIds: string[]): void
+  /** Calls back when a tablet chooses another microphone for this Mac. Returns an unsubscribe. */
+  onMicSelect(listener: (deviceIds: string[]) => void): () => void
+  /** Tell phones what the singing screen is doing. */
+  reportStage(status: StageStatus): void
+  /** Calls back with pitch readings while a phone is being used as the microphone. Returns an unsubscribe. */
+  onPhoneMic(listener: (client: string, readings: PhoneMicReading[]) => void): () => void
+  /** Calls back when someone presses a button on a phone remote. Returns an unsubscribe. */
+  onRemoteCommand(listener: (command: RemoteCommand) => void): () => void
+  revealSong(songId: string): Promise<void>
+  deleteSong(songId: string): Promise<void>
+  dismissJob(songId: string): Promise<void>
+}
+
+declare global {
+  interface Window {
+    utabako: UtabakoApi
+  }
+}

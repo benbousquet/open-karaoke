@@ -1,0 +1,52 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { AppState, PhoneMicReading, RemoteCommand } from '@shared/types'
+import type { UtabakoApi } from './api'
+
+const api: UtabakoApi = {
+  getState: () => ipcRenderer.invoke('state:get'),
+  onState: (listener) => {
+    const handler = (_event: IpcRendererEvent, state: AppState) => listener(state)
+    ipcRenderer.on('state', handler)
+    return () => ipcRenderer.off('state', handler)
+  },
+  getRemote: () => ipcRenderer.invoke('remote:get'),
+  videoInfo: (url) => ipcRenderer.invoke('video:info', url),
+  addVideo: (request) => ipcRenderer.invoke('video:add', request),
+  importFile: () => ipcRenderer.invoke('file:import'),
+  queueSong: (songId, singer, key) => ipcRenderer.invoke('queue:add', songId, singer, key),
+  setQueueKey: (id, key) => ipcRenderer.invoke('queue:key', id, key),
+  removeFromQueue: (id) => ipcRenderer.invoke('queue:remove', id),
+  moveInQueue: (id, delta) => ipcRenderer.invoke('queue:move', id, delta),
+  startNext: () => ipcRenderer.invoke('stage:next'),
+  singNow: (songId, singer) => ipcRenderer.invoke('stage:sing', songId, singer),
+  finishSong: () => ipcRenderer.invoke('stage:finish'),
+  songInKey: (songId, semitones) => ipcRenderer.invoke('song:key', songId, semitones),
+  recordScore: (songId, singer, score, key, mode) => ipcRenderer.invoke('score:record', songId, singer, score, key, mode),
+  setScoring: (mode) => ipcRenderer.invoke('settings:scoring', mode),
+  search: (query) => ipcRenderer.invoke('search', query),
+  recommendations: () => ipcRenderer.invoke('recommend'),
+  songScores: (songId) => ipcRenderer.invoke('score:get', songId),
+  allowMicrophone: () => ipcRenderer.invoke('mic:allow'),
+  reportMics: (mics, micIds) => ipcRenderer.send('mic:devices', mics, micIds),
+  onMicSelect: (listener) => {
+    const handler = (_event: IpcRendererEvent, deviceIds: string[]) => listener(deviceIds)
+    ipcRenderer.on('mic-select', handler)
+    return () => ipcRenderer.off('mic-select', handler)
+  },
+  reportStage: (status) => ipcRenderer.send('stage:status', status),
+  onPhoneMic: (listener) => {
+    const handler = (_event: IpcRendererEvent, client: string, readings: PhoneMicReading[]) => listener(client, readings)
+    ipcRenderer.on('phone-mic', handler)
+    return () => ipcRenderer.off('phone-mic', handler)
+  },
+  onRemoteCommand: (listener) => {
+    const handler = (_event: IpcRendererEvent, command: RemoteCommand) => listener(command)
+    ipcRenderer.on('remote-command', handler)
+    return () => ipcRenderer.off('remote-command', handler)
+  },
+  revealSong: (songId) => ipcRenderer.invoke('song:reveal', songId),
+  deleteSong: (songId) => ipcRenderer.invoke('song:delete', songId),
+  dismissJob: (songId) => ipcRenderer.invoke('job:dismiss', songId),
+}
+
+contextBridge.exposeInMainWorld('utabako', api)

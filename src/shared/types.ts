@@ -1,0 +1,231 @@
+/** Types shared by the main process, the window and the phone page. */
+
+import type { ScoreEntry } from './scoreboard'
+import type { ScoringChoice } from './scoring'
+
+// ---- what is inside a .uta song file (written by the Python pipeline)
+
+export interface SongManifest {
+  format: 'utabako-song'
+  version: number
+  id: string
+  title: string
+  artist: string
+  duration: number
+  source: { kind: 'youtube'; url: string; videoId: string } | { kind: 'file'; name: string }
+  createdAt: string
+  files: Partial<Record<'instrumental' | 'vocals' | 'video' | 'cover', string>>
+  lyricsSource: string
+  language: string | null
+  /** Absent on songs processed before furigana existed; the app then adds it. */
+  hasFurigana?: boolean
+  noteCount: number
+  lineCount: number
+}
+
+/** One bar of the melody. t = start (s), d = duration (s), p = MIDI pitch. */
+export interface Note {
+  t: number
+  d: number
+  p: number
+}
+
+export interface Melody {
+  notes: Note[]
+  low: number
+  high: number
+}
+
+export interface LyricWord {
+  t: number
+  d: number
+  text: string
+}
+
+/** Furigana for characters s..e (counted across the line's words joined together). */
+export interface RubySpan {
+  s: number
+  e: number
+  r: string
+}
+
+export interface LyricLine {
+  start: number
+  end: number
+  words: LyricWord[]
+  ruby?: RubySpan[]
+}
+
+export interface Lyrics {
+  source: string
+  language: string | null
+  lines: LyricLine[]
+}
+
+// ---- app state
+
+export interface LibrarySong {
+  id: string
+  title: string
+  artist: string
+  duration: number
+  hasVideo: boolean
+  hasCover: boolean
+  /** Cover image address for the app window (this Mac only); phones use /cover/<id>. */
+  coverUrl: string | null
+  lyricsSource: string
+  createdAt: string
+  /** The top score on this song and who holds it, once someone has one. */
+  best: ScoreEntry | null
+  /** How many scored runs this song has had. */
+  plays: number
+}
+
+/** A song opened for singing: everything the stage needs. */
+export interface LoadedSong {
+  manifest: SongManifest
+  melody: Melody
+  lyrics: Lyrics
+  /** URLs on the local server, keyed like `manifest.files`. */
+  media: Partial<Record<'instrumental' | 'vocals' | 'video' | 'cover', string>>
+}
+
+export interface JobProgress {
+  pct: number
+  stage: string
+  message: string | null
+}
+
+export interface QueueItem {
+  id: string
+  singer: string
+  title: string
+  artist: string
+  thumbnail: string | null
+  songId: string
+  /** The key this person will sing it in, in semitones from the original. */
+  key: number
+  /** `processing` until the song file exists, then `ready`. */
+  status: 'processing' | 'ready' | 'failed'
+  progress: JobProgress | null
+  error: string | null
+}
+
+/** A song being downloaded and processed. Its id is the id the song will have. */
+export interface Job {
+  songId: string
+  title: string
+  thumbnail: string | null
+  status: 'waiting' | 'running' | 'failed'
+  progress: JobProgress | null
+  error: string | null
+}
+
+/** One of the Mac's microphones. */
+export interface MicDevice {
+  id: string
+  label: string
+}
+
+/** What the singing screen is doing, so a phone can show the right controls. */
+export interface StageStatus {
+  phase: 'idle' | 'playing' | 'paused' | 'results'
+  /** Volumes, 0 to 1. */
+  music: number
+  guide: number
+  /** Key change in semitones; 0 is the original key. */
+  key: number
+}
+
+/** One moment of singing heard by a phone acting as the microphone. */
+export interface PhoneMicReading {
+  /** MIDI pitch, or null when no pitch was heard. */
+  midi: number | null
+  /** Loudness, 0 to 1. */
+  level: number
+}
+
+/** Buttons on the phone remote. */
+export const REMOTE_COMMANDS = ['toggle', 'restart', 'stop', 'next', 'musicUp', 'musicDown', 'guideUp', 'guideDown', 'keyUp', 'keyDown'] as const
+
+/** The furthest a song can be moved from its original key, in semitones. */
+export const MAX_KEY_SHIFT = 6
+
+/** Audio for a song in a chosen key. */
+export interface KeyedMedia {
+  instrumental: string
+  vocals?: string
+}
+export type RemoteCommand = (typeof REMOTE_COMMANDS)[number]
+
+export interface AppState {
+  queue: QueueItem[]
+  nowPlaying: QueueItem | null
+  library: LibrarySong[]
+  jobs: Job[]
+  stage: StageStatus
+  /** The Mac's microphones and the ones in use (none = the system's default). */
+  mics: MicDevice[]
+  micIds: string[]
+  /** How strictly pitch is judged. */
+  scoring: ScoringChoice
+}
+
+export interface RemoteInfo {
+  url: string
+  qrDataUrl: string
+}
+
+export interface VideoInfo {
+  videoId: string
+  title: string
+  artist: string
+  videoTitle: string
+  duration: number | null
+  thumbnail: string | null
+}
+
+export interface SearchResult {
+  videoId: string
+  url: string
+  title: string
+  channel: string
+  duration: number | null
+  thumbnail: string | null
+}
+
+export interface AddUrlRequest {
+  url: string
+  singer: string
+  /** Shown while the song is being prepared. */
+  title?: string
+  artist?: string
+  /**
+   * True when the user typed the title or artist themselves, which makes them
+   * binding. Otherwise they are a guess the processor is free to improve on.
+   */
+  namesEdited?: boolean
+  thumbnail?: string | null
+  /** Key to sing it in; left out, the singer's key from last time is used. */
+  key?: number
+  /** Add to the library only, without queueing it to be sung. */
+  libraryOnly?: boolean
+}
+
+/** What happened when the user chose "Import". */
+export type ImportResult = { status: 'cancelled' } | { status: 'started' | 'exists'; title: string }
+
+/** Lines printed by the Python pipeline. */
+export type PipelineEvent =
+  | { type: 'progress'; stage: string; stagePct: number; pct: number; message: string | null }
+  | { type: 'done'; path: string; manifest: SongManifest }
+  | { type: 'error'; message: string }
+  | ({ type: 'info' } & VideoInfo)
+  | { type: 'results'; results: SearchResult[] }
+  | { type: 'shifted'; files: string[] }
+
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds)) return ''
+  const whole = Math.round(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}

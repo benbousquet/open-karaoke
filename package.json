@@ -1,0 +1,48 @@
+{
+  "name": "utabako",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Home karaoke: turn any video into a scored sing-along.",
+  "homepage": "https://github.com/benbousquet/song-star",
+  "repository": "github:benbousquet/song-star",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:pipeline": "cd pipeline && uv run pytest -q",
+    "dist": "electron-vite build && electron-builder --publish never",
+    "dist:dir": "electron-vite build && electron-builder --dir --publish never"
+  },
+  "trustedDependencies": ["electron", "esbuild"],
+  "overrides": {
+    "semver": "^7.8.6",
+    "tar": "^8.2.1"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "node-stream-zip": "^1.17.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,369 @@
+import { randomBytes } from 'node:crypto'
+import { createReadStream, promises as fs } from 'node:fs'
+import http, { type IncomingMessage, type ServerResponse } from 'node:http'
+import https from 'node:https'
+import os from 'node:os'
+import path from 'node:path'
+import type { Recommendation } from '@shared/recommend'
+import { REMOTE_COMMANDS, type AppState, type LibrarySong, type PhoneMicReading, type RemoteCommand, type SearchResult } from '@shared/types'
+import { LOCALES, matchLocale } from '@shared/locales'
+import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
+
+const PREFERRED_PORT = 4747
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.m4a': 'audio/mp4',
+  '.mp4': 'video/mp4',
+  '.jpg': 'image/jpeg',
+}
+
+export interface ServerHooks {
+  remotePage: string
+  state(): AppState
+  search(query: string): Promise<SearchResult[]>
+  /** New songs by artists sung lately or already in the library. */
+  recommendations(): Promise<Recommendation[]>
+  /** Change how strictly pitch is judged. Returns false for an unknown mode. */
+  setScoring(mode: unknown): boolean
+  queueSong(songId: string, singer: string, owner: string, key?: number): string
+  queueVideo(request: { videoId: string; url: string; title: string; thumbnail: string | null; singer: string; owner: string; key?: number }): string
+  /** The key this singer used for this song last time (0 if never). */
+  rememberedKey(singer: string, songId: string): number
+  /** Changes the key of an entry `owner` added. Returns false otherwise. */
+  setOwnKey(id: string, key: number, owner: string): boolean
+  /** Moves an entry to a place in the line. Any remote may reorder, as any may skip a song. */
+  moveInQueue(id: string, index: number): void
+  /** Removes the entry if `owner` added it. Returns false otherwise. */
+  removeOwn(id: string, owner: string): boolean
+  /** Pitch readings from a phone being used as the microphone. */
+  phoneMic(client: string, readings: PhoneMicReading[]): void
+  /** Choose which of the Mac's microphones are in use (none = the system's default). */
+  selectMics(deviceIds: string[]): void
+  /** Pass a remote-control button press on to the singing screen. */
+  control(command: RemoteCommand): void
+  mediaFile(songId: string, name: string): string | null
+  coverFile(songId: string): string | null
+}
+
+/** This Mac's address on the local network, e.g. 192.168.1.20. */
+export function lanAddress(): string {
+  const interfaces = os.networkInterfaces()
+  const names = Object.keys(interfaces).sort((a, b) => Number(b === 'en0') - Number(a === 'en0'))
+  for (const name of names) {
+    for (const address of interfaces[name] ?? []) {
+      if (address.family === 'IPv4' && !address.internal) return address.address
+    }
+  }
+  return '127.0.0.1'
+}
+
+function isLoopback(request: IncomingMessage): boolean {
+  const address = request.socket.remoteAddress ?? ''
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
+}
+
+/** JSON that is safe to write inside a <script>: a "<" in any word cannot end the script early. */
+const inScript = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c')
+
+/**
+ * The phone page, with every language's words written into it.
+ *
+ * The page keeps no words of its own: they come from the same files as the
+ * desktop app's (src/shared/locales/). The language it opens in is the first
+ * of the phone's own languages (`accept`, the Accept-Language header) that is
+ * spoken here; the phone can change it and remembers its choice.
+ */
+async function remotePage(file: string, accept: string): Promise<string> {
+  const wanted = accept
+    .split(',')
+    .map((part) => part.split(';')[0].trim())
+    .filter(Boolean)
+  const html = await fs.readFile(file, 'utf8')
+  return html
+    .replace(/\/\*__WORDS__\*\/.*$/m, () => inScript(Object.fromEntries(LOCALES.map((locale) => [locale.code, locale.remote]))))
+    .replace(/\/\*__LANGUAGES__\*\/.*$/m, () => inScript(LOCALES.map(({ code, name, tag }) => ({ code, name, tag }))))
+    .replace(/\/\*__DEFAULT__\*\/'en'/, () => inScript(matchLocale(wanted)))
+}
+
+function sendJson(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' })
+  response.end(JSON.stringify(body))
+}
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of request) {
+    size += (chunk as Buffer).length
+    if (size > 16_384) throw new Error('Request too large')
+    chunks.push(chunk as Buffer)
+  }
+  const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+  if (!parsed || typeof parsed !== 'object') throw new Error('Expected an object')
+  return parsed as Record<string, unknown>
+}
+
+/**
+ * Send a file, honouring Range requests.
+ * Video players ask for byte ranges to seek; without this, seeking fails.
+ */
+async function sendFile(request: IncomingMessage, response: ServerResponse, file: string, headers: Record<string, string> = {}): Promise<void> {
+  const { size } = await fs.stat(file)
+  const base = {
+    'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+    ...headers,
+  }
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? '')
+  if (!range || (!range[1] && !range[2])) {
+    response.writeHead(200, { ...base, 'Content-Length': size })
+    createReadStream(file).pipe(response)
+    return
+  }
+  const start = range[1] ? Number(range[1]) : Math.max(size - Number(range[2]), 0)
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+  if (start > end || start >= size) {
+    response.writeHead(416, { 'Content-Range': `bytes */${size}` })
+    response.end()
+    return
+  }
+  response.writeHead(206, { ...base, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 })
+  createReadStream(file, { start, end }).pipe(response)
+}
+
+/**
+ * One small HTTP server with two jobs:
+ *
+ *  - the phone page guests reach by scanning the QR code, and its API
+ *  - song media for the app's own window (this Mac only)
+ *
+ * Both are guarded by random tokens made fresh each time the app starts:
+ * the phone token travels in the QR code, the media token never leaves the app.
+ */
+export class LocalServer {
+  readonly remoteToken = randomBytes(6).toString('base64url')
+  private readonly mediaToken = randomBytes(16).toString('base64url')
+  private readonly listeners = new Set<ServerResponse>()
+  private server = http.createServer((request, response) => {
+    this.handle(request, response).catch((error: unknown) => {
+      if (!response.headersSent) sendJson(response, 400, { error: error instanceof Error ? error.message : 'Bad request' })
+      else response.end()
+    })
+  })
+  port = 0
+  /** Port of the https copy of this server, or 0 if there is none. Phones need https to use their microphone. */
+  securePort = 0
+  private secure: https.Server | null = null
+
+  constructor(private readonly hooks: ServerHooks) {}
+
+  async start(): Promise<void> {
+    const listen = (port: number) =>
+      new Promise<void>((resolve, reject) => {
+        this.server.once('error', reject)
+        this.server.listen(port, '0.0.0.0', () => {
+          this.server.off('error', reject)
+          resolve()
+        })
+      })
+    await listen(PREFERRED_PORT).catch(() => listen(0))
+    this.port = (this.server.address() as { port: number }).port
+  }
+
+  /** Serve the same pages over https as well, using the given certificate. */
+  async startSecure(tls: { key: Buffer; cert: Buffer }): Promise<void> {
+    const secure = https.createServer(tls, (request, response) => {
+      this.handle(request, response).catch((error: unknown) => {
+        if (!response.headersSent) sendJson(response, 400, { error: error instanceof Error ? error.message : 'Bad request' })
+        else response.end()
+      })
+    })
+    const listen = (port: number) =>
+      new Promise<void>((resolve, reject) => {
+        secure.once('error', reject)
+        secure.listen(port, '0.0.0.0', () => {
+          secure.off('error', reject)
+          resolve()
+        })
+      })
+    await listen(PREFERRED_PORT + 1).catch(() => listen(0))
+    this.secure = secure
+    this.securePort = (secure.address() as { port: number }).port
+  }
+
+  stop(): void {
+    for (const listener of this.listeners) listener.end()
+    this.server.close()
+    this.secure?.close()
+  }
+
+  get remoteUrl(): string {
+    return `http://${lanAddress()}:${this.port}/r/${this.remoteToken}`
+  }
+
+  mediaUrl(songId: string, name: string): string {
+    return `http://127.0.0.1:${this.port}/media/${this.mediaToken}/${songId}/${encodeURIComponent(name)}`
+  }
+
+  coverUrl(songId: string): string {
+    return `http://127.0.0.1:${this.port}/cover/${songId}`
+  }
+
+  /** What phones are allowed to see: the line-up, not the whole library. */
+  private phoneState() {
+    const { queue, nowPlaying, jobs, library, stage, mics, micIds, scoring } = this.hooks.state()
+    const secureUrl = this.securePort ? `https://${lanAddress()}:${this.securePort}/r/${this.remoteToken}` : null
+    const scoreCount = library.reduce((sum, song) => sum + song.plays, 0)
+    return { queue, nowPlaying, jobs, stage, mics, micIds, scoring, secureUrl, songCount: library.length, scoreCount }
+  }
+
+  /** Push the latest state to every connected phone. */
+  broadcast(): void {
+    const payload = `event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`
+    for (const listener of this.listeners) listener.write(payload)
+  }
+
+  private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const url = new URL(request.url ?? '/', 'http://localhost')
+    const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+    const method = request.method ?? 'GET'
+
+    // ---- media for the app window: this Mac only
+    if (parts[0] === 'media' && parts.length === 4 && method === 'GET') {
+      if (!isLoopback(request) || parts[1] !== this.mediaToken) return sendJson(response, 403, { error: 'Forbidden' })
+      const file = this.hooks.mediaFile(parts[2], parts[3])
+      if (!file) return sendJson(response, 404, { error: 'Not found' })
+      return sendFile(request, response, file, { 'Access-Control-Allow-Origin': '*' })
+    }
+
+    if (parts[0] === 'cover' && parts.length === 2 && method === 'GET') {
+      const file = this.hooks.coverFile(parts[1])
+      if (!file) return sendJson(response, 404, { error: 'Not found' })
+      return sendFile(request, response, file, { 'Cache-Control': 'max-age=3600' })
+    }
+
+    // ---- the phone page
+    if (parts[0] === 'r' && parts[1] === this.remoteToken && parts.length === 2 && method === 'GET') {
+      const page = await remotePage(this.hooks.remotePage, String(request.headers['accept-language'] ?? ''))
+      response.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' })
+      response.end(page)
+      return
+    }
+
+    // ---- the phone API: /api/<token>/...
+    if (parts[0] !== 'api' || parts[1] !== this.remoteToken) return sendJson(response, 404, { error: 'Not found' })
+    const route = parts.slice(2).join('/')
+    const owner = String(request.headers['x-client'] ?? '').slice(0, 64)
+
+    if (route === 'events' && method === 'GET') {
+      response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
+      response.write(`event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`)
+      this.listeners.add(response)
+      request.on('close', () => this.listeners.delete(response))
+      return
+    }
+
+    if (route === 'library' && method === 'GET') {
+      const query = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+      const songs: LibrarySong[] = this.hooks.state().library
+      const matches = query ? songs.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(query)) : songs
+      return sendJson(response, 200, { songs: matches.slice(0, 200) })
+    }
+
+    if (route === 'search' && method === 'GET') {
+      const query = (url.searchParams.get('q') ?? '').trim().slice(0, 120)
+      if (query.length < 2) return sendJson(response, 200, { results: [] })
+      return sendJson(response, 200, { results: await this.hooks.search(query) })
+    }
+
+    if (route === 'queue' && method === 'POST') {
+      if (!owner) return sendJson(response, 400, { error: 'Missing client id' })
+      const body = await readJson(request)
+      const singer = String(body.singer ?? '')
+      const key = typeof body.key === 'number' && Number.isInteger(body.key) && Math.abs(body.key) <= 6 ? body.key : undefined
+      if (typeof body.songId === 'string') {
+        return sendJson(response, 200, { id: this.hooks.queueSong(body.songId, singer, owner, key) })
+      }
+      // Phones may only ask for YouTube videos, never arbitrary links.
+      const videoId = typeof body.videoId === 'string' ? parseYouTubeUrl(watchUrl(body.videoId)) : null
+      if (!videoId) return sendJson(response, 400, { error: 'Pick a song first' })
+      const id = this.hooks.queueVideo({
+        videoId,
+        url: watchUrl(videoId),
+        title: String(body.title ?? 'Untitled').slice(0, 200),
+        thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
+        singer,
+        owner,
+        key,
+      })
+      return sendJson(response, 200, { id })
+    }
+
+    if (route === 'mic' && method === 'POST') {
+      const body = await readJson(request)
+      const readings = (Array.isArray(body.readings) ? body.readings : []).slice(0, 20).map((reading: unknown): PhoneMicReading => {
+        const { midi, level } = (reading ?? {}) as Record<string, unknown>
+        return {
+          midi: typeof midi === 'number' && midi > 20 && midi < 110 ? midi : null,
+          level: typeof level === 'number' ? Math.min(Math.max(level, 0), 1) : 0,
+        }
+      })
+      if (!owner) return sendJson(response, 400, { error: 'Missing client id' })
+      this.hooks.phoneMic(owner, readings)
+      return sendJson(response, 200, { ok: true })
+    }
+
+    if (route === 'microphone' && method === 'POST') {
+      const { deviceIds } = await readJson(request)
+      const known = this.hooks.state().mics.map((mic) => mic.id)
+      if (!Array.isArray(deviceIds) || deviceIds.length > 4 || !deviceIds.every((id) => typeof id === 'string' && known.includes(id))) {
+        return sendJson(response, 400, { error: 'Unknown microphone' })
+      }
+      this.hooks.selectMics(deviceIds as string[])
+      return sendJson(response, 200, { ok: true })
+    }
+
+    if (route === 'scoring' && method === 'POST') {
+      const { mode } = await readJson(request)
+      if (!this.hooks.setScoring(mode)) return sendJson(response, 400, { error: 'Unknown scoring mode' })
+      return sendJson(response, 200, { ok: true })
+    }
+
+    if (route === 'recommended' && method === 'GET') {
+      return sendJson(response, 200, { rows: await this.hooks.recommendations() })
+    }
+
+    if (route === 'control' && method === 'POST') {
+      const { action } = await readJson(request)
+      const command = REMOTE_COMMANDS.find((known) => known === action)
+      if (!command) return sendJson(response, 400, { error: 'Unknown button' })
+      this.hooks.control(command)
+      return sendJson(response, 200, { ok: true })
+    }
+
+    if (route === 'key' && method === 'GET') {
+      const songId = (url.searchParams.get('songId') ?? '').slice(0, 64)
+      return sendJson(response, 200, { key: this.hooks.rememberedKey(url.searchParams.get('singer') ?? '', songId) })
+    }
+
+    if (parts[2] === 'queue' && parts.length === 5 && parts[4] === 'key' && method === 'POST') {
+      const { key } = await readJson(request)
+      if (typeof key !== 'number' || !Number.isInteger(key) || Math.abs(key) > 6) return sendJson(response, 400, { error: 'The key must be between -6 and +6' })
+      return this.hooks.setOwnKey(parts[3], key, owner) ? sendJson(response, 200, { ok: true }) : sendJson(response, 403, { error: 'Not yours to change' })
+    }
+
+    if (parts[2] === 'queue' && parts.length === 5 && parts[4] === 'move' && method === 'POST') {
+      const { to } = await readJson(request)
+      if (typeof to !== 'number' || !Number.isInteger(to)) return sendJson(response, 400, { error: 'Bad position' })
+      this.hooks.moveInQueue(parts[3], to)
+      return sendJson(response, 200, { ok: true })
+    }
+
+    if (parts[2] === 'queue' && parts.length === 4 && method === 'DELETE') {
+      return this.hooks.removeOwn(parts[3], owner) ? sendJson(response, 200, { ok: true }) : sendJson(response, 403, { error: 'Not yours to remove' })
+    }
+
+    sendJson(response, 404, { error: 'Not found' })
+  }
+}
