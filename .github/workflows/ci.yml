@@ -1,0 +1,23 @@
+name: CI
+
+# Every push to main and every pull request: the tests, then the installers
+# for all three systems are built and each packaged app is started and
+# checked. Nothing is published. The installers can be downloaded from the
+# run for a few days, which is a way to try a change before releasing it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # No secrets are passed, so these builds are never signed.
+    uses: ./.github/workflows/build.yml

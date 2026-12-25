@@ -3,7 +3,8 @@
 //   node capture.mjs <out-dir> <demo-library-dir>
 import fs from 'node:fs'
 import path from 'node:path'
-const here = path.dirname(new URL(import.meta.url).pathname)
+import { fileURLToPath } from 'node:url'
+const here = path.dirname(fileURLToPath(import.meta.url))
 const [out, library] = process.argv.slice(2)
 // How late the pretend singer sings, in seconds: the app allows this long for sound to reach it.
 const lead = 0.08

@@ -507,7 +507,14 @@ app.whenReady().then(async () => {
   void addMissingFurigana()
   // An installed app sets up its Python libraries the first time it is used
   // (about 1 GB). Starting that now means the first search does not wait for all of it.
-  if (app.isPackaged) void pipeline.run(['--help'], () => undefined).done.catch((error) => console.error('Song processor is not ready:', error))
+  if (app.isPackaged) {
+    const notReady = (error: unknown): void => console.error('Song processor is not ready:', error instanceof Error ? error.message : error)
+    try {
+      void pipeline.run(['--help'], () => undefined).done.catch(notReady)
+    } catch (error) {
+      notReady(error) // no `uv` on this computer: the app still starts, and searching says what is missing
+    }
+  }
   startUpdates({
     window: () => window,
     busy: () => stageStatus.phase !== 'idle' || jobs.list().some((job) => job.status !== 'failed'),

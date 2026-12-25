@@ -493,9 +493,9 @@ a pre-release, which installed copies do not update to.
 
 Making the release on the GitHub website works as well, provided its tag
 starts with `v`: publishing it creates the tag, the tag starts the workflow,
-and the installers are added to the release you made. For a practice run that
-publishes nothing, start the workflow by hand from the Actions tab; the
-installers are kept with that run for download.
+and the installers are added to the release you made. Before anything is
+published the release goes through the same checks as every push (see
+[Tests](#tests)); if any of them fails on any system, no release is made.
 
 Each release also carries `latest.yml`, `latest-mac.yml`, `latest-linux.yml`
 and some `.blockmap` files. Those are what installed copies read to find and
@@ -517,3 +517,43 @@ into the installers (the song processor and the phone remote's page are
 shipped as plain files beside the app, because Python cannot read inside the
 app's archive), [`build/`](build) holds the icon and the Mac permissions, and
 [`src/main/updater.ts`](src/main/updater.ts) is the update check.
+
+## Tests
+
+```bash
+bun run typecheck
+bun run test                  # the app's logic, and the main process (about 240 tests, a second)
+bun run test:pipeline         # the song processor's logic, with its full set of libraries
+bun run test:pipeline:light   # the same tests with three small libraries: no `uv sync` needed
+bun run dist:dir && bun run smoke   # package the app, start it, and check it works
+```
+
+What the tests are there to catch:
+
+- **Scoring and the rest of the shared logic** (`src/shared/*.test.ts`): pitch,
+  techniques, the boards, recommendations, key memory, the wording tables.
+- **The song library** (`src/main/library.test.ts`): reading song files,
+  unpacking them to sing, and refusing files that try to write outside the
+  library's own folders.
+- **Making songs** (`src/main/pipeline.test.ts`): one at a time and in order,
+  progress, failures that say why, and a missing `uv` reported as a failed
+  song instead of one that waits for ever.
+- **Changing key** (`src/main/keyshift.test.ts`): each key rendered once,
+  no half-made files, neighbouring keys prepared quietly.
+- **Updates** (`src/main/updater.test.ts`): which copies download and which
+  point to the download page, and never asking during a song.
+- **Packaging** (`src/main/packaging.test.ts`): the settings that have a
+  reason behind them, such as the one that keeps the settings folder where it
+  is. Each test says what breaks without it.
+- **The song processor** (`pipeline/tests/`): lyric and melody logic, the song
+  file format, and where ffmpeg is kept on each system.
+- **The packaged app itself** (`scripts/smoke-packaged.mjs`): started the way
+  a new computer would run it, with empty folders and no `uv`. It checks that
+  the window opens, the phone remote is served, the song processor shipped as
+  real files, and a missing `uv` is explained rather than fatal.
+
+[CI](.github/workflows/ci.yml) runs all of this on every push to `main` and on
+every pull request: the tests, then the installers for macOS, Windows and
+Linux are built and each packaged app is started and checked on its own
+system. The installers from a run can be downloaded from it for five days,
+which is a way to try a change before releasing it.

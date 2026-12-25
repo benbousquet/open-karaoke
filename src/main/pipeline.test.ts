@@ -1,0 +1,271 @@
+import { EventEmitter } from 'node:events'
+import path from 'node:path'
+import { PassThrough } from 'node:stream'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PipelineEvent, SongManifest } from '@shared/types'
+
+// The song processor is another program. These tests stand in for it, so they
+// run anywhere, whether or not `uv` and Python are installed.
+const spawn = vi.fn()
+const existsSync = vi.fn<(file: string) => boolean>()
+vi.mock('node:child_process', () => ({ spawn: (...args: unknown[]) => spawn(...args) }))
+vi.mock('node:fs', () => ({ existsSync: (file: string) => existsSync(file) }))
+
+/** A pretend running program: write to `stdout`/`stderr`, then `exit(code)`. */
+function fakeChild() {
+  const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })
+  const exit = async (code: number): Promise<void> => {
+    child.stdout.end()
+    child.stderr.end()
+    await new Promise((resolve) => setImmediate(resolve)) // let the last lines be read
+    child.emit('close', code)
+  }
+  return { child, exit }
+}
+
+const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+describe('Pipeline', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    spawn.mockReset()
+    existsSync.mockReset()
+    delete process.env.UV_PROJECT_ENVIRONMENT
+  })
+
+  it('says how to get uv when it is not installed', async () => {
+    existsSync.mockReturnValue(false)
+    const { Pipeline } = await import('./pipeline')
+    expect(() => new Pipeline('/app/pipeline').run(['info'], () => undefined)).toThrow(/Could not find `uv`.*docs\.astral\.sh/)
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('runs the processor with uv, from the folder it was given', async () => {
+    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline').run(['search', '--query', 'star'], () => undefined)
+
+    const [program, args, options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
+    expect(path.basename(program)).toBe('uv')
+    expect(args).toEqual(['run', '--project', '/app/pipeline', 'python', '-W', 'ignore', '-m', 'utabako_pipeline', 'search', '--query', 'star'])
+    // Run from source, the libraries live in the project's own .venv: nothing to say about where.
+    expect(options.env.UV_PROJECT_ENVIRONMENT).toBeUndefined()
+  })
+
+  it('keeps an installed copy from writing inside itself', async () => {
+    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/Applications/Song Star.app/Contents/Resources/pipeline', '/settings/pipeline-env').run(['info'], () => undefined)
+
+    const [, args, options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
+    // The libraries go in a folder the app owns, and the lock file that ships with the app is left alone.
+    expect(options.env.UV_PROJECT_ENVIRONMENT).toBe('/settings/pipeline-env')
+    expect(args.slice(0, 4)).toEqual(['run', '--project', '/Applications/Song Star.app/Contents/Resources/pipeline', '--frozen'])
+  })
+
+  it('adds the usual tool folders to the search, since a desktop app gets a bare PATH', async () => {
+    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline').run(['info'], () => undefined)
+    const [, , options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
+    expect(options.env.PATH.split(path.delimiter).some((folder) => /[\\/]\.local[\\/]bin$/.test(folder))).toBe(true)
+  })
+
+  it('looks for uv.exe on Windows', async () => {
+    const real = process.platform
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      existsSync.mockReturnValue(false)
+      const { Pipeline } = await import('./pipeline')
+      expect(() => new Pipeline('C:/app/pipeline').run(['info'], () => undefined)).toThrow(/uv/)
+      const asked = existsSync.mock.calls.map(([file]) => path.basename(file))
+      expect(asked.length).toBeGreaterThan(0)
+      expect(asked.every((name) => name === 'uv.exe')).toBe(true)
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real })
+    }
+  })
+
+  it('hands over what the processor reports and ignores everything else it prints', async () => {
+    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    const { child, exit } = fakeChild()
+    spawn.mockReturnValue(child)
+    const { Pipeline } = await import('./pipeline')
+    const seen: PipelineEvent[] = []
+    const { done } = new Pipeline('/app/pipeline').run(['process'], (event) => seen.push(event))
+
+    child.stdout.write('Downloading model…\n')
+    child.stdout.write('{"type":"progress","pct":40,"stage":"separate"}\n')
+    child.stdout.write('{not json at all\n')
+    await exit(0)
+    await expect(done).resolves.toBeUndefined()
+    expect(seen).toEqual([{ type: 'progress', pct: 40, stage: 'separate' }])
+  })
+
+  it('fails with the reason the processor gave', async () => {
+    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    const { child, exit } = fakeChild()
+    spawn.mockReturnValue(child)
+    const { Pipeline } = await import('./pipeline')
+    const { done } = new Pipeline('/app/pipeline').run(['process'], () => undefined)
+    child.stdout.write('{"type":"error","message":"That video is private."}\n')
+    await exit(1)
+    await expect(done).rejects.toThrow('That video is private.')
+  })
+
+  it('fails with the last thing printed when the processor gave no reason', async () => {
+    existsSync.mockImplementation((file) => path.basename(file) === 'uv')
+    const { child, exit } = fakeChild()
+    spawn.mockReturnValue(child)
+    const { Pipeline } = await import('./pipeline')
+    const { done } = new Pipeline('/app/pipeline').run(['process'], () => undefined)
+    child.stderr.write('Traceback (most recent call last):\nMemoryError: out of memory\n')
+    await exit(137)
+    await expect(done).rejects.toThrow(/code 137.*MemoryError: out of memory/)
+  })
+})
+
+describe('JobRunner', () => {
+  const manifest = { id: 'abc', title: 'A song' } as SongManifest
+  afterEach(() => vi.restoreAllMocks())
+
+  /** A stand-in song processor whose runs are finished by hand. */
+  async function setup() {
+    vi.resetModules()
+    const { JobRunner } = await import('./pipeline')
+    type Run = { args: string[]; emit: (event: PipelineEvent) => void; finish: () => void; fail: (reason: string) => void; child: { kill: ReturnType<typeof vi.fn> } }
+    const runs: Run[] = []
+    let refuse: Error | null = null
+    const pipeline = {
+      run(args: string[], onEvent: (event: PipelineEvent) => void) {
+        if (refuse) throw refuse
+        let finish!: () => void
+        let fail!: (reason: string) => void
+        const done = new Promise<void>((resolve, reject) => {
+          finish = resolve
+          fail = (reason) => reject(new Error(reason))
+        })
+        const child = { kill: vi.fn() }
+        runs.push({ args, emit: onEvent, finish, fail, child })
+        return { done, child }
+      },
+    }
+    const changes = vi.fn()
+    const added: Array<[SongManifest, string]> = []
+    const runner = new JobRunner(pipeline as never, '/music/Utabako', changes, async (song, file) => void added.push([song, file]))
+    const job = (songId: string) => ({ songId, title: songId, thumbnail: null, args: ['--url', `https://example.test/${songId}`] })
+    return { runner, runs, changes, added, job, refuseToStart: (error: Error | null) => (refuse = error) }
+  }
+
+  it('makes one song at a time, in the order they were asked for', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('first'))
+    runner.start(job('second'))
+    await settle()
+    expect(runs).toHaveLength(1)
+    expect(runs[0].args).toEqual(['process', '--url', 'https://example.test/first', '--out-dir', '/music/Utabako'])
+    expect(runner.list().map((j) => [j.songId, j.status])).toEqual([['first', 'running'], ['second', 'waiting']])
+
+    runs[0].emit({ type: 'done', manifest, path: '/music/Utabako/first.uta' } as PipelineEvent)
+    runs[0].finish()
+    await settle()
+    expect(runs).toHaveLength(2)
+    expect(runs[1].args).toContain('https://example.test/second')
+  })
+
+  it('adds a finished song to the library and takes it off the list', async () => {
+    const { runner, runs, added, job } = await setup()
+    runner.start(job('abc'))
+    await settle()
+    runs[0].emit({ type: 'done', manifest, path: '/music/Utabako/A song [abc].uta' } as PipelineEvent)
+    runs[0].finish()
+    await settle()
+    expect(added).toEqual([[manifest, '/music/Utabako/A song [abc].uta']])
+    expect(runner.list()).toEqual([])
+  })
+
+  it('shows progress as it is reported, keeping the last message', async () => {
+    const { runner, runs, changes, job } = await setup()
+    runner.start(job('abc'))
+    await settle()
+    changes.mockClear()
+    runs[0].emit({ type: 'progress', pct: 10, stage: 'download', message: 'Downloading' } as PipelineEvent)
+    runs[0].emit({ type: 'progress', pct: 35, stage: 'separate' } as PipelineEvent)
+    expect(runner.get('abc')?.progress).toEqual({ pct: 35, stage: 'separate', message: 'Downloading' })
+    expect(changes).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks a song that failed, says why, and carries on with the next', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('bad'))
+    runner.start(job('good'))
+    await settle()
+    runs[0].fail('That video is private.')
+    await settle()
+    expect(runner.get('bad')).toMatchObject({ status: 'failed', error: 'That video is private.' })
+    expect(runs).toHaveLength(2)
+    expect(runner.get('good')?.status).toBe('running')
+  })
+
+  it('marks a song failed when the processor cannot even start', async () => {
+    // This used to leave the song "running" for ever, and nothing after it was ever made.
+    const { runner, runs, job, refuseToStart } = await setup()
+    refuseToStart(new Error('Could not find `uv`, which runs the song processor.'))
+    runner.start(job('abc'))
+    await settle()
+    expect(runner.get('abc')).toMatchObject({ status: 'failed', error: 'Could not find `uv`, which runs the song processor.' })
+
+    refuseToStart(null) // uv has been installed: the next song goes ahead
+    runner.start(job('next'))
+    await settle()
+    expect(runs).toHaveLength(1)
+    expect(runner.get('next')?.status).toBe('running')
+  })
+
+  it('treats a run that ends without a song as a failure', async () => {
+    const { runner, runs, added, job } = await setup()
+    runner.start(job('abc'))
+    await settle()
+    runs[0].finish()
+    await settle()
+    expect(runner.get('abc')).toMatchObject({ status: 'failed', error: 'Processing ended without producing a song.' })
+    expect(added).toEqual([])
+  })
+
+  it('ignores a second request for a song already on its way, but retries one that failed', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('abc'))
+    runner.start(job('abc'))
+    await settle()
+    expect(runs).toHaveLength(1)
+    runs[0].fail('No connection.')
+    await settle()
+    runner.start(job('abc'))
+    await settle()
+    expect(runs).toHaveLength(2)
+    expect(runner.get('abc')).toMatchObject({ status: 'running', error: null })
+  })
+
+  it('clears a failed song from the list on request, and only a failed one', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('abc'))
+    await settle()
+    runner.dismiss('abc')
+    expect(runner.get('abc')?.status).toBe('running')
+    runs[0].fail('No connection.')
+    await settle()
+    runner.dismiss('abc')
+    expect(runner.list()).toEqual([])
+  })
+
+  it('stops the processor when the app quits', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('abc'))
+    await settle()
+    runner.stopAll()
+    expect(runs[0].child.kill).toHaveBeenCalled()
+  })
+})

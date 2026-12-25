@@ -1,0 +1,131 @@
+name: Build and test
+
+# The one description of how the app is checked and packaged.
+#
+# CI runs it on every push and pull request. The Release workflow runs the
+# very same thing before it publishes, so a release is always something that
+# passed these checks, on all three systems.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: A tag like v0.2.0 to build that version. Empty builds the version in package.json.
+        type: string
+        default: ''
+      keep-days:
+        description: How long the built installers stay downloadable from the run.
+        type: number
+        default: 5
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Types
+        run: bun run typecheck
+
+      - name: App tests
+        run: bun run test
+
+      # The song processor's own logic. These need only three small libraries,
+      # not the gigabyte of machine-learning ones the processor runs with.
+      - name: Song processor tests
+        run: bun run test:pipeline:light
+
+  package:
+    name: Package and try (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # On every system, because several of these are about paths and programs
+      # that differ between them.
+      - name: App tests
+        run: bun run test
+
+      - name: Build the app
+        run: bun run build
+
+      - name: Package
+        env:
+          VERSION_TAG: ${{ inputs.version }}
+          # Optional. Without these secrets the installers are built unsigned
+          # (see "Releasing" in the README for what people then see).
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID_FOR_NOTARIZING: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD_FOR_NOTARIZING: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_FOR_NOTARIZING: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # The packager reads its certificate from CSC_LINK, and takes even an
+          # empty value as a file to open. So these are only set when the
+          # secrets exist, and only for the macOS build.
+          if [[ "$RUNNER_OS" == macOS && -n "$MAC_CERTIFICATE" ]]; then
+            export CSC_LINK="$MAC_CERTIFICATE" CSC_KEY_PASSWORD="$MAC_CERTIFICATE_PASSWORD"
+            if [[ -n "$APPLE_ID_FOR_NOTARIZING" ]]; then
+              export APPLE_ID="$APPLE_ID_FOR_NOTARIZING" APPLE_APP_SPECIFIC_PASSWORD="$APPLE_PASSWORD_FOR_NOTARIZING" APPLE_TEAM_ID="$APPLE_TEAM_FOR_NOTARIZING"
+            fi
+          fi
+          version_flag=()
+          if [[ -n "$VERSION_TAG" ]]; then
+            version_flag=("-c.extraMetadata.version=${VERSION_TAG#v}")
+          fi
+          bunx electron-builder --publish never "${version_flag[@]}"
+
+      # Starts the packaged app as a new computer would, with nothing else
+      # installed, and checks that it works. Linux runners have no screen, so
+      # the app is given a pretend one.
+      - name: Try the packaged app
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run --auto-servernum node scripts/smoke-packaged.mjs --installers
+          else
+            node scripts/smoke-packaged.mjs --installers
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.keep-days }}
+          # The installers, plus the small files the updater reads
+          # (latest*.yml says what the newest version is; *.blockmap lets it
+          # download only what changed).
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.blockmap
+            dist/latest*.yml
