@@ -33,15 +33,15 @@ const check = (ok, what, detail) => (ok ? pass(what) : fail(what, detail))
 function findApp() {
   const places = {
     darwin: [`mac-${process.arch}`, 'mac-arm64', 'mac'].map((dir) => ({
-      program: path.join(dist, dir, 'Song Star.app', 'Contents', 'MacOS', 'Song Star'),
-      resources: path.join(dist, dir, 'Song Star.app', 'Contents', 'Resources'),
+      program: path.join(dist, dir, 'Songverse.app', 'Contents', 'MacOS', 'Songverse'),
+      resources: path.join(dist, dir, 'Songverse.app', 'Contents', 'Resources'),
     })),
     win32: ['win-unpacked', `win-${process.arch}-unpacked`].map((dir) => ({
-      program: path.join(dist, dir, 'Song Star.exe'),
+      program: path.join(dist, dir, 'Songverse.exe'),
       resources: path.join(dist, dir, 'resources'),
     })),
     linux: ['linux-unpacked', `linux-${process.arch}-unpacked`].map((dir) => ({
-      program: path.join(dist, dir, 'song-star'),
+      program: path.join(dist, dir, 'songverse'),
       resources: path.join(dist, dir, 'resources'),
     })),
   }[process.platform] ?? []
@@ -182,7 +182,7 @@ try {
   pass('it starts and opens its window')
 
   for (let i = 0; i < 40 && !(await inWindow(`document.querySelector('#root')?.children.length > 0`)); i++) await sleep(250)
-  check((await inWindow(`document.title`)) === 'Song Star' && (await inWindow(`document.querySelector('#root')?.children.length > 0`)), 'the window shows the app')
+  check((await inWindow(`document.title`)) === 'Songverse' && (await inWindow(`document.querySelector('#root')?.children.length > 0`)), 'the window shows the app')
 
   const state = await inWindow(`window.utabako.getState()`)
   check(Array.isArray(state?.library) && state.library.length === 0 && Array.isArray(state.queue) && state.stage?.phase === 'idle', 'the window can talk to the app, which starts with no songs and nothing playing', JSON.stringify(state)?.slice(0, 300))

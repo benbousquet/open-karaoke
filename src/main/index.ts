@@ -21,10 +21,11 @@ const YOUTUBE_PARTITION = 'persist:youtube'
 
 let window: BrowserWindow | null = null
 
-// The app was first called Utabako. Its settings folder keeps that name, so
-// nothing saved there (keys, scores, microphone timing) is lost by the rename.
+// The app was first called Utabako, then Song Star. Its settings folder keeps
+// the first name, so nothing saved there (keys, scores, microphone timing) was
+// lost by either rename.
 const settingsDir = app.getPath('userData')
-app.setName('Song Star')
+app.setName('Songverse')
 app.setPath('userData', settingsDir)
 
 /**
@@ -438,7 +439,7 @@ function ownCertificate(): { key: Buffer; cert: Buffer } | null {
       execFileSync(process.platform === 'darwin' ? '/usr/bin/openssl' : 'openssl', [
         'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '397',
         '-keyout', files.key, '-out', files.cert,
-        '-subj', '/CN=Song Star',
+        '-subj', '/CN=Songverse',
         '-addext', `subjectAltName=IP:${address},IP:127.0.0.1,DNS:localhost`,
       ], { stdio: 'ignore' })
       writeFileSync(files.made, address)

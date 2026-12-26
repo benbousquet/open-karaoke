@@ -42,7 +42,7 @@ const text = {
   'settings.outputDefault': 'System default',
   'settings.outputTest': 'Play a test sound',
   'settings.delaysNow': 'Now: this computer {mic} ms, phones {phone} ms',
-  'setup.welcome': 'Welcome to Song Star',
+  'setup.welcome': 'Welcome to Songverse',
   'setup.intro': 'A minute to set things up. Everything here can be changed later in Settings.',
   'setup.name': 'Who is singing?',
   'setup.nameHint': 'Your name goes on the queue and the score boards. Friends add theirs from their phones.',
@@ -57,7 +57,7 @@ const text = {
   'setup.scoring.hard': 'Strict. You have to be within one semitone, and your line shows exactly what you sang.',
   'setup.micPhone': 'No microphone? A phone can be one. Scan the code on the Songs page.',
   'setup.songsTitle': 'Search, queue, sing',
-  'setup.songsHint': 'Song Star finds the song on YouTube, takes out the vocals and times the lyrics. That takes a few minutes the first time; after that the song is kept.',
+  'setup.songsHint': 'Songverse finds the song on YouTube, takes out the vocals and times the lyrics. That takes a few minutes the first time; after that the song is kept.',
   'setup.songs.search': 'Type a title or an artist.',
   'setup.songs.queue': 'One press. It gets ready in a few minutes.',
   'setup.songs.sing': 'It waits in the queue until you start.',
@@ -154,7 +154,7 @@ const text = {
   'qr.text': 'Point the camera here while on the same Wi-Fi.',
 
   'mic.title': 'Microphone',
-  'mic.denied': 'Song Star can’t use the microphone. Allow it under System Settings, Privacy & Security, Microphone, then open this again.',
+  'mic.denied': 'Songverse can’t use the microphone. Allow it under System Settings, Privacy & Security, Microphone, then open this again.',
   'mic.opening': 'Opening…',
   'mic.singNote': 'Sing a note',
   'mic.delay': 'Delay',
@@ -387,7 +387,7 @@ const remote = {
   setMics: 'Microphones on the computer',
   setMicsHint: 'Tick the ones to score with. Tick several and they count toward the same score.',
   setMicsDefault: 'None ticked: the computer uses its usual microphone.',
-  setMicsNone: 'The computer has not listed its microphones yet. Open Song Star there and allow the microphone.',
+  setMicsNone: 'The computer has not listed its microphones yet. Open Songverse there and allow the microphone.',
   searchSongs: 'Search your songs or YouTube',
   noSongs: 'No songs yet',
   noSongsHint: 'Search above to add the first one from YouTube.',
@@ -437,7 +437,7 @@ const remote = {
   micSecure: 'Phones only allow the microphone on a secure page. Open the secure version of this remote. Your browser will warn that it can’t verify the connection, which is expected on a home network: choose to continue.',
   micOpenSecure: 'Open the secure version',
   micDenied: 'The microphone was not allowed. Allow it for this page in your browser settings and try again.',
-  micNone: 'This device has no secure address to use yet. Restart Song Star on the computer.',
+  micNone: 'This device has no secure address to use yet. Restart Songverse on the computer.',
 }
 
 /** What the song processor reports while it works. The keys are the messages as it sends them. */

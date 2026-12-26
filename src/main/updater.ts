@@ -35,13 +35,13 @@ const ASK_AGAIN_MS = 30_000
 // process can read the language the window is using.
 const TEXT = {
   available: (next: string, current: string) => ({
-    message: `Song Star ${next} is available`,
+    message: `Songverse ${next} is available`,
     detail: `You have ${current}. The download page has the new version; install it over this one and your songs and scores stay where they are.`,
     yes: 'Open download page',
     no: 'Later',
   }),
   ready: (next: string) => ({
-    message: `Song Star ${next} is ready`,
+    message: `Songverse ${next} is ready`,
     detail: 'Restart to finish updating. If you would rather not right now, it is installed the next time you quit.',
     yes: 'Restart now',
     no: 'Later',

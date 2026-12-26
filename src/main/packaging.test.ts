@@ -10,6 +10,7 @@ const read = (file: string): string => readFileSync(path.join(root, file), 'utf8
 const packageJson = JSON.parse(read('package.json')) as Record<string, unknown> & { dependencies: Record<string, string>; scripts: Record<string, string> }
 
 type Config = {
+  appId: string
   productName: string
   files: string[]
   extraResources: Array<{ from: string; to: string; filter?: string[] }>
@@ -46,7 +47,9 @@ describe('packaging', () => {
     // settings out from under them. The display name belongs in electron-builder.js.
     expect(packageJson.productName).toBeUndefined()
     expect(packageJson.name).toBe('utabako')
-    expect(loadConfig().productName).toBe('Song Star')
+    expect(loadConfig().productName).toBe('Songverse')
+    // The identity outlives the name: Windows finds the copy to upgrade by it, and macOS ties the microphone permission to it.
+    expect(loadConfig().appId).toBe('com.benbousquet.songstar')
   })
 
   it('has a version a release can be made from', () => {

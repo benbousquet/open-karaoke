@@ -1,4 +1,4 @@
-/* Song Star's menus: the sidebar, library, queue and dialogs.
+/* Songverse's menus: the sidebar, library, queue and dialogs.
    The singing screen has its own section further down. */
 
 :root {
@@ -1189,19 +1189,22 @@ body {
   box-shadow: none;
 }
 
+/* The mark is a gold galaxy on a tile of night sky, as on the app icon. */
 .brand-mark {
-  background: linear-gradient(140deg, #ffe07a, #ffb01f 48%, #8f6bff);
-  color: #2a1a00;
+  background: linear-gradient(140deg, #3a2390, #1a0f4a 55%, #0b0626);
+  color: #ffd45c;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 6px 20px -4px rgba(255, 184, 31, 0.75);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(190, 170, 255, 0.22),
+    0 6px 20px -4px rgba(143, 107, 255, 0.75);
   animation-name: breathe-gold;
 }
 @keyframes breathe-gold {
   50% {
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.6),
-      0 8px 30px -2px rgba(255, 184, 31, 1);
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 0 0 1px rgba(190, 170, 255, 0.22),
+      0 8px 30px -2px rgba(143, 107, 255, 1);
   }
 }
 .brand-name {
@@ -1598,12 +1601,13 @@ button.icon.tool {
     rotate: 0deg;
     scale: 1;
   }
+  /* Half a turn: the two arms land where they started. */
   80% {
-    rotate: 72deg;
+    rotate: 180deg;
     scale: 1.18;
   }
   90% {
-    rotate: 72deg;
+    rotate: 180deg;
     scale: 1;
   }
 }

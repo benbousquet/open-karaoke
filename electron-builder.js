@@ -13,8 +13,8 @@ const hasMacCertificate = Boolean(process.env.CSC_LINK || process.env.CSC_NAME)
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId: 'com.benbousquet.songstar',
-  productName: 'Song Star',
-  artifactName: 'Song-Star-${version}-${os}-${arch}.${ext}',
+  productName: 'Songverse',
+  artifactName: 'Songverse-${version}-${os}-${arch}.${ext}',
 
   directories: { output: 'dist', buildResources: 'build' },
 
@@ -50,17 +50,17 @@ module.exports = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
     extendInfo: {
-      NSMicrophoneUsageDescription: 'Song Star listens to your singing to score it. Nothing is recorded or sent anywhere.',
+      NSMicrophoneUsageDescription: 'Songverse listens to your singing to score it. Nothing is recorded or sent anywhere.',
     },
   },
 
   win: { target: [{ target: 'nsis', arch: ['x64'] }] },
 
   linux: {
-    executableName: 'song-star',
+    executableName: 'songverse',
     category: 'AudioVideo',
     synopsis: 'Home karaoke with scoring',
-    maintainer: 'Song Star <benbousquet@users.noreply.github.com>',
+    maintainer: 'Songverse <benbousquet@users.noreply.github.com>',
     target: [
       { target: 'AppImage', arch: ['x64'] },
       { target: 'deb', arch: ['x64'] },

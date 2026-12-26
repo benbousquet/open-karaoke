@@ -32,7 +32,7 @@ function findUv(): string {
     const candidate = path.join(folder, windows ? 'uv.exe' : 'uv')
     if (folder && existsSync(candidate)) return candidate
   }
-  throw new Error('Could not find `uv`, which runs the song processor. Install it from https://docs.astral.sh/uv/ and start Song Star again.')
+  throw new Error('Could not find `uv`, which runs the song processor. Install it from https://docs.astral.sh/uv/ and start Songverse again.')
 }
 
 /**

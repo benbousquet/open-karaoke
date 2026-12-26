@@ -4,7 +4,7 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { GearIcon, LibraryIcon, StarIcon } from './icons'
+import { GalaxyIcon, GearIcon, LibraryIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { FindSongs, type FindSongsHandle } from './views/FindSongs'
@@ -107,9 +107,9 @@ export function App() {
       <nav className="rail">
         <div className="brand">
           <span className="brand-mark">
-            <StarIcon />
+            <GalaxyIcon />
           </span>
-          <span className="brand-name">Song Star</span>
+          <span className="brand-name">Songverse</span>
         </div>
         <button
           className="rail-link"

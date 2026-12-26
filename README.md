@@ -1,12 +1,12 @@
-# Song Star
+# Songverse
 
-Home karaoke for the Mac. Find a video, and Song Star turns it into a song you
+Home karaoke for the Mac. Find a video, and Songverse turns it into a song you
 can sing along to: vocals removed, lyrics that light up in time, and a scrolling
 melody you are scored against. Guests add songs from their phones by scanning a
 QR code.
 
 <p align="center">
-  <img src="docs/media/demo.gif" width="820" alt="A song being sung in Song Star: the lyrics light up word by word, the singer's pitch is drawn over the melody, and the results screen spins up the score and announces a new Song Star.">
+  <img src="docs/media/demo.gif" width="820" alt="A song being sung in Songverse: the lyrics light up word by word, the singer's pitch is drawn over the melody, and the results screen spins up the score and announces a new Song Star.">
 </p>
 <p align="center">
   <a href="docs/media/demo.mp4"><b>Watch a whole song (MP4, 55 seconds, silent)</b></a>
@@ -24,11 +24,14 @@ That page lists several files under **Assets**. Take the one for your computer:
 
 | Your computer | File to download | To install |
 | --- | --- | --- |
-| Mac with Apple silicon (M1 or later) | `Song-Star-…-mac-arm64.dmg` | Open it and drag Song Star into Applications |
-| Mac with an Intel processor | `Song-Star-…-mac-x64.dmg` | Open it and drag Song Star into Applications |
-| Windows | `Song-Star-…-win-x64.exe` | Open it; it installs and starts by itself |
-| Linux | `Song-Star-…-linux-x86_64.AppImage` | `chmod +x Song-Star-*.AppImage`, then open it (Ubuntu also needs `libfuse2`) |
-| Linux (Debian, Ubuntu) | `Song-Star-…-linux-amd64.deb` | `sudo apt install ./Song-Star-*.deb` |
+| Mac with Apple silicon (M1 or later) | `Songverse-…-mac-arm64.dmg` | Open it and drag Songverse into Applications |
+| Mac with an Intel processor | `Songverse-…-mac-x64.dmg` | Open it and drag Songverse into Applications |
+| Windows | `Songverse-…-win-x64.exe` | Open it; it installs and starts by itself |
+| Linux | `Songverse-…-linux-x86_64.AppImage` | `chmod +x Songverse-*.AppImage`, then open it (Ubuntu also needs `libfuse2`) |
+| Linux (Debian, Ubuntu) | `Songverse-…-linux-amd64.deb` | `sudo apt install ./Songverse-*.deb` |
+
+Up to version 0.1.0 the app was called Song Star, and that release's files
+are named `Song-Star-…` instead.
 
 Not sure which Mac you have? Apple menu, **About This Mac**: "Chip: Apple M…"
 is Apple silicon, "Processor: … Intel" is Intel. The other files on the page
@@ -39,7 +42,7 @@ system checks with you the first time:
 
 - **macOS** says Apple could not verify the app, and offers only Done or Move
   to Trash. Press Done, open **System Settings → Privacy & Security**, scroll to
-  the line about Song Star and choose **Open Anyway**. Once is enough.
+  the line about Songverse and choose **Open Anyway**. Once is enough.
 - **Windows** shows "Windows protected your PC". Choose **More info**, then
   **Run anyway**.
 - **Linux** has no warning.
@@ -84,7 +87,7 @@ comes straight back. Your songs, scores and settings stay where they are.
   install: they search, queue songs under their own name, choose their key,
   and pause or skip. A tablet makes a good controller for the sofa.
 - **Suggestions.** New songs by the artists you have been singing.
-- **Seven languages**, chosen separately on the computer and on each phone.
+- **Eight languages**, chosen separately on the computer and on each phone.
 - **Keeps itself up to date** from this page's releases.
 
 ## What it looks like
@@ -95,6 +98,7 @@ comes straight back. Your songs, scores and settings stay where they are.
 | ![The results screen: the score in gold digits, a six-corner skill chart, and a banner saying New Song Star.](docs/media/results.jpg) **Results.** The score, the chart, and what the run did to the board. | ![The voice report: a loudness curve, tone sliders, a flat-to-sharp spread and three remarks for next time.](docs/media/voice-report.jpg) **Your voice.** Loudness, tone, pitch, and what to try next time. |
 | ![A Japanese song on the singing screen, with furigana above the kanji.](docs/media/stage-japanese.jpg) **Japanese lyrics** with furigana, coloured in step with the line. | ![A song's board: each singer's best score, the Song Star at the top, and the latest runs.](docs/media/song-stars.jpg) **Song Stars.** Each song's board. |
 | ![Settings: language, scoring mode, microphones and automatic microphone timing.](docs/media/settings.jpg) **Settings.** Language, scoring, microphones. | <img src="docs/media/remote-home.jpg" width="31%" alt="The phone remote's home screen: the song in progress with pause and skip buttons, above tiles for songs, queue, sound and more."> <img src="docs/media/remote-songs.jpg" width="31%" alt="The phone remote's song list, with a button to add each song."> <img src="docs/media/remote-stars.jpg" width="31%" alt="The phone remote's Song Stars page: the top score and holder for every song."><br>**The phone remote.** Now singing, songs, and Song Stars. |
+| ![The first-time setup: a panel headed Welcome to Songverse, with the eight languages to choose from and the steps listed down the side.](docs/media/welcome.jpg) **First start.** A short setup: language, name, speakers, microphone and scoring. | |
 
 <sub>The songs in these pictures are traditional tunes, synthesised for the
 purpose so that no one else's recording or artwork appears here. The "singer"
@@ -102,10 +106,12 @@ is a test tone that follows the melody, which is why it scores so well. To
 take the pictures again after a change, see
 [`scripts/readme-media`](scripts/readme-media).</sub>
 
-> **About the name.** Song Star was first called Utabako, and a few things on
-> disk keep that name so nothing you already have moves: the project folder
-> (`utabako`), the song library (`~/Music/Utabako`), the settings folder, and
-> the `.uta` song files.
+> **About the name.** Songverse was first called Utabako, and then Song Star.
+> A few things keep the older names so that nothing you already have moves:
+> the project folder (`utabako`), the song library (`~/Music/Utabako`), the
+> settings folder and the `.uta` song files; and this repository
+> (`song-star`), which installed copies read their updates from. The holder of
+> a song's top score is still its Song Star.
 
 **Settings.** The gear at the bottom of the sidebar opens Settings: the app's
 language, and which of the Mac's microphones to score with. The phone and
@@ -527,6 +533,11 @@ the download is the file the release describes; only signing can prove who
 made the release. Version 0.1.0 on the Mac predates this and opens the
 download page instead; update it by hand once.
 
+**Coming from Song Star.** Version 0.1.0 was called Song Star. On a Mac,
+install Songverse and then drag the old Song Star out of Applications. Your
+songs, scores and settings are kept outside the app, so the new one opens
+with all of them.
+
 Two cases still open the download page for you to install by hand: the Linux
 `.deb`, and a Mac copy that is run from the disk image or from the Downloads
 folder instead of from Applications.
@@ -550,7 +561,7 @@ That is all. [CI](.github/workflows/ci.yml) sees a version that has no release
 yet, runs the tests, builds the installers on macOS, Windows and Linux, starts
 each packaged app to check it (see [Tests](#tests)), and when all of that has
 passed on all three systems it publishes those same installers as the GitHub
-release "Song Star 0.2.0", with notes written from the commits since the last
+release "Songverse 0.2.0", with notes written from the commits since the last
 one. If anything fails, nothing is published; fix it and push again.
 
 A push that leaves the version alone publishes nothing. The version has to be

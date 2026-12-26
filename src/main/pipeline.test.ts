@@ -61,12 +61,12 @@ describe('Pipeline', () => {
     existsSync.mockImplementation(isUv)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
-    new Pipeline('/Applications/Song Star.app/Contents/Resources/pipeline', '/settings/pipeline-env').run(['info'], () => undefined)
+    new Pipeline('/Applications/Songverse.app/Contents/Resources/pipeline', '/settings/pipeline-env').run(['info'], () => undefined)
 
     const [, args, options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
     // The libraries go in a folder the app owns, and the lock file that ships with the app is left alone.
     expect(options.env.UV_PROJECT_ENVIRONMENT).toBe('/settings/pipeline-env')
-    expect(args.slice(0, 4)).toEqual(['run', '--project', '/Applications/Song Star.app/Contents/Resources/pipeline', '--frozen'])
+    expect(args.slice(0, 4)).toEqual(['run', '--project', '/Applications/Songverse.app/Contents/Resources/pipeline', '--frozen'])
   })
 
   it('adds the usual tool folders to the search, since a desktop app gets a bare PATH', async () => {

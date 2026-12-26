@@ -64,6 +64,11 @@ await app.send('Page.enable')
 await app.send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(here, 'singer.js'), 'utf8') })
 await app.send('Page.reload')
 await sleep(1500)
+// A new settings folder opens on the first-time setup: one picture of it, then on to the app.
+await app.until(visible('Skip setup'), 15, 'the first-time setup')
+await sleep(1500)
+await app.shot('welcome')
+await app.click('Skip setup')
 await app.until(visible('Sing now'), 15, 'the library')
 await sleep(1500)
 

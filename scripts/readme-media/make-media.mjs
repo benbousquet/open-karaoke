@@ -10,7 +10,7 @@ const run = (...args) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'err
 // Screenshots: taken at twice the size, kept at a width that reads well on GitHub.
 const pictures = {
   library: 'library', stage: 'stage', 'stage-japanese': 'stage-japanese', 'results-score': 'results', 'results-voice': 'voice-report',
-  'song-stars': 'song-stars', settings: 'settings', 'remote-home': 'remote-home', 'remote-songs': 'remote-songs', 'remote-stars': 'remote-stars',
+  'song-stars': 'song-stars', settings: 'settings', welcome: 'welcome', 'remote-home': 'remote-home', 'remote-songs': 'remote-songs', 'remote-stars': 'remote-stars',
 }
 for (const [from, to] of Object.entries(pictures)) {
   const width = from.startsWith('remote-') ? 600 : 1600

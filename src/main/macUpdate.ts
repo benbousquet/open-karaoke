@@ -37,7 +37,7 @@ export interface UpdateFile {
   size?: number
 }
 
-/** The app this copy is running from (`…/Song Star.app`), or null if it is not running from one. */
+/** The app this copy is running from (`…/Songverse.app`), or null if it is not running from one. */
 export function runningBundle(exe: string = app.getPath('exe')): string | null {
   const bundle = path.resolve(exe, '..', '..', '..')
   return bundle.endsWith('.app') ? bundle : null
@@ -92,6 +92,8 @@ export interface PreparedUpdate {
   bundle: string
   /** The new copy, unpacked beside it and checked. */
   staged: string
+  /** The name of the program inside the new copy, to start it by. */
+  program: string
 }
 
 /**
@@ -126,7 +128,10 @@ export async function prepare(version: string, files: UpdateFile[], onProgress: 
     const plist = path.join(staged, 'Contents', 'Info.plist')
     if ((await read(plist, 'CFBundleIdentifier')) !== BUNDLE_ID) throw new Error('The download is a different app.')
     if ((await read(plist, 'CFBundleShortVersionString')) !== version) throw new Error('The download is a different version.')
-    return { bundle, staged }
+    // The new copy says what its own program is called: after a rename it is not what this one is called.
+    const program = await read(plist, 'CFBundleExecutable')
+    if (!program || program.includes('/') || !fs.existsSync(path.join(staged, 'Contents', 'MacOS', program))) throw new Error('The download has no program to start.')
+    return { bundle, staged, program }
   } catch (error) {
     await fs.promises.rm(stage, { recursive: true, force: true })
     throw error
@@ -161,6 +166,6 @@ if [ "$reopen" = 1 ]; then exec "$old/Contents/MacOS/$program" "$@"; fi
  * The caller quits the app; this only arranges what happens after.
  */
 export function install(update: PreparedUpdate, reopen: boolean): void {
-  const args = [String(process.pid), update.bundle, update.staged, reopen ? '1' : '0', path.basename(app.getPath('exe')), ...process.argv.slice(1)]
+  const args = [String(process.pid), update.bundle, update.staged, reopen ? '1' : '0', update.program, ...process.argv.slice(1)]
   spawn('/bin/sh', ['-c', SWAP, 'song-star-update', ...args], { detached: true, stdio: 'ignore' }).unref()
 }
