@@ -2,6 +2,7 @@ import { t } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { hzToMidi, midiName } from '@shared/pitch'
 import { DEFAULT_MIC_DELAY_MS, loadMicDelay, measureRoundTrip, saveMicDelay } from '../audio/calibrate'
+import { followOutput } from '../audio/output'
 import { loadMicDevices, MIC_CHANGED, openMicStream } from '../audio/micDevice'
 import { detectPitch, halve } from '../audio/yin'
 import { MicPicker } from './MicPicker'
@@ -45,6 +46,8 @@ export function MicSetup({ onClose }: { onClose(): void }) {
     let frame = 0
     let stream: MediaStream | null = null
     const audio = new AudioContext({ latencyHint: 'interactive' })
+    // The beeps must come out of the speakers the songs will: that is the delay being measured.
+    const unfollowOutput = followOutput(audio)
     context.current = audio
 
     const open = async () => {
@@ -80,6 +83,7 @@ export function MicSetup({ onClose }: { onClose(): void }) {
       cancelled.current = true
       cancelAnimationFrame(frame)
       stream?.getTracks().forEach((track) => track.stop())
+      unfollowOutput()
       void audio.close()
     }
   }, [device])

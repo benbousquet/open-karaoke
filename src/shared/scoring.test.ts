@@ -122,3 +122,27 @@ describe('pitchHint', () => {
     expect(pitchHint(73, 60)).toBe('sharp')
   })
 })
+
+describe('winding back', () => {
+  const song: Note[] = [
+    { t: 0, d: 1, p: 60 },
+    { t: 1, d: 1, p: 62 },
+    { t: 2, d: 1, p: 64 },
+  ]
+  it('forgets what was sung from that point on, and keeps what came before', () => {
+    const keeper = new ScoreKeeper(song)
+    for (let time = 0; time < 3; time += 0.05) keeper.update(time, 0.05, song[Math.min(Math.floor(time), 2)].p)
+    expect(keeper.summary().score).toBeGreaterThan(95)
+    keeper.rewindTo(1.5)
+    expect(keeper.share(0)).toBeGreaterThan(0.95) // finished before the point: kept
+    expect(keeper.share(1)).toBe(0) // still sounding at the point: sung again from its start
+    expect(keeper.share(2)).toBe(0)
+  })
+  it('lets the passage be sung again and judged afresh', () => {
+    const keeper = new ScoreKeeper(song)
+    for (let time = 0; time < 3; time += 0.05) keeper.update(time, 0.05, 40) // all wrong the first time
+    keeper.rewindTo(0)
+    for (let time = 0; time < 3; time += 0.05) keeper.update(time, 0.05, song[Math.min(Math.floor(time), 2)].p)
+    expect(keeper.summary().score).toBeGreaterThan(95)
+  })
+})

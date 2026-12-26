@@ -1277,6 +1277,179 @@
         white-space: normal;
         text-wrap: balance;
       }
+      /* ---- the Sound page */
+      .sound-page {
+        display: grid;
+        gap: 10px;
+      }
+      .sound-page .level {
+        margin-bottom: 0;
+      }
+      /* Each card: its name on the left, its reading on the right. */
+      .level-head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .level-head .level-name {
+        margin-right: auto;
+      }
+      .level-value {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--accent);
+      }
+      .sound-page[data-live='false'] .level-value {
+        color: var(--text-2);
+      }
+      /* What is playing, and where it has got to. */
+      .now-level {
+        background:
+          linear-gradient(rgba(20, 14, 58, 0.72), rgba(12, 8, 36, 0.78)) padding-box,
+          linear-gradient(135deg, #ffd66b, #8f6bff 55%, #3aa0ff) border-box;
+        border: 1.5px solid transparent;
+        box-shadow: none;
+      }
+      .now-song {
+        display: grid;
+        gap: 1px;
+        min-width: 0;
+      }
+      .now-title {
+        font-size: 1.125rem;
+        letter-spacing: -0.015em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .now-singer {
+        min-height: 1.2em;
+        font-size: 0.875rem;
+        color: var(--text-2);
+      }
+      .sound-page[data-live='false'] .now-title {
+        font-weight: 500;
+        color: var(--text-2);
+      }
+      .pos-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 10px;
+      }
+      .pos-row .key.skip {
+        flex: none;
+        width: 56px;
+        min-height: 56px;
+        border-radius: 50%;
+      }
+      .skip-icon {
+        display: grid;
+      }
+      .skip-icon text {
+        font-family: inherit;
+        font-variant-numeric: tabular-nums;
+      }
+      .pos {
+        flex: 1;
+        min-width: 0;
+      }
+      .pos-line {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--fill);
+        overflow: hidden;
+      }
+      .pos-line i {
+        display: block;
+        height: 100%;
+        width: 0;
+        border-radius: 3px;
+        background: linear-gradient(90deg, #8f6bff, #ff7fb0 60%, #ffcf3a);
+        transition: width 250ms linear;
+      }
+      .pos-times {
+        display: flex;
+        justify-content: space-between;
+        min-height: 1.2em;
+        margin-top: 6px;
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-2);
+      }
+      /* The meters: taller, rounder, and lit in a warm run from left to right. */
+      .sound-page .meter {
+        height: 30px;
+        gap: 4px;
+      }
+      .sound-page .meter i {
+        border-radius: 5px;
+        transition:
+          background-color 150ms var(--ease-out),
+          scale 150ms var(--ease-out);
+        scale: 1 0.62;
+      }
+      .sound-page .meter i.on {
+        scale: 1 1;
+        background: linear-gradient(180deg, #ffe58a, #ffb01f);
+      }
+      /* The key as a place on a scale: six steps either side of the original. */
+      .key-scale {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 30px;
+        padding: 0 4px;
+      }
+      .key-scale i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--fill);
+        transition:
+          background-color 150ms var(--ease-out),
+          scale 150ms var(--ease-out);
+      }
+      .key-scale i.home {
+        width: 3px;
+        height: 22px;
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--text) 38%, transparent);
+      }
+      .key-scale i.between {
+        background: color-mix(in srgb, var(--accent) 45%, transparent);
+      }
+      .key-scale i.on {
+        scale: 1.9;
+        background: var(--accent);
+      }
+      .key-scale i.home.on {
+        scale: 1;
+        background: var(--accent);
+      }
+      /* One tap back to the song's own key; only there when the key has been moved. */
+      .reset {
+        padding: 3px 11px;
+        border-radius: 99px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--text-2);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent);
+      }
+      .sound-page .level-row .key {
+        width: 58px;
+      }
+      .sound-page .key:disabled {
+        opacity: 0.3;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pos-line i,
+        .sound-page .meter i,
+        .key-scale i {
+          transition: none;
+        }
+      }
       /* The search box says less in small type rather than trailing off. */
       #search::placeholder {
         font-size: 0.9375rem;
@@ -1389,7 +1562,7 @@
       const client = localStorage.clientId || (localStorage.clientId = crypto.getRandomValues(new Uint32Array(4)).join('-'))
       const mine = new Set(JSON.parse(localStorage.mine || '[]'))
       let picks = JSON.parse(localStorage.picks || '[]')
-      let state = { queue: [], nowPlaying: null, jobs: [], songCount: 0, secureUrl: null, mics: [], micIds: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0 } }
+      let state = { queue: [], nowPlaying: null, jobs: [], songCount: 0, secureUrl: null, mics: [], micIds: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 } }
       let songCount = -1
       let scoreCount = 0
       let screen = 'songs'
@@ -1499,6 +1672,141 @@
       // ---------------------------------------------------------------- choosing a key
       let keySheet = null
       const signed = (value) => (value > 0 ? '+' : '') + value
+
+      // ---------------------------------------------------------------- the Sound page
+      /** A turning arrow with "10" inside it: the same sign the computer uses for skipping. */
+      function skipIcon(back) {
+        const holder = el('span', 'skip-icon')
+        holder.innerHTML = `<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g${back ? '' : ' transform="translate(26 0) scale(-1 1)"'}><path d="M13 5.2a8.8 8.8 0 1 1-7.9 4.9"/><path d="M16 2.2 12.8 5.2 16 8.2"/></g><text x="13" y="17.6" text-anchor="middle" font-size="8.6" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`
+        return holder
+      }
+      /** The parts of the page whose values change, kept so they can be updated in place. */
+      let soundParts = null
+      /** When the computer last said where the song was (this phone's own clock, ms). */
+      let stageHeardAt = performance.now()
+
+      function buildSound() {
+        const page = el('div', 'sound-page')
+        const parts = (soundParts = { levels: {} })
+
+        // What is playing, where it has got to, and ten seconds back or forward.
+        const now = el('div', 'level now-level')
+        parts.title = el('b', 'now-title')
+        parts.singer = el('span', 'now-singer')
+        const song = el('div', 'now-song')
+        song.append(parts.title, parts.singer)
+        const row = el('div', 'pos-row')
+        parts.back = el('button', 'key skip')
+        parts.back.append(skipIcon(true))
+        parts.back.setAttribute('aria-label', `${t('position')} −10 s`)
+        parts.back.addEventListener('click', () => control('seekBack'))
+        parts.forward = el('button', 'key skip')
+        parts.forward.append(skipIcon(false))
+        parts.forward.setAttribute('aria-label', `${t('position')} +10 s`)
+        parts.forward.addEventListener('click', () => control('seekForward'))
+        const pos = el('div', 'pos'), line = el('div', 'pos-line'), times = el('div', 'pos-times')
+        parts.fill = el('i')
+        parts.at = el('span')
+        parts.total = el('span')
+        line.append(parts.fill)
+        times.append(parts.at, parts.total)
+        pos.append(line, times)
+        row.append(parts.back, pos, parts.forward)
+        now.append(song, row)
+
+        // The two volumes.
+        const levels = ['music', 'guide'].map((kind) => {
+          const box = el('div', 'level'), head = el('div', 'level-head'), line = el('div', 'level-row'), meter = el('div', 'meter')
+          const value = el('span', 'level-value')
+          head.append(el('div', 'level-name', t(kind)), value)
+          const steps = []
+          for (let step = 1; step <= 10; step++) { const bar = el('i'); steps.push(bar); meter.append(bar) }
+          const down = el('button', 'key', '−'), up = el('button', 'key', '+')
+          down.setAttribute('aria-label', `${t(kind)} −`)
+          up.setAttribute('aria-label', `${t(kind)} +`)
+          down.addEventListener('click', () => control(`${kind}Down`))
+          up.addEventListener('click', () => control(`${kind}Up`))
+          line.append(down, meter, up)
+          box.append(head, line)
+          parts.levels[kind] = { value, steps, down, up }
+          return box
+        })
+
+        // Key: one step is one semitone, six either way. The scale shows where it stands.
+        const key = el('div', 'level'), keyHead = el('div', 'level-head'), keyLine = el('div', 'level-row'), scale = el('div', 'key-scale')
+        parts.keyValue = el('span', 'level-value')
+        parts.keyReset = el('button', 'reset', t('keyOriginal'))
+        parts.keyReset.addEventListener('click', () => {
+          // Back to the original in one tap: as many steps as it takes.
+          const steps = state.stage.key ?? 0
+          for (let step = 0; step < Math.abs(steps); step++) control(steps > 0 ? 'keyDown' : 'keyUp')
+        })
+        keyHead.append(el('div', 'level-name', t('key')), parts.keyReset, parts.keyValue)
+        parts.keySteps = []
+        for (let step = -6; step <= 6; step++) { const dot = el('i', step === 0 ? 'home' : ''); parts.keySteps.push(dot); scale.append(dot) }
+        parts.keyDown = el('button', 'key', '−')
+        parts.keyUp = el('button', 'key', '+')
+        parts.keyDown.setAttribute('aria-label', `${t('key')} −1`)
+        parts.keyUp.setAttribute('aria-label', `${t('key')} +1`)
+        parts.keyDown.addEventListener('click', () => control('keyDown'))
+        parts.keyUp.addEventListener('click', () => control('keyUp'))
+        keyLine.append(parts.keyDown, scale, parts.keyUp)
+        key.append(keyHead, keyLine)
+
+        parts.note = el('p', 'note')
+        page.append(now, ...levels, key, parts.note)
+        return page
+      }
+
+      /** Put the latest values into the page. */
+      function refreshSound() {
+        const parts = soundParts
+        if (!parts || !$('sound').querySelector('.sound-page')) return
+        const stage = state.stage, now = state.nowPlaying
+        const playing = stage.phase === 'playing' || stage.phase === 'paused'
+        $('sound').querySelector('.sound-page').dataset.live = String(playing)
+
+        parts.title.textContent = playing && now ? now.title : t('nothingOn')
+        parts.singer.textContent = playing && now ? now.singer : ''
+        parts.back.disabled = parts.forward.disabled = !playing
+        parts.total.textContent = playing && stage.duration ? clock(stage.duration) : ''
+
+        for (const kind of ['music', 'guide']) {
+          const level = parts.levels[kind], value = stage[kind] ?? 0, lit = Math.round(value * 10)
+          level.steps.forEach((bar, index) => bar.classList.toggle('on', index < lit))
+          level.value.textContent = lit === 0 ? t('off') : `${lit * 10}%`
+          level.down.disabled = !playing || lit <= 0
+          level.up.disabled = !playing || lit >= 10
+        }
+
+        const key = stage.key ?? 0
+        parts.keyValue.textContent = key === 0 ? t('keyOriginal') : signed(key)
+        parts.keyReset.hidden = !playing || key === 0
+        parts.keySteps.forEach((dot, index) => {
+          const step = index - 6
+          dot.classList.toggle('on', step === key)
+          dot.classList.toggle('between', key !== 0 && step !== key && step !== 0 && Math.sign(step) === Math.sign(key) && Math.abs(step) < Math.abs(key))
+        })
+        parts.keyDown.disabled = !playing || key <= -6
+        parts.keyUp.disabled = !playing || key >= 6
+
+        parts.note.textContent = playing ? t('soundIdle') : t('idleTitle')
+        tickSound()
+      }
+
+      /** Move the position line on. The phone counts the seconds itself between reports from the computer. */
+      function tickSound() {
+        const parts = soundParts
+        if (!parts || screen !== 'sound' || !parts.fill.isConnected) return
+        const stage = state.stage
+        const playing = stage.phase === 'playing' || stage.phase === 'paused'
+        const length = stage.duration || 0
+        const since = stage.phase === 'playing' ? (performance.now() - stageHeardAt) / 1000 : 0
+        const at = playing && length ? Math.min(Math.max((stage.time || 0) + since, 0), length) : 0
+        parts.fill.style.width = `${length ? (at / length) * 100 : 0}%`
+        parts.at.textContent = playing && length ? clock(at) || '0:00' : ''
+      }
+      setInterval(tickSound, 250)
       function openKeySheet({ title, key, confirm, done }) {
         keySheet = { key, done }
         $('key-title').textContent = title
@@ -1666,31 +1974,14 @@
         } },
         sound: { hue: 262, show() {
           $('list').replaceChildren()
-          const playing = state.stage.phase === 'playing' || state.stage.phase === 'paused'
-          $('sound').replaceChildren(...[['music', state.stage.music], ['guide', state.stage.guide]].map(([kind, value]) => {
-            const box = el('div', 'level'), line = el('div', 'level-row'), meter = el('div', 'meter')
-            for (let step = 1; step <= 10; step++) meter.append(el('i', step <= Math.round(value * 10) ? 'on' : ''))
-            const down = el('button', 'key', '−'), up = el('button', 'key', '+')
-            down.disabled = up.disabled = !playing
-            down.addEventListener('click', () => control(`${kind}Down`))
-            up.addEventListener('click', () => control(`${kind}Up`))
-            line.append(down, meter, up)
-            box.append(el('div', 'level-name', t(kind)), line)
-            return box
-          }), (() => {
-            // Key: one step is one semitone, six either way.
-            const box = el('div', 'level'), line = el('div', 'level-row')
-            const value = state.stage.key ?? 0
-            const down = el('button', 'key', '−'), up = el('button', 'key', '+')
-            down.disabled = !playing || value <= -6
-            up.disabled = !playing || value >= 6
-            down.addEventListener('click', () => control('keyDown'))
-            up.addEventListener('click', () => control('keyUp'))
-            const readout = el('div', 'key-readout', value === 0 ? t('keyOriginal') : (value > 0 ? '+' : '') + value)
-            line.append(down, readout, up)
-            box.append(el('div', 'level-name', t('key')), line)
-            return box
-          })(), el('p', 'note', t('soundIdle')))
+          // Built once when the page opens; after that only its values change, so a
+          // button is never replaced under a finger when the computer sends news.
+          const root = $('sound')
+          if (!root.querySelector('.sound-page') || root.dataset.words !== language) {
+            root.replaceChildren(buildSound())
+            root.dataset.words = language
+          }
+          refreshSound()
         } },
         scores: { hue: 300, async show() {
           const { songs } = await send('GET', 'library?q=')
@@ -2109,6 +2400,7 @@
         const events = new EventSource(api('events'))
         events.addEventListener('state', (event) => {
           state = JSON.parse(event.data)
+          stageHeardAt = performance.now()
           renderHome()
           $('list').parentElement.classList.remove('fresh') // a refresh, not an arrival: no entrance
           if (!queueBusy()) renderQueues()

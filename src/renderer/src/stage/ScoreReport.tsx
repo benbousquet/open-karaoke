@@ -9,6 +9,7 @@ import type { QueueItem } from '@shared/types'
 import type { VoiceReport } from '@shared/voice'
 import type { TimingChange } from '@shared/autoDelay'
 import { crash, drumRoll, tick } from '../audio/fanfare'
+import { followOutput } from '../audio/output'
 import { StarIcon } from '../icons'
 import { Burst, type BurstHandle } from './Burst'
 import { Galaxy } from './Galaxy'
@@ -342,11 +343,13 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
   useEffect(() => {
     if (!hasScore || calm) return
     const context = new AudioContext()
+    const unfollowOutput = followOutput(context)
     sound.current = context
     const lockCount = summary.score.toFixed(3).replace('.', '').length
     if (volume.current > 0) drumRoll(context, (FIRST_LOCK + LOCK_GAP * (lockCount - 1)) / 1000, volume.current * 0.5)
     return () => {
       sound.current = null
+      unfollowOutput()
       void context.close()
     }
   }, [hasScore, calm, summary.score])

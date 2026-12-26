@@ -5,6 +5,7 @@ import { ja } from './ja'
 import { tl } from './tl'
 import { yue } from './yue'
 import { zhHans } from './zh-Hans'
+import { zhHant } from './zh-Hant'
 import type { Locale } from './types'
 
 export type { Locale } from './types'
@@ -19,7 +20,7 @@ export { en }
  * (not the keys), and add it to this list. Nothing else needs to change; the
  * desktop app, the phone remote and the tests all read this list.
  */
-export const LOCALES: Locale[] = [en, ja, es, fr, tl, zhHans, yue]
+export const LOCALES: Locale[] = [en, ja, es, fr, tl, zhHans, zhHant, yue]
 
 /**
  * The language to start in for a device whose own languages are `wanted`

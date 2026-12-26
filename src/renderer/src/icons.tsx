@@ -95,3 +95,39 @@ export const StarIcon = () => (
     <path d="M10 1.8l2.3 5.1 5.5.6-4.1 3.8 1.1 5.5L10 14l-4.8 2.8 1.1-5.5L2.2 7.5l5.5-.6z" />
   </svg>
 )
+
+export const PersonIcon = () => (
+  <Icon>
+    <circle cx="10" cy="6.8" r="3.3" />
+    <path d="M3.5 17c.6-3.4 3.2-5.2 6.5-5.2s5.9 1.8 6.5 5.2" />
+  </Icon>
+)
+
+export const PhoneIcon = () => (
+  <Icon>
+    <rect x="5.5" y="2" width="9" height="16" rx="2.2" />
+    <path d="M9 15.2h2" />
+  </Icon>
+)
+
+export const GlobeIcon = () => (
+  <Icon>
+    <circle cx="10" cy="10" r="7.5" />
+    <path d="M2.5 10h15M10 2.5c2.4 2.2 2.4 12.8 0 15M10 2.5c-2.4 2.2-2.4 12.8 0 15" />
+  </Icon>
+)
+
+export const SpeakerIcon = () => (
+  <Icon>
+    <path d="M3 8v4h3l4 3.5v-11L6 8z" />
+    <path d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5a7 7 0 0 1 0 10" />
+  </Icon>
+)
+
+export const TargetIcon = () => (
+  <Icon>
+    <circle cx="10" cy="10" r="7.5" />
+    <circle cx="10" cy="10" r="3.5" />
+    <circle cx="10" cy="10" r="0.6" fill="currentColor" />
+  </Icon>
+)

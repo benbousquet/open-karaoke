@@ -37,6 +37,13 @@ describe('matchLocale', () => {
     expect(matchLocale(['ja-JP'])).toBe('ja')
     expect(matchLocale(['en-GB', 'ja'])).toBe('en')
   })
+  it('tells the three kinds of Chinese apart', () => {
+    expect(matchLocale(['zh-CN'])).toBe('zh-Hans')
+    expect(matchLocale(['zh-SG'])).toBe('zh-Hans')
+    expect(matchLocale(['zh-TW'])).toBe('zh-Hant')
+    expect(matchLocale(['zh-Hant-TW'])).toBe('zh-Hant')
+    expect(matchLocale(['zh-HK'])).toBe('yue')
+  })
   it('falls back to English', () => {
     expect(matchLocale(['xx-YY'])).toBe('en')
     expect(matchLocale([])).toBe('en')

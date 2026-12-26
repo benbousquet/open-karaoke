@@ -12,10 +12,11 @@ import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
 import { QueuePanel } from './views/QueuePanel'
 import { SettingsView } from './views/SettingsView'
+import { needsSetup, Welcome } from './views/Welcome'
 
 type View = 'songs' | 'settings'
 
-const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
+const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
 
 export function App() {
   const [state, setState] = useState<AppState>(EMPTY)
@@ -24,6 +25,8 @@ export function App() {
   const [song, setSong] = useState<LoadedSong | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [micSetup, setMicSetup] = useState(false)
+  // The first-time setup: shown until it has been finished or skipped once, and again on request.
+  const [welcome, setWelcome] = useState<'first' | 'again' | null>(() => (needsSetup() ? 'first' : null))
   const browser = useRef<FindSongsHandle>(null)
   // The YouTube browser opens from the Songs page, and keeps its place once opened.
   const [browsing, setBrowsing] = useState(false)
@@ -137,6 +140,7 @@ export function App() {
         <div className="view" hidden={view !== 'songs' || browsing}>
           <LibraryView
             state={state}
+            loading={state === EMPTY}
             singer={singer}
             attempt={attempt}
             onSing={singNow}
@@ -153,13 +157,31 @@ export function App() {
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>
-          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} onMicSetup={() => setMicSetup(true)} />
+          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
         </div>
       </main>
 
       <QueuePanel state={state} singer={singer} onSinger={setSinger} readyCount={readyCount} onStart={startNext} onMicSetup={() => setMicSetup(true)} />
 
       {micSetup && <MicSetup onClose={() => setMicSetup(false)} />}
+      {welcome && (
+        <Welcome
+          singer={singer}
+          onSinger={setSinger}
+          scoring={state.scoring ?? DEFAULT_SCORING}
+          again={welcome === 'again'}
+          onDone={(finished) => {
+            // Closing a setup opened from Settings leaves you where you were.
+            const stay = welcome === 'again' && !finished
+            setWelcome(null)
+            if (stay) return
+            setBrowsing(false)
+            setView('songs')
+            // "Find a song" ends with the cursor in the search field, ready to type.
+            if (finished) setTimeout(() => document.querySelector<HTMLInputElement>('.view:not([hidden]) input[type="search"]')?.focus(), 60)
+          }}
+        />
+      )}
 
       {notice && (
         <div className="notice" role="status">

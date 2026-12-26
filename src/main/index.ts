@@ -145,7 +145,7 @@ async function recommendations(): Promise<Recommendation[]> {
   return rows.filter((row) => row.results.length > 0)
 }
 
-let stageStatus: StageStatus = { phase: 'idle', music: 1, guide: 0, key: 0 }
+let stageStatus: StageStatus = { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }
 // The window reports which microphones the Mac has; tablets read this to offer the choice.
 let micState: { mics: MicDevice[]; micIds: string[] } = { mics: [], micIds: [] }
 const queue = new SingQueue(() => publish())

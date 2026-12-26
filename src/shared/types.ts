@@ -135,6 +135,13 @@ export interface StageStatus {
   guide: number
   /** Key change in semitones; 0 is the original key. */
   key: number
+  /**
+   * Where the song had got to when this was reported, and how long it is, in
+   * seconds. Reported on every change and every few seconds while playing; a
+   * remote counts on from there by itself in between.
+   */
+  time: number
+  duration: number
 }
 
 /** One moment of singing heard by a phone acting as the microphone. */
@@ -146,7 +153,7 @@ export interface PhoneMicReading {
 }
 
 /** Buttons on the phone remote. */
-export const REMOTE_COMMANDS = ['toggle', 'restart', 'stop', 'next', 'musicUp', 'musicDown', 'guideUp', 'guideDown', 'keyUp', 'keyDown'] as const
+export const REMOTE_COMMANDS = ['toggle', 'restart', 'stop', 'next', 'musicUp', 'musicDown', 'guideUp', 'guideDown', 'keyUp', 'keyDown', 'seekBack', 'seekForward'] as const
 
 /** The furthest a song can be moved from its original key, in semitones. */
 export const MAX_KEY_SHIFT = 6

@@ -12,6 +12,7 @@ import { Microphone } from '../audio/mic'
 import { loadMicDelay, saveMicDelay } from '../audio/calibrate'
 import { loadMicDevices, MIC_CHANGED } from '../audio/micDevice'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY, PhoneMic } from '../audio/phoneMic'
+import { followOutput } from '../audio/output'
 import { SongPlayer } from '../audio/player'
 import { MicIcon, StarIcon } from '../icons'
 import { LyricsView, type LyricsHandle } from './LyricsView'
@@ -50,6 +51,32 @@ function stored(key: string, fallback: number): number {
 }
 
 /** The full-window singing screen. */
+/** How far the skip buttons and the arrow keys move through the song, in seconds. */
+const SKIP_SECONDS = 10
+/** Lyric lines with less than this between them are drawn as one stretch on the progress line. */
+const SUNG_GAP_SECONDS = 4
+
+/**
+ * A turning arrow with the number of seconds inside it: anticlockwise for
+ * back, clockwise for forward. `plain` leaves the number out, for the larger
+ * confirmation in the middle of the screen, which says it in words.
+ */
+function SkipIcon({ back, plain }: { back?: boolean; plain?: boolean }) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <g transform={back ? undefined : 'translate(26 0) scale(-1 1)'}>
+        <path d="M13 5.2a8.8 8.8 0 1 1-7.9 4.9" />
+        <path d="M16 2.2 12.8 5.2 16 8.2" />
+      </g>
+      {!plain && (
+        <text x="13" y="17.6" textAnchor="middle" fontSize="8.6" fontWeight="700" fill="currentColor" stroke="none">
+          {SKIP_SECONDS}
+        </text>
+      )}
+    </svg>
+  )
+}
+
 /** The rules the notes are followed by. With scoring off nothing is kept, so the gentle ones do. */
 const judging = (choice: ScoringChoice): ScoringMode => (choice === 'off' ? 'easy' : choice)
 
@@ -225,6 +252,10 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
   // A run that was scored and covered the whole song goes on the board.
   const micWasOn = useRef(false)
+  // Counts up whenever the remotes should be told afresh where the song has got to.
+  const [beat, setBeat] = useState(0)
+  // Whether this run was jumped about in. Such a run did not cover the song once through.
+  const scrubbed = useRef(false)
   micWasOn.current = micReady === true
   const recorded = useRef<unknown>(null)
   useEffect(() => {
@@ -236,7 +267,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     recorded.current = result
     const { summary } = result
     if (!scoringNow.current || !micWasOn.current || summary.notesTotal === 0 || summary.score <= 0) return
-    if (summary.notesTotal < melody.notes.length * FULL_RUN_SHARE) return setStanding('partial')
+    if (scrubbed.current || summary.notesTotal < melody.notes.length * FULL_RUN_SHARE) return setStanding('partial')
     void window.utabako
       .recordScore?.(song.manifest.id, singer || t('common.you'), summary.score, keyNow.current, keeper.current.mode)
       .then((outcome) => recorded.current === result && setStanding(outcome))
@@ -248,6 +279,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     let cancelled = false
     let frame = 0
     const context = new AudioContext({ latencyHint: 'interactive' })
+    // Play through the speakers chosen in Settings, and move over if that choice changes mid-song.
+    const unfollowOutput = followOutput(context)
     let mics: Microphone[] = []
     const openMics = async () => {
       const chosen = loadMicDevices()
@@ -364,8 +397,17 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
             chip.querySelector('b')!.textContent = String(count)
             chip.dataset.lit = String(count > 0)
           }
-          if (clockText.current) clockText.current.textContent = `${formatDuration(Math.max(time, 0))} / ${formatDuration(current.duration)}`
-          if (progressBar.current) progressBar.current.style.width = `${Math.min((time / current.duration) * 100, 100)}%`
+        }
+        // The clock and the line follow the song, or the pointer while it is being dragged along the line.
+        if (now - lastHud < 1 || scrubbing.current != null) {
+          const shown = scrubbing.current != null ? scrubbing.current * current.duration : Math.max(time, 0)
+          if (clockText.current) clockText.current.textContent = `${formatDuration(shown)} / ${formatDuration(current.duration)}`
+          const share = Math.min(shown / current.duration, 1)
+          if (progressBar.current) progressBar.current.style.width = `${share * 100}%`
+          if (scrubBar.current) {
+            scrubBar.current.setAttribute('aria-valuenow', String(Math.round(share * 100)))
+            scrubBar.current.setAttribute('aria-valuetext', formatDuration(shown))
+          }
         }
         micLevel.current = Math.max(phone.level, ...mics.map((mic) => mic.level), 0)
         if (micMeter.current) micMeter.current.style.transform = `scaleX(${micLevel.current})`
@@ -425,6 +467,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       player.current = null
       mics.forEach((mic) => mic.close())
       phone.close()
+      unfollowOutput()
       void context.close()
     }
   }, [song, melody, changeKey, finish, titleUntil])
@@ -452,12 +495,112 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     delayFinder.current = new DelayFinder()
     phoneFinder.current = new DelayFinder(MAX_PHONE_DELAY_MS)
     trail.current = []
+    scrubbed.current = false
     shownCounts.current = {}
     setResult(null)
     current.seek(0)
     current.play()
     setPhase('playing')
   }, [melody])
+
+  /**
+   * Jump to another place in the song.
+   *
+   * Going back wipes what was sung from there on, so it is judged afresh the
+   * second time. Either way the run no longer covers the song once through,
+   * so it is kept off the score board.
+   */
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const current = player.current
+      if (!current || (phase !== 'playing' && phase !== 'paused')) return
+      const from = current.time
+      const to = Math.min(Math.max(seconds, 0), Math.max(current.duration - 1, 0))
+      current.seek(to)
+      scrubbed.current = true
+      setBeat((count) => count + 1) // tell the remotes where the song is now
+      if (to < from) {
+        keeper.current.rewindTo(to)
+        trail.current = trail.current.filter((point) => point.time <= to)
+      }
+      // The delay finders read the song in order; after a jump they start again.
+      delayFinder.current = new DelayFinder()
+      phoneFinder.current = new DelayFinder(MAX_PHONE_DELAY_MS)
+    },
+    [phase],
+  )
+  // A skip is confirmed on screen for a moment: which way, and how far. Skips
+  // made in quick succession add up, so three taps read "30 s".
+  const [skipped, setSkipped] = useState<{ by: number; id: number } | null>(null)
+  const lastSkip = useRef({ at: 0, by: 0 })
+  const skip = useCallback(
+    (by: number) => {
+      if (!player.current) return
+      seekTo(player.current.time + by)
+      const now = performance.now()
+      const sameWay = now - lastSkip.current.at < 900 && Math.sign(lastSkip.current.by) === Math.sign(by)
+      lastSkip.current = { at: now, by: sameWay ? lastSkip.current.by + by : by }
+      setSkipped({ by: lastSkip.current.by, id: now })
+    },
+    [seekTo],
+  )
+
+  // Scrubbing: while the progress line is being dragged, `scrubbing` holds where
+  // the song would go (a share of its length, 0-1); it goes there on release.
+  // Pointing at the line, dragging or not, shows the time at that place.
+  const scrubbing = useRef<number | null>(null)
+  const scrubBar = useRef<HTMLDivElement>(null)
+  const scrubTime = useRef<HTMLSpanElement>(null)
+  const scrubShare = (event: React.PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1)
+  }
+  const pointAt = (event: React.PointerEvent<HTMLDivElement>) => {
+    const share = scrubShare(event)
+    event.currentTarget.style.setProperty('--at', String(share))
+    if (scrubTime.current && player.current) scrubTime.current.textContent = formatDuration(share * player.current.duration)
+    return share
+  }
+  const onScrubStart = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!player.current) return
+    scrubbing.current = pointAt(event)
+    event.currentTarget.dataset.dragging = 'true'
+    // Keep following the pointer if it strays off the thin line while dragging.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // some pointers cannot be captured; dragging still works while over the line
+    }
+  }
+  const onScrubMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const share = pointAt(event)
+    if (scrubbing.current != null) scrubbing.current = share
+  }
+  const onScrubEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    delete event.currentTarget.dataset.dragging
+    if (scrubbing.current == null || !player.current) return
+    const share = scrubShare(event)
+    scrubbing.current = null
+    seekTo(share * player.current.duration)
+  }
+  const onScrubCancel = (event: React.PointerEvent<HTMLDivElement>) => {
+    delete event.currentTarget.dataset.dragging
+    scrubbing.current = null
+  }
+
+  // Where the singing is, as shares of the song: lines closer together than a
+  // breath are one stretch. Drawn on the progress line, so a verse is easy to find.
+  const sungParts = useMemo(() => {
+    const length = song.manifest.duration
+    const parts: { from: number; to: number }[] = []
+    if (!length) return parts
+    for (const line of song.lyrics.lines) {
+      const last = parts[parts.length - 1]
+      if (last && line.start / length - last.to < SUNG_GAP_SECONDS / length) last.to = Math.min(line.end / length, 1)
+      else parts.push({ from: Math.min(line.start / length, 1), to: Math.min(line.end / length, 1) })
+    }
+    return parts
+  }, [song])
 
   const finishEarly = useCallback(() => {
     const current = player.current
@@ -475,17 +618,26 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         toggle()
       } else if (event.key === 'Escape') onClose()
       else if (event.key === 'r') restart()
+      else if (event.key === 'ArrowLeft') skip(event.shiftKey ? -SKIP_SECONDS * 3 : -SKIP_SECONDS)
+      else if (event.key === 'ArrowRight') skip(event.shiftKey ? SKIP_SECONDS * 3 : SKIP_SECONDS)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle, restart, onClose])
+  }, [toggle, restart, onClose, skip])
 
   // ---- phone remotes: report what is happening, and obey their buttons
   useEffect(() => {
     const shown = phase === 'playing' || phase === 'paused' || phase === 'results' ? phase : 'idle'
-    window.utabako.reportStage?.({ phase: shown, music: backing, guide, key })
-  }, [phase, backing, guide, key])
-  useEffect(() => () => window.utabako.reportStage?.({ phase: 'idle', music: stored('backingVolume', 1), guide: stored('guideVolume', 0), key: 0 }), [])
+    const current = player.current
+    window.utabako.reportStage?.({ phase: shown, music: backing, guide, key, time: Math.max(current?.time ?? 0, 0), duration: current?.duration ?? 0 })
+  }, [phase, backing, guide, key, beat])
+  useEffect(() => () => window.utabako.reportStage?.({ phase: 'idle', music: stored('backingVolume', 1), guide: stored('guideVolume', 0), key: 0, time: 0, duration: 0 }), [])
+  // Remotes count the seconds themselves; a report every few seconds keeps them from drifting.
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const timer = setInterval(() => setBeat((count) => count + 1), 5000)
+    return () => clearInterval(timer)
+  }, [phase])
 
   const remote = useRef<(command: string) => void>(() => undefined)
   remote.current = (command) => {
@@ -499,6 +651,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     else if (command === 'guideDown') changeGuide(step(guide, -0.1))
     else if (command === 'keyUp') void changeKey(wantedKey.current + 1)
     else if (command === 'keyDown') void changeKey(wantedKey.current - 1)
+    else if (command === 'seekBack') skip(-SKIP_SECONDS)
+    else if (command === 'seekForward') skip(SKIP_SECONDS)
   }
   useEffect(() => window.utabako.onRemoteCommand?.((command) => remote.current(command)), [])
 
@@ -644,14 +798,40 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       )}
 
       <footer className="stage-bottom">
-        <div className="progress">
-          <div ref={progressBar} className="progress-fill" />
+        {/* The line is also the scrubber: click anywhere on it, or drag along it. */}
+        <div
+          ref={scrubBar}
+          className="progress"
+          role="slider"
+          aria-label={t('stage.position')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={0}
+          tabIndex={-1}
+          onPointerDown={onScrubStart}
+          onPointerMove={onScrubMove}
+          onPointerUp={onScrubEnd}
+          onPointerCancel={onScrubCancel}
+        >
+          <div className="progress-track">
+            {sungParts.map((part) => (
+              <i key={part.from} className="progress-sung" style={{ left: `${part.from * 100}%`, width: `${(part.to - part.from) * 100}%` }} />
+            ))}
+            <div ref={progressBar} className="progress-fill" />
+          </div>
+          <span ref={scrubTime} className="scrub-time" aria-hidden="true" />
         </div>
         <div className="controls">
           <button className="icon round" onClick={toggle} title="Play or pause (Space)" aria-label={t(phase === 'paused' ? 'stage.resume' : 'stage.pause')}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               {phase === 'paused' ? <path d="M4.5 2.4v11.2a.6.6 0 0 0 .92.5l8.6-5.6a.6.6 0 0 0 0-1l-8.6-5.6a.6.6 0 0 0-.92.5z" /> : <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />}
             </svg>
+          </button>
+          <button className="skip back" onClick={() => skip(-SKIP_SECONDS)} title={`${t('stage.back10')} (←)`} aria-label={t('stage.back10')}>
+            <SkipIcon back />
+          </button>
+          <button className="skip forward" onClick={() => skip(SKIP_SECONDS)} title={`${t('stage.forward10')} (→)`} aria-label={t('stage.forward10')}>
+            <SkipIcon />
           </button>
           <button className="ghost" onClick={restart} title="Start again (R)">
             {t('stage.restart')}
@@ -703,6 +883,12 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
             <i />
             <i />
           </span>
+        </div>
+      )}
+      {skipped && (
+        <div key={skipped.id} className={`skip-flash ${skipped.by < 0 ? 'back' : 'forward'}`} onAnimationEnd={() => setSkipped(null)} aria-hidden="true">
+          <SkipIcon back={skipped.by < 0} plain />
+          <b>{t('stage.skipped', { n: Math.abs(skipped.by) })}</b>
         </div>
       )}
       {phase === 'paused' && (

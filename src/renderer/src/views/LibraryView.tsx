@@ -1,6 +1,7 @@
 import { progressText, t, type TextKey } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Recommendation } from '@shared/recommend'
+import { tidyTitle } from '@shared/titles'
 import { formatDuration, type AppState, type Job, type LibrarySong, type SearchResult } from '@shared/types'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import type { Attempt } from '../App'
@@ -9,6 +10,8 @@ import { ScoreBoard } from './ScoreBoard'
 
 interface Props {
   state: AppState
+  /** The library has not arrived from the main process yet: say nothing about it being empty. */
+  loading?: boolean
   singer: string
   attempt: Attempt
   onSing(songId: string): void
@@ -67,7 +70,10 @@ interface Found {
  * songs being prepared, then new ones: matches from YouTube while searching,
  * recommendations otherwise.
  */
-export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse }: Props) {
+/** Whether a video is about as long as a song is. Unknown lengths (live streams) are not. */
+const songLength = (result: SearchResult) => result.duration != null && result.duration >= 60 && result.duration <= 600
+
+export function LibraryView({ state, loading, singer, attempt, onSing, onNotice, onBrowse }: Props) {
   const [filter, setFilter] = useState('')
   const [confirming, setConfirming] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
@@ -118,7 +124,9 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
 
   // Songs already here, or on their way, are never offered as new.
   const known = useMemo(() => new Set([...state.library.map((song) => song.id), ...state.jobs.map((job) => job.songId)]), [state.library, state.jobs])
-  const fresh = found.results.filter((result) => !known.has(result.videoId))
+  // Songs first: a video much shorter or longer than a song (a clip, a live stream, an hour of
+  // something else) is kept, but at the end of the list and dimmed.
+  const fresh = found.results.filter((result) => !known.has(result.videoId)).sort((a, b) => Number(songLength(b)) - Number(songLength(a)))
   const recommended = (rows ?? []).map((row) => ({ ...row, results: row.results.filter((result) => !known.has(result.videoId)) })).filter((row) => row.results.length > 0)
 
   // The file chooser belongs to the system, so the button waits while it is open.
@@ -141,7 +149,7 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
       await window.utabako.addVideo({ url: watchUrl(result.videoId), singer, thumbnail: thumbnail(result.videoId), libraryOnly: !queued, title: result.title, artist: '', namesEdited: false })
       return true
     })
-    if (added) onNotice(t(queued ? 'find.addedQueue' : 'find.addedLibrary', { title: result.title }))
+    if (added) onNotice(t(queued ? 'find.addedQueue' : 'find.addedLibrary', { title: tidyTitle(result.title, result.channel) }))
   }
 
   const newActions = (result: SearchResult) => (
@@ -155,7 +163,7 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
     </>
   )
 
-  const nothingAtAll = state.library.length === 0 && state.jobs.length === 0 && !query
+  const nothingAtAll = !loading && state.library.length === 0 && state.jobs.length === 0 && !query
 
   return (
     <div className="library songs-page">
@@ -188,6 +196,22 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
         </div>
       )}
 
+      {loading && (
+        <section aria-hidden="true">
+          <ul className="songs skeleton">
+            {[0, 1, 2].map((index) => (
+              <li key={index} className="song">
+                <div className="cover" />
+                <div className="song-text">
+                  <i style={{ width: `${40 - index * 8}%` }} />
+                  <i style={{ width: '20%' }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {songs.length > 0 && (
         <section>
           <h2 className="section-title">{t('songs.ready')}</h2>
@@ -199,7 +223,8 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
                   <div className="song-title">{song.title}</div>
                   <div className="song-meta">
                     <span className="tag ready">{t('songs.readyTag')}</span>
-                    {song.artist && <span>{song.artist}</span>}
+                    {song.artist && <span className="by">{song.artist}</span>}
+                    <span className="length">{formatDuration(song.duration)}</span>
                     <span className="lyric-kind">{t(LYRIC_KINDS[song.lyricsSource] ?? 'lyrics.some')}</span>
                   </div>
                 </div>
@@ -210,7 +235,6 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
                     <span>{song.best.singer}</span>
                   </button>
                 )}
-                <span className="song-length">{formatDuration(song.duration)}</span>
                 {confirming === song.id ? (
                   <>
                     <button className="ghost" onClick={() => setConfirming(null)}>
@@ -268,18 +292,20 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
           {fresh.length > 0 ? (
             <ul className={`songs ${found.status === 'looking' ? 'stale' : ''}`}>
               {fresh.map((result) => (
-                <li key={result.videoId} className="song new">
-                  <img className="cover wide" src={thumbnail(result.videoId)} alt="" loading="lazy" />
+                <li key={result.videoId} className={`song new ${songLength(result) ? '' : 'unlikely'}`}>
+                  <img className="cover" src={thumbnail(result.videoId)} alt="" loading="lazy" />
                   <div className="song-text">
-                    <div className="song-title">{result.title}</div>
+                    <div className="song-title" title={result.title}>
+                      {tidyTitle(result.title, result.channel)}
+                    </div>
                     <div className="song-meta">
                       <span className="tag new" title={t('songs.newHint')}>
                         {t('songs.newTag')}
                       </span>
-                      {result.channel && <span>{result.channel}</span>}
+                      {result.channel && <span className="by">{result.channel}</span>}
+                      {result.duration != null && <span className="length">{formatDuration(result.duration)}</span>}
                     </div>
                   </div>
-                  <span className="song-length">{formatDuration(result.duration)}</span>
                   {newActions(result)}
                 </li>
               ))}
@@ -288,7 +314,7 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
             <ul className="songs skeleton" aria-hidden="true">
               {[0, 1, 2].map((index) => (
                 <li key={index} className="song">
-                  <div className="cover wide" />
+                  <div className="cover" />
                   <div className="song-text">
                     <i style={{ width: `${46 - index * 9}%` }} />
                     <i style={{ width: '22%' }} />
@@ -316,7 +342,7 @@ export function LibraryView({ state, singer, attempt, onSing, onNotice, onBrowse
                       {result.duration != null && <span>{formatDuration(result.duration)}</span>}
                     </div>
                     <div className="card-title" title={result.title}>
-                      {result.title}
+                      {tidyTitle(result.title, row.artist)}
                     </div>
                     <div className="card-actions">{newActions(result)}</div>
                   </li>

@@ -1,11 +1,31 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AUTO_DELAY_KEY } from '@shared/autoDelay'
 import { LANGUAGES, getLanguage, setLanguage, t } from '@shared/i18n'
 import { SCORING_CHOICES, type ScoringChoice } from '@shared/scoring'
+import { loadMicDelay } from '../audio/calibrate'
+import { playTestSound } from '../audio/output'
+import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
+import { GlobeIcon, MicIcon, SpeakerIcon, TargetIcon } from '../icons'
 import { MicPicker } from './MicPicker'
+import { OutputPicker } from './OutputPicker'
 
-/** The app's settings: language and microphone. */
-export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; onMicSetup(): void }) {
+/** A setting's name with its sign beside it, and a line saying what it does. */
+function Head({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <div className="setting-text">
+      <h2>
+        <span className="setting-sign" aria-hidden="true">
+          {icon}
+        </span>
+        {title}
+      </h2>
+      <p>{children}</p>
+    </div>
+  )
+}
+
+/** The app's settings: language, scoring, speakers and microphones. */
+export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: ScoringChoice; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -13,6 +33,8 @@ export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; 
     setAutoDelay(on)
     localStorage.setItem(AUTO_DELAY_KEY, on ? '1' : '0')
   }
+  // The delays in use now: read when the page opens, which is after any song that moved them.
+  const phoneDelay = Number(localStorage.getItem(PHONE_MIC_DELAY_KEY) ?? DEFAULT_PHONE_MIC_DELAY_MS) || DEFAULT_PHONE_MIC_DELAY_MS
   return (
     <div className="library settings">
       <header className="library-head">
@@ -22,10 +44,9 @@ export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; 
       </header>
 
       <section className="setting stacked">
-        <div className="setting-text">
-          <h2>{t('nav.language')}</h2>
-          <p>{t('settings.languageHint')}</p>
-        </div>
+        <Head icon={<GlobeIcon />} title={t('nav.language')}>
+          {t('settings.languageHint')}
+        </Head>
         <div className="language many" role="group" aria-label={t('nav.language')}>
           {LANGUAGES.map((option) => (
             <button key={option.code} aria-pressed={language === option.code} onClick={() => setLanguage(option.code)}>
@@ -36,10 +57,9 @@ export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; 
       </section>
 
       <section className="setting">
-        <div className="setting-text">
-          <h2>{t('settings.scoring')}</h2>
-          <p>{t(`settings.scoring.${scoring}Hint`)}</p>
-        </div>
+        <Head icon={<TargetIcon />} title={t('settings.scoring')}>
+          {t(`settings.scoring.${scoring}Hint`)}
+        </Head>
         <div className="language" role="group" aria-label={t('settings.scoring')}>
           {SCORING_CHOICES.map((mode) => (
             <button key={mode} aria-pressed={scoring === mode} onClick={() => void window.utabako.setScoring?.(mode)}>
@@ -51,10 +71,21 @@ export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; 
 
       <section className="setting stacked">
         <div className="setting-row">
-          <div className="setting-text">
-            <h2>{t('settings.mic')}</h2>
-            <p>{t('settings.micHint')}</p>
-          </div>
+          <Head icon={<SpeakerIcon />} title={t('settings.output')}>
+            {t('settings.outputHint')}
+          </Head>
+          <button className="secondary" onClick={() => void playTestSound()}>
+            {t('settings.outputTest')}
+          </button>
+        </div>
+        <OutputPicker />
+      </section>
+
+      <section className="setting stacked">
+        <div className="setting-row">
+          <Head icon={<MicIcon />} title={t('settings.mic')}>
+            {t('settings.micHint')}
+          </Head>
           <button className="secondary" onClick={onMicSetup}>
             {t('settings.micCheck')}
           </button>
@@ -64,6 +95,7 @@ export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; 
           <div className="setting-text">
             <h2>{t('settings.autoDelay')}</h2>
             <p>{t('settings.autoDelayHint')}</p>
+            <p className="setting-reading">{t('settings.delaysNow', { mic: loadMicDelay(), phone: phoneDelay })}</p>
           </div>
           <div className="language" role="group" aria-label={t('settings.autoDelay')}>
             {[true, false].map((on) => (
@@ -74,6 +106,12 @@ export function SettingsView({ scoring, onMicSetup }: { scoring: ScoringChoice; 
           </div>
         </div>
       </section>
+
+      <p className="settings-foot">
+        <button className="ghost" onClick={onSetup}>
+          {t('settings.runSetup')}
+        </button>
+      </p>
     </div>
   )
 }

@@ -16,7 +16,7 @@ import { en, LOCALES, matchLocale, type Locale, type ProgressKey, type TextKey }
 export type { TextKey } from './locales'
 /** A language's code, e.g. 'en' or 'ja'. Any of the codes in `LANGUAGES`. */
 export type Language = string
-export const LANGUAGES: { code: Language; name: string }[] = LOCALES.map(({ code, name }) => ({ code, name }))
+export const LANGUAGES: { code: Language; name: string; tag: string }[] = LOCALES.map(({ code, name, tag }) => ({ code, name, tag }))
 
 const BY_CODE = new Map<string, Locale>(LOCALES.map((locale) => [locale.code, locale]))
 

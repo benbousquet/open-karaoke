@@ -157,6 +157,17 @@ export class ScoreKeeper {
     return credit
   }
 
+  /**
+   * The song has been wound back to `time`: forget what was sung from there
+   * on, so that those notes are judged afresh when they come round again.
+   */
+  rewindTo(time: number): void {
+    this.notes.forEach((note, index) => {
+      if (note.t + note.d > time) this.results[index] = { judged: 0, earned: 0, late: 0 }
+    })
+    this.cursor = 0
+  }
+
   /** Share of a note earned so far, 0-1. */
   share(index: number): number {
     const note = this.notes[index]

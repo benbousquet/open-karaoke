@@ -4904,3 +4904,1207 @@ button.icon.round {
   --display: 'SF Pro Rounded', ui-rounded, 'PingFang HK', 'Noto Sans CJK HK', 'Microsoft JhengHei', -apple-system, system-ui, sans-serif;
   --brand: 'SF Pro Rounded', ui-rounded, 'PingFang HK', 'Noto Sans CJK HK', 'Microsoft JhengHei', system-ui, sans-serif;
 }
+
+/* ---------------------------------------------------------------- singing: skipping and scrubbing */
+/* The progress line is also the scrubber. The line stays thin; the part that
+   takes the pointer is taller, so it is easy to grab. */
+.progress {
+  height: auto;
+  margin-bottom: 4px;
+  padding: 8px 0;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.progress-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(210, 205, 255, 0.16);
+  transition: height 140ms var(--ease-out);
+}
+.progress-track .progress-fill {
+  height: 100%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .progress:hover .progress-track {
+    height: 6px;
+  }
+}
+.progress:active .progress-fill::after {
+  scale: 1.35;
+}
+
+/* ---------------------------------------------------------------- singing: skip buttons and scrubber, second pass */
+/* Skip back and forward: a turning arrow with the number of seconds inside it.
+   Pressing one gives the arrow a quick turn the way it points. */
+.controls button.skip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  color: #e4e0fb;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.controls button.skip svg {
+  width: 26px;
+  height: 26px;
+  transition: rotate 220ms var(--ease-out);
+}
+.controls button.skip text {
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.controls button.skip:active:not(:disabled) {
+  transform: none;
+  background: rgba(255, 207, 58, 0.2);
+  color: #ffe58a;
+}
+.controls button.skip.back:active svg {
+  rotate: -40deg;
+  transition-duration: 60ms;
+}
+.controls button.skip.forward:active svg {
+  rotate: 40deg;
+  transition-duration: 60ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .controls button.skip:hover {
+    background: rgba(255, 255, 255, 0.13);
+    color: #fff;
+  }
+}
+/* A little air between the play button's group and the words beside it. */
+.controls button.skip.forward {
+  margin-right: 6px;
+}
+
+/* A skip is confirmed for a moment at the side of the screen it went toward. */
+.skip-flash {
+  position: absolute;
+  top: 50%;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 104px;
+  padding: 16px 0 13px;
+  border-radius: 26px;
+  color: #ffe58a;
+  background: rgba(10, 7, 34, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.34);
+  pointer-events: none;
+  animation: skip-flash 720ms var(--ease-out) both;
+}
+.skip-flash.back {
+  left: 9%;
+  --lean: -14px;
+  --turn: -70deg;
+}
+.skip-flash.forward {
+  right: 9%;
+  --lean: 14px;
+  --turn: 70deg;
+}
+.skip-flash svg {
+  width: 40px;
+  height: 40px;
+  animation: skip-turn 520ms var(--ease-out) both;
+}
+.skip-flash b {
+  font: 700 17px/1 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+@keyframes skip-flash {
+  0% {
+    opacity: 0;
+    translate: 0 -50%;
+    scale: 0.86;
+  }
+  18% {
+    opacity: 1;
+    translate: var(--lean) -50%;
+    scale: 1;
+  }
+  70% {
+    opacity: 1;
+    translate: var(--lean) -50%;
+  }
+  100% {
+    opacity: 0;
+    translate: var(--lean) -50%;
+  }
+}
+@keyframes skip-turn {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: var(--turn);
+  }
+}
+
+/* The scrubber. The line shows where the singing is (brighter stretches), a
+   bead where the song has got to, and, under the pointer, the time there. */
+.progress {
+  position: relative;
+  --at: 0;
+}
+.progress-track {
+  position: relative;
+}
+.progress-sung {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: rgba(214, 206, 255, 0.3);
+}
+.progress-track .progress-fill {
+  position: relative;
+}
+/* The bead grows when the line is pointed at, and more while it is held. */
+.progress-fill::after {
+  transition: scale 140ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .progress:hover .progress-fill::after {
+    scale: 1.3;
+  }
+}
+.progress[data-dragging] .progress-track {
+  height: 6px;
+}
+.progress[data-dragging] .progress-fill::after,
+.progress:active .progress-fill::after {
+  scale: 1.6;
+}
+/* The time under the pointer, in a small capsule above the line. */
+.scrub-time {
+  position: absolute;
+  left: clamp(26px, calc(var(--at) * 100%), calc(100% - 26px));
+  bottom: calc(100% - 2px);
+  translate: -50% 0;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font: 600 14px/1 var(--digit-face);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  opacity: 0;
+  scale: 0.9;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--ease-out),
+    scale 120ms var(--ease-out);
+}
+.scrub-time:empty {
+  display: none;
+}
+.progress[data-dragging] .scrub-time {
+  opacity: 1;
+  scale: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .progress:hover .scrub-time {
+    opacity: 1;
+    scale: 1;
+  }
+  /* A hairline on the track at the place being pointed at. */
+  .progress:hover .progress-track::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--at) * 100%);
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.8);
+  }
+}
+/* The mic's level: the icon in the control bar is the same size as the others. */
+.mic-level svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skip-flash,
+  .skip-flash svg {
+    animation-duration: 1ms;
+  }
+  .skip-flash {
+    animation: skip-flash-still 720ms linear both;
+  }
+  @keyframes skip-flash-still {
+    0%,
+    80% {
+      opacity: 1;
+      translate: 0 -50%;
+    }
+    100% {
+      opacity: 0;
+      translate: 0 -50%;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- settings: the speakers */
+/* One choice at a time, so the rows carry round radio marks where the microphones carry ticks. */
+.mic-picker .mic-list input[type='radio'] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.4);
+  display: grid;
+  place-items: center;
+  transition:
+    background-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.mic-picker .mic-list input[type='radio']:checked {
+  /* The dot is painted as part of the background, so it sits dead centre whatever the element's layout. */
+  background:
+    radial-gradient(circle, #2a1a00 0 3.6px, transparent 4.2px),
+    linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+}
+.mic-picker .mic-list input[type='radio']:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- settings page, third pass */
+.settings {
+  padding-bottom: 28px;
+}
+.settings .setting {
+  padding: 18px 22px 20px;
+  margin-bottom: 12px;
+}
+/* Each setting's name carries a small sign, so the page can be scanned by eye. */
+.setting-text h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.setting-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #ffd766;
+  background: rgba(255, 207, 58, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.22);
+}
+.setting-sign svg {
+  width: 16px;
+  height: 16px;
+}
+.setting-text p {
+  margin-top: 5px;
+}
+/* The reading under a hint: what the value is right now. */
+.setting-text .setting-reading {
+  margin-top: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #ffd766;
+}
+/* The choice that is on is lit in gold everywhere on the page: the same sign
+   as the ticks and the round marks in the lists below. */
+.settings .language {
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(4, 2, 18, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+}
+.settings .language button {
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.settings .language button[aria-pressed='true'] {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .settings .language button:hover:not([aria-pressed='true']) {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+/* A choice between two or three: as wide as its words, never squeezed. */
+.settings .setting > .language,
+.settings .setting-row > .language {
+  width: auto;
+  min-width: 200px;
+}
+.settings .language button {
+  white-space: nowrap;
+}
+/* The languages fill their rows evenly: four across at the usual width. */
+.setting .language.many {
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 3px;
+  padding: 3px;
+}
+.setting .language.many button {
+  padding: 9px 6px;
+}
+/* The line that sets the timing row off from the list above it. */
+.setting-row.split {
+  margin-top: 2px;
+  padding-top: 16px;
+}
+/* In a narrow window, or a long language, a control drops below its text
+   rather than squeezing the text into a thin column beside it. */
+.settings .setting:not(.stacked),
+.settings .setting-row {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.settings .setting-text,
+.settings .setting-row.split .setting-text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- songs page, second pass */
+/* A row reads left to right: picture, name with its small print, the song's
+   star if it has one, then what you can do with it. */
+.songs-page .songs {
+  container-type: inline-size;
+}
+.songs-page .song {
+  gap: 14px;
+  padding: 9px 12px 9px 9px;
+  align-items: center;
+}
+/* Every picture is the same shape and size, whether the song is yours or new. */
+.songs-page .song .cover {
+  flex: none;
+  width: 104px;
+  height: 58px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.songs-page .song-text {
+  flex: 1;
+  min-width: 0;
+}
+.songs-page .song-title {
+  font-size: 15.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.songs-page .song-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin-top: 4px;
+  font-size: 12.5px;
+  overflow: hidden;
+}
+.songs-page .song-meta .tag {
+  flex: none;
+}
+.songs-page .song-meta .by {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.songs-page .song-meta .length {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+/* How the lyrics were made is said in full or not at all: never cut off mid-word. */
+.songs-page .song-meta .lyric-kind {
+  flex: none;
+  max-width: none;
+  overflow: visible;
+}
+@container (max-width: 960px) {
+  .songs-page .song:has(.star-chip) .lyric-kind {
+    display: none;
+  }
+}
+@container (max-width: 620px) {
+  .songs-page .song .lyric-kind {
+    display: none;
+  }
+}
+/* A page of rows each with a filled gold button is a wall of gold. The main
+   action is drawn in outline, and fills in on the row the pointer is over. */
+.songs-page .song .primary,
+.songs-page .card .primary {
+  color: #ffd766;
+  background: rgba(255, 207, 58, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 207, 58, 0.5);
+  text-shadow: none;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.songs-page .song .secondary,
+.songs-page .card .secondary {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+}
+.songs-page .song .primary:focus-visible,
+.songs-page .card .primary:focus-visible {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .songs-page .song:hover .primary,
+  .songs-page .card:hover .primary {
+    color: #2a1a00;
+    background: linear-gradient(180deg, #ffe58a, #ffb01f);
+    box-shadow: none;
+  }
+  .songs-page .song:hover,
+  .songs-page .card:hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+  }
+  .songs-page .song.unlikely:hover {
+    opacity: 1;
+  }
+}
+/* With no pointer to hover (a touch screen), the main action stays filled. */
+@media (hover: none) {
+  .songs-page .song .primary,
+  .songs-page .card .primary {
+    color: #2a1a00;
+    background: linear-gradient(180deg, #ffe58a, #ffb01f);
+    box-shadow: none;
+  }
+}
+/* A video that is not the length of a song: still there, at the end, stepped back. */
+.songs-page .song.unlikely {
+  opacity: 0.5;
+  transition: opacity 140ms var(--ease-out);
+}
+/* Recommended: the card's two buttons share its width evenly. */
+.songs-page .card {
+  transition: background-color 140ms var(--ease-out);
+}
+.songs-page .card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.songs-page .card-actions button {
+  min-width: 0;
+  padding-inline: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- first-time setup */
+/* Over the whole app, with the sky still showing round its edges. */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(6, 4, 22, 0.72);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-app-region: drag;
+  transition: opacity 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
+}
+/* Leaving: the whole thing fades while the panel settles back a little. */
+.welcome[data-closing] {
+  opacity: 0;
+  pointer-events: none;
+}
+.welcome[data-closing] .welcome-panel {
+  transform: scale(0.975);
+}
+/* Two parts: the list of steps with what is chosen, and the step in hand. One fixed size, so nothing jumps between steps. */
+.welcome-panel {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  width: min(860px, 100%);
+  height: min(524px, 100%);
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(48, 40, 104, 0.96), rgba(22, 18, 58, 0.97));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+  -webkit-app-region: no-drag;
+  animation: arrive 360ms var(--ease-out) both;
+  transition: transform 200ms var(--ease-out);
+}
+.welcome-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 12px;
+  background: rgba(4, 2, 18, 0.36);
+  box-shadow: inset -1px 0 0 rgba(210, 205, 255, 0.1);
+}
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  font: 700 17px var(--brand);
+  letter-spacing: -0.01em;
+}
+.welcome-rail ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The steps that set nothing and only show how things work stand a little apart from the settings. */
+.welcome-rail li[data-tour] {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(210, 205, 255, 0.1);
+}
+.welcome-rail button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 8px;
+  border-radius: 11px;
+  text-align: left;
+  color: var(--text-2);
+  background: none;
+  transition: background-color 160ms var(--ease-out);
+}
+.welcome-rail button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.welcome-rail button[aria-current='step'] {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+}
+/* Steps still to come are dim; the one in hand and those behind it are lit. */
+.welcome-rail .setting-sign {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  opacity: 0.5;
+  transition: opacity 160ms var(--ease-out);
+}
+.welcome-rail button[aria-current='step'] .setting-sign,
+.welcome-rail button[data-passed] .setting-sign {
+  opacity: 1;
+}
+.welcome-rail-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.welcome-rail-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* Two lines at most: enough for "system default" in any language; a long device name is cut. */
+.welcome-rail-text small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.welcome-rail button[data-passed] small {
+  color: #ffd766;
+}
+.welcome-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 32px 34px 22px;
+}
+/* A little sky in the foot of the panel, fading out before it reaches the words. */
+.welcome-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent 38%, rgba(0, 0, 0, 0.5) 62%, #000 92%);
+}
+.welcome-step,
+.welcome-foot {
+  position: relative;
+}
+.welcome-step {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for focus rings, which the scrolling would otherwise clip. */
+  margin: -4px;
+  padding: 4px;
+  animation: step-forward 280ms var(--ease-out) both;
+}
+/* A step comes in from the side it was reached from. */
+.welcome-step[data-from='back'] {
+  animation-name: step-back;
+}
+@keyframes step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+@keyframes step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+}
+.welcome-step[data-first] h1 {
+  font-size: 32px;
+}
+/* The test sound: three bars that dance while it plays. */
+.welcome-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.welcome-bars {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+}
+.welcome-bars i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.35);
+}
+.welcome-bars i:nth-child(2) {
+  transform: scaleY(0.6);
+}
+.welcome-test[data-playing] .welcome-bars i {
+  background: #ffd766;
+  animation: bar-dance 300ms ease-in-out infinite alternate;
+}
+.welcome-test[data-playing] .welcome-bars i:nth-child(2) {
+  animation-delay: -150ms;
+}
+.welcome-test[data-playing] .welcome-bars i:nth-child(3) {
+  animation-delay: -75ms;
+}
+@keyframes bar-dance {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.welcome-step h1 {
+  font: 700 27px/1.2 var(--display);
+  letter-spacing: -0.015em;
+  outline: none;
+}
+.welcome-hint {
+  margin: 8px 0 0;
+  max-width: 54ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.welcome-body {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 22px;
+}
+.welcome-body > .mic-picker,
+.welcome-languages,
+.welcome-singer,
+.welcome-choices,
+.welcome-level,
+.welcome-phone,
+.welcome-songs {
+  justify-self: stretch;
+}
+/* Each language under its own name, big enough to find without reading the rest. */
+.welcome-languages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.welcome-languages button {
+  padding: 14px 8px;
+  border-radius: 11px;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  transition: background-color 140ms var(--ease-out);
+}
+.welcome-languages button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.welcome-languages button[aria-pressed='true'] {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+}
+/* The name beside the badge it will wear on the queue. */
+.welcome-singer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.welcome-singer .badge {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+}
+.welcome-singer .badge.empty {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.28);
+}
+.welcome-singer input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 11px;
+  font: 600 18px var(--body);
+}
+/* Three ways to be scored, side by side so they can be compared. */
+.welcome-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.welcome-choices button {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 15px 15px 16px;
+  border-radius: 13px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  transition:
+    background-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.welcome-choices button:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+.welcome-choices strong {
+  font: 700 16px/1.2 var(--display);
+}
+.welcome-choices span {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.welcome-choices button[aria-checked='true'] {
+  background: rgba(255, 207, 58, 0.1);
+  box-shadow: inset 0 0 0 1.5px #ffcf3a;
+}
+.welcome-choices button[aria-checked='true'] strong {
+  color: #ffd766;
+}
+/* The bar that shows the microphone is being heard. */
+.welcome-level {
+  display: grid;
+  gap: 7px;
+}
+.welcome-meter {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(210, 205, 255, 0.14);
+  overflow: hidden;
+}
+.welcome-meter div {
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #53e0ff, #ffe58a);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 60ms linear;
+}
+.welcome-level p,
+.welcome-aside {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.welcome-level[data-state='heard'] p {
+  font-weight: 600;
+  color: #7fe6ad;
+}
+.welcome-level[data-state='refused'] p {
+  color: #ffb199;
+}
+/* What a phone can do, beside the code it scans. */
+.welcome-phone {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 18px;
+  border-radius: 15px;
+  background: rgba(4, 2, 18, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+}
+.welcome-phone img,
+.welcome-phone .qr-placeholder {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  border-radius: 10px;
+  background: #fff;
+}
+.welcome-phone ul {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-phone li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.welcome-phone .setting-sign {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+.welcome-phone strong,
+.welcome-todo strong {
+  display: block;
+  font: 700 15px/1.25 var(--display);
+}
+.welcome-phone p,
+.welcome-todo p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+/* Getting a song: the act on the left, the three things to do on the right. */
+.welcome-songs {
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+}
+.welcome-demo {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 15px;
+  background: rgba(4, 2, 18, 0.46);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  /* It is a picture of the app, not a part of it to click. */
+  pointer-events: none;
+  user-select: none;
+}
+.demo-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+}
+.demo-search svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-2);
+}
+.demo-placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  opacity: 0.7;
+}
+.demo-caret {
+  width: 1.5px;
+  height: 15px;
+  margin-left: -6px;
+  background: #ffd766;
+  animation: caret-blink 900ms steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.demo-label {
+  margin-top: 3px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  opacity: 0;
+  transition: opacity 260ms var(--ease-out);
+}
+.demo-label[data-shown] {
+  opacity: 1;
+}
+.demo-row,
+.demo-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.055);
+}
+.demo-row {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 260ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+.demo-row[data-shown] {
+  opacity: 1;
+  transform: none;
+}
+/* The place in the queue: an outline until the song lands in it. */
+.demo-slot {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+  transition:
+    background-color 260ms var(--ease-out),
+    box-shadow 260ms var(--ease-out);
+}
+.demo-slot[data-filled] {
+  background: rgba(255, 207, 58, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.4);
+}
+.demo-slot > * {
+  animation: demo-land 320ms var(--ease-out) both;
+}
+@keyframes demo-land {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.demo-slot .badge {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.demo-cover {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 30px;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, #3b2f8f, #8f4bd1 60%, #ffb01f);
+}
+.demo-cover svg {
+  width: 13px;
+  height: 13px;
+}
+.demo-meta {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.demo-meta strong,
+.demo-meta small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-meta strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.demo-meta small {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.demo-button,
+.demo-tag {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.demo-button {
+  color: #ffd766;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 207, 58, 0.7);
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+/* The press: the button fills and dips, as the real one does under a finger. */
+.welcome-demo[data-phase='press'] .demo-button {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+  transform: scale(0.94);
+}
+.demo-tag.ready {
+  color: #0c2b1a;
+  background: #7fe6ad;
+  animation: demo-land 260ms var(--ease-out) both;
+}
+.demo-progress {
+  flex: none;
+  display: grid;
+  gap: 4px;
+  width: 78px;
+}
+.demo-progress small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.demo-progress i {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ffe58a, #ffb01f) no-repeat left / 0% 100%, rgba(210, 205, 255, 0.16);
+  animation: demo-fill 2000ms linear both;
+}
+@keyframes demo-fill {
+  to {
+    background-size: 100% 100%, auto;
+  }
+}
+/* The three things to do; each lights while the demo does it. */
+.welcome-todo {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-todo li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  opacity: 0.55;
+  transition: opacity 240ms var(--ease-out);
+}
+.welcome-todo li[data-on] {
+  opacity: 1;
+}
+.welcome-todo b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  font: 700 13px var(--display);
+  font-variant-numeric: tabular-nums;
+  color: #ffd766;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 207, 58, 0.45);
+  transition:
+    background-color 240ms var(--ease-out),
+    color 240ms var(--ease-out);
+}
+.welcome-todo li[data-on] b {
+  color: #2a1a00;
+  background: #ffcf3a;
+  box-shadow: none;
+}
+.welcome-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.welcome-foot .ghost {
+  margin-right: auto;
+}
+/* The way back into the setup, at the foot of the Settings page. */
+.settings-foot {
+  margin: 4px 0 0;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-panel,
+  .welcome-step,
+  .welcome-test[data-playing] .welcome-bars i,
+  .demo-slot > *,
+  .demo-tag.ready,
+  .demo-progress i {
+    animation: none;
+  }
+}

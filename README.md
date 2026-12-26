@@ -160,6 +160,16 @@ an occasional fireball sheds sparks. Shapes and places are in
 
 ## Using it
 
+**The first time.** A new install opens on a short setup: language, your name,
+which speakers to play through (with a test sound), which microphone to
+listen to (with a bar that shows it hears you) and how singing is scored.
+Each step changes the real setting as you go, so skipping part-way keeps what
+was chosen, and the list down the side shows what is set at every step. Two
+more steps set nothing and only show how things work: one acts out searching
+for a song and queuing it, and one shows the code a phone scans, with what a
+phone can do as a remote and as a microphone. The setup can be run again from
+the foot of the Settings page.
+
 1. **Songs** is the one place for songs. The ones ready to sing are listed
    first and marked Ready. Type in the search box and it looks through your
    songs and YouTube at once: matches you already have come first, new ones
@@ -194,6 +204,12 @@ an occasional fireball sheds sparks. Shapes and places are in
   whole sky brightens a little while someone is singing.
 - **Title card** through the intro, and an "Added" banner when someone queues
   a song from their phone.
+- **Moving through the song.** The progress line is a scrubber: click it or
+  drag along it. The two round buttons beside play skip ten seconds back or
+  forward, as do the left and right arrow keys (thirty with Shift), and the
+  remote's Sound page has the same pair. Going back wipes what was sung from
+  that point so it is judged afresh; a run that was moved about in is kept off
+  the score board, like a run that was cut short.
 - **Controls** hide until the mouse moves. **Guide vocal** mixes the original
   singer back in; **Mic delay** shifts scoring later for Bluetooth speakers
   or a TV.
@@ -250,6 +266,14 @@ sharp buttons. Changing the key while singing saves it back to the entry.
 and drag it to a new place in the line. Swipe an entry left for more: Sing
 next, To end, and Remove for songs you added yourself.
 
+**The remote's Sound page.** At the top is what is playing and where it has
+got to, with a line that moves and ten seconds back or forward either side.
+(The computer says where the song is every few seconds and on every jump; the
+phone counts on by itself in between.) Below are the music and guide vocal
+levels with their percentages, and the key as a place on a scale with one tap
+back to the original. The page updates in place, so a button is never swapped
+out under a finger.
+
 **Key.** The singing screen and the remote's Sound page have a Key control,
 six semitones either way. The app renders the backing track and guide vocal in
 the new key with ffmpeg (about a second for a five-minute song the first time,
@@ -290,6 +314,15 @@ exactly where the lyrics database says; Whisper only decides how the words sit
 inside each line. If the video starts later than the
 recording the database was timed to, that offset is measured and every line is
 shifted by it.
+
+### Speakers
+
+Settings has a Speakers list: the system's own choice, or one device picked
+there. The music, the microphone check's beeps and the results fanfare all go
+to it, and a song that is playing moves over at once. **Play a test sound**
+plays two notes through the chosen device. The system's own sound setting is
+not touched. If the chosen device is unplugged, the app falls back
+to the system's until it returns (`src/renderer/src/audio/output.ts`).
 
 ### Microphone timing
 
@@ -421,7 +454,8 @@ at the top of the file:
 ## Languages
 
 The app and the phone remote speak English, Japanese, Spanish, French,
-Tagalog, Mandarin (Simplified Chinese) and Cantonese (Traditional Chinese).
+Tagalog, Simplified Chinese, Traditional Chinese (Taiwan usage) and Cantonese
+(written as it is spoken, in Traditional characters).
 The desktop's language is chosen in Settings; each phone chooses its own, and
 starts in the phone's own language when the app speaks it.
 
@@ -446,7 +480,7 @@ That is all: its button appears in Settings and on the remote. Run
 misspelled, or has lost a `{value}`. A language may leave keys out while it is
 being written; whatever is missing is shown in English.
 
-The five languages after Japanese were machine-translated and have not been
+The six languages after Japanese were machine-translated and have not been
 read by native speakers.
 
 ## License
