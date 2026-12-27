@@ -1,6 +1,6 @@
 # Songverse
 
-Home karaoke for the Mac. Find a video, and Songverse turns it into a song you
+Home karaoke for the Mac, Linux or Windows. Find a video, and Songverse turns it into a song you
 can sing along to: vocals removed, lyrics that light up in time, and a scrolling
 melody you are scored against. Guests add songs from their phones by scanning a
 QR code.
