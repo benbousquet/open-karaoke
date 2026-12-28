@@ -15,8 +15,12 @@ export interface Page {
   lastNoteEnd: number
 }
 
+/** A page holding one lyric line may be squeezed to show this many seconds if that brings in the line after it. */
+export const TWO_LINE_SECONDS = 12
 /** A page may be squeezed to show this many seconds, so that one long lyric line stays on one page. */
 const LONGEST_PAGE_SECONDS = 14
+/** However little is on a page it shows at least this many seconds, so short notes are not blown up into long bars. */
+export const SHORTEST_PAGE_SECONDS = 6
 /** Singing this long after its lyric line's last note is not part of that line (an ad-lib, a backing voice). */
 const LOOSE_GAP_SECONDS = 2
 
@@ -51,18 +55,24 @@ function lineRuns(notes: Note[], lines: LineTimes[]): number[] {
  * wherever the last filled up. A note that would run off the right edge
  * starts the next page instead of being split in two.
  *
- * With lyrics, a page only ever turns between two lines: each page takes as
- * many whole lines as fit, so the bars for the words on screen are all in
- * view together. A line too long for a page gets a page to itself, squeezed
- * to fit; only a line longer than LONGEST_PAGE_SECONDS is cut.
+ * With lyrics, a page only ever turns between two lines, and as seldom as it
+ * can: each page takes as many whole lines as fit, and a page that would hold
+ * just one line is squeezed a little if that brings in the next. Then each
+ * page is drawn across its full width: it spans its own notes and no more
+ * (within limits), so a page of two short lines is not a huddle of small
+ * bars at the left edge.
+ *
+ * A line too long for a page gets a page to itself, squeezed to fit; only a
+ * line longer than LONGEST_PAGE_SECONDS is cut.
  *
  * @param lines the lyric lines, in order; leave out to cut by time alone
  */
 export function buildPages(notes: Note[], lines: LineTimes[] = [], span = PAGE_SECONDS): Page[] {
   const pages: Page[] = []
   const endOf = (index: number) => notes[index].t + notes[index].d
+  const byLine = lines.length > 0
   // Where each run ends: the note before the next run's first.
-  const runs = lines.length > 0 ? lineRuns(notes, lines) : notes.map((_note, index) => index)
+  const runs = byLine ? lineRuns(notes, lines) : notes.map((_note, index) => index)
   const lastOfRun = (run: number) => (run + 1 < runs.length ? runs[run + 1] - 1 : notes.length - 1)
 
   let run = 0
@@ -73,8 +83,18 @@ export function buildPages(notes: Note[], lines: LineTimes[] = [], span = PAGE_S
     let last = lastOfRun(run)
     if (endOf(last) <= end) {
       // Room to spare: take the lines that follow, while they fit whole.
-      while (run + 1 < runs.length && endOf(lastOfRun(run + 1)) <= end) last = lastOfRun(++run)
+      let taken = 1
+      while (run + 1 < runs.length && endOf(lastOfRun(run + 1)) <= end) {
+        last = lastOfRun(++run)
+        taken++
+      }
+      // One line alone makes for a lot of page turning: squeeze a little to bring in the next.
+      // (Not for a line that only begins after a long silence: that page would be mostly empty.)
+      const next = run + 1 < runs.length ? run + 1 : -1
+      if (byLine && taken === 1 && next > 0 && notes[runs[next]].t <= end && endOf(lastOfRun(next)) - start <= TWO_LINE_SECONDS) last = lastOfRun(++run)
       run++
+      // Spread what is here across the page.
+      if (byLine) end = start + Math.max(endOf(last) + LEAD_SECONDS - start, Math.min(SHORTEST_PAGE_SECONDS, span))
     } else if (endOf(last) - start <= LONGEST_PAGE_SECONDS) {
       // One long line: the page is squeezed to hold all of it.
       end = endOf(last) + LEAD_SECONDS

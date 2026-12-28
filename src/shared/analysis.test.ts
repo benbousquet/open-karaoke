@@ -66,39 +66,73 @@ describe('buildPages', () => {
     /** Notes half a second long, one starting at each of `times`. */
     const sung = (times: number[]): Note[] => times.map((t) => ({ t, d: 0.5, p: 60 }))
     const line = (start: number) => ({ start })
+    const notesOf = (pages: ReturnType<typeof buildPages>) => pages.map((page) => [page.first, page.last])
+    const length = (page: { start: number; end: number }) => page.end - page.start
 
     it('turns the page between two lines, never inside one', () => {
       // By time alone the page would turn at 8.5, in the middle of the second line.
-      const melody = sung([1, 2, 3, 6, 7, 8, 9, 12, 13])
-      expect(buildPages(melody).map((page) => [page.first, page.last])).toEqual([
-        [0, 5],
-        [6, 8],
-      ])
-      const pages = buildPages(melody, [line(0.9), line(5.9), line(11.9)])
-      expect(pages.map((page) => [page.first, page.last])).toEqual([
-        [0, 2],
-        [3, 8],
+      const melody = sung([1, 2, 3, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 20, 21])
+      expect(notesOf(buildPages(melody))[0]).toEqual([0, 5])
+      const pages = buildPages(melody, [line(0.9), line(5.9), line(12.9)])
+      expect(notesOf(pages)).toEqual([
+        [0, 6],
+        [7, 15],
       ])
     })
 
     it('puts as many whole lines on a page as fit', () => {
       const pages = buildPages(sung([1, 2, 4, 5, 7, 7.9, 10, 11]), [line(1), line(4), line(7), line(10)])
-      expect(pages.map((page) => [page.first, page.last])).toEqual([
+      expect(notesOf(pages)).toEqual([
         [0, 5],
         [6, 7],
       ])
-      expect(pages[0].end - pages[0].start).toBe(8)
+    })
+
+    it('squeezes a page a little to bring in a second line, so the page turns half as often', () => {
+      // Each line lasts four seconds and a half; two with the gap between them come to ten.
+      const melody = sung([1, 2, 3, 4, 5, 6.5, 7.5, 8.5, 9.5, 10.5, 13, 14, 15, 16, 17, 18.5, 19.5, 20.5, 21.5, 22.5])
+      const pages = buildPages(melody, [line(1), line(6.5), line(13), line(18.5)])
+      expect(notesOf(pages)).toEqual([
+        [0, 9],
+        [10, 19],
+      ])
+      expect(length(pages[0])).toBeGreaterThan(8)
+      expect(length(pages[0])).toBeLessThanOrEqual(12.5)
+    })
+
+    it('does not squeeze for a third line, nor to reach a line after a long silence', () => {
+      // Two lines fit as they are; the third would need squeezing: it waits for the next page.
+      const three = buildPages(sung([1, 2, 3, 4.5, 5.5, 6.5, 8.6, 9.5, 10.5]), [line(1), line(4.5), line(8.6)])
+      expect(notesOf(three)).toEqual([
+        [0, 5],
+        [6, 8],
+      ])
+      // The second line would fit in twelve seconds, but nine of them would be silence.
+      const apart = buildPages(sung([1, 2, 11, 12]), [line(1), line(11)])
+      expect(notesOf(apart)).toEqual([
+        [0, 1],
+        [2, 3],
+      ])
+    })
+
+    it('spreads a page’s bars across its width, but never blows up a couple of notes', () => {
+      const pages = buildPages(sung([1, 2, 3, 4, 5, 6, 20, 21]), [line(1), line(20)])
+      // Five and a half seconds of singing with a little room either side, not a full eight.
+      expect(length(pages[0])).toBeCloseTo(6.5)
+      // Two short notes are not stretched to fill a page: it still shows six seconds.
+      expect(length(pages[1])).toBe(6)
+      for (const page of pages) expect(page.lastNoteEnd).toBeLessThan(page.end)
     })
 
     it('squeezes a page to keep one long line together', () => {
-      const melody = sung([1, 3, 5, 7, 9, 11, 20])
-      const pages = buildPages(melody, [line(1), line(20)])
-      expect(pages.map((page) => [page.first, page.last])).toEqual([
+      const melody = sung([1, 3, 5, 7, 9, 11, 30])
+      const pages = buildPages(melody, [line(1), line(30)])
+      expect(notesOf(pages)).toEqual([
         [0, 5],
         [6, 6],
       ])
       expect(pages[0].end).toBeGreaterThan(11.5)
-      expect(pages[0].end - pages[0].start).toBeLessThanOrEqual(14)
+      expect(length(pages[0])).toBeLessThanOrEqual(14)
     })
 
     it('cuts a line by time only when it is longer than any page', () => {
@@ -107,18 +141,15 @@ describe('buildPages', () => {
       expect(pages.length).toBeGreaterThan(2)
       expect(pages.flatMap((page) => Array.from({ length: page.last - page.first + 1 }, (_unused, index) => page.first + index))).toEqual(melody.map((_note, index) => index))
       // Full pages, until what is left is short enough to squeeze onto one.
-      expect(pages[0].end - pages[0].start).toBe(8)
-      for (const page of pages) expect(page.end - page.start).toBeLessThanOrEqual(14.5)
+      expect(length(pages[0])).toBe(8)
+      for (const page of pages) expect(length(page)).toBeLessThanOrEqual(14.5)
     })
 
     it('keeps an ad-lib long after a line off that line’s page', () => {
-      const pages = buildPages(sung([1, 2, 3, 6.5]), [line(1), line(30)])
-      expect(pages.map((page) => [page.first, page.last])).toEqual([[0, 3]])
-      const apart = buildPages(sung([1, 2, 3, 7.4]), [line(1), line(30)])
-      // 7.4 is more than two seconds after the line's last note: not part of the line, though it still fits the page.
-      expect(apart.map((page) => [page.first, page.last])).toEqual([[0, 3]])
-      const far = buildPages(sung([1, 2, 3, 12]), [line(1), line(30)])
-      expect(far.map((page) => [page.first, page.last])).toEqual([
+      // Two seconds and more after the line's last note is not part of the line...
+      expect(notesOf(buildPages(sung([1, 2, 3, 6.5]), [line(1), line(30)]))).toEqual([[0, 3]])
+      // ...so when it comes too late to share the page, it gets its own.
+      expect(notesOf(buildPages(sung([1, 2, 3, 12]), [line(1), line(30)]))).toEqual([
         [0, 2],
         [3, 3],
       ])
