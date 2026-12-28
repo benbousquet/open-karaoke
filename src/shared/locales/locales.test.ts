@@ -32,6 +32,23 @@ describe('every language', () => {
   }
 })
 
+describe('text for one system', () => {
+  it('sits beside a plain key that every other system uses', () => {
+    const own = Object.keys(en.text).filter((key) => key.includes('@'))
+    expect(own.length).toBeGreaterThan(0)
+    expect(own.filter((key) => !/@(mac|windows|linux)$/.test(key))).toEqual([])
+    expect(own.filter((key) => !(key.slice(0, key.indexOf('@')) in en.text))).toEqual([])
+  })
+
+  it('names nothing from a Mac outside the Mac wording', () => {
+    for (const locale of LOCALES) {
+      const text = locale.text as Record<string, string>
+      const stray = Object.keys(text).filter((key) => !key.endsWith('@mac') && /\bMac\b|Finder|访达/.test(text[key]))
+      expect(stray, locale.name).toEqual([])
+    }
+  })
+})
+
 describe('matchLocale', () => {
   it('finds a language from the start of its tag', () => {
     expect(matchLocale(['ja-JP'])).toBe('ja')

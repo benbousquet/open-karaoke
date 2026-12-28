@@ -8,6 +8,11 @@
  * `locales/index.ts` for how to add one. Anything a language has not
  * translated is shown in English.
  *
+ * A few texts name things only one system has, such as the Finder. Those have
+ * a key per system beside the plain one: 'library.reveal@mac' is shown on a
+ * Mac and 'library.reveal@windows' on Windows, while 'library.reveal' is the
+ * wording for everything else. Screens ask for the plain key.
+ *
  * The current language lives in this module, not in React. Screens re-render
  * on a change because the top-level App subscribes with `useLanguage`.
  */
@@ -56,8 +61,26 @@ export function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** The systems whose own names for things the text can use. */
+export type System = 'mac' | 'windows' | 'linux'
+
+/** The system behind what Node calls `process.platform`. */
+export function systemOf(platform: string | undefined): System {
+  if (platform === 'darwin') return 'mac'
+  return platform === 'win32' ? 'windows' : 'linux'
+}
+
+let system: System = 'linux'
+
+/** Say which system the app is running on, so text can use that system's names. */
+export function setSystem(next: System): void {
+  system = next
+}
+
 export function t(key: TextKey, values: Record<string, string | number> = {}): string {
-  return (current.text[key] ?? en.text[key]).replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name] ?? ''))
+  const own = `${key}@${system}` as TextKey
+  const text = current.text[own] ?? current.text[key] ?? en.text[own] ?? en.text[key]
+  return text.replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name] ?? ''))
 }
 
 /** Progress messages arrive from the song processor in English; this puts them in the current language. */

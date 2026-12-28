@@ -62,6 +62,76 @@ describe('buildPages', () => {
     expect(pageAt(pages, 15)).toBe(2)
     expect(pageAt(pages, 99)).toBe(2)
   })
+  describe('with lyrics', () => {
+    /** Notes half a second long, one starting at each of `times`. */
+    const sung = (times: number[]): Note[] => times.map((t) => ({ t, d: 0.5, p: 60 }))
+    const line = (start: number) => ({ start })
+
+    it('turns the page between two lines, never inside one', () => {
+      // By time alone the page would turn at 8.5, in the middle of the second line.
+      const melody = sung([1, 2, 3, 6, 7, 8, 9, 12, 13])
+      expect(buildPages(melody).map((page) => [page.first, page.last])).toEqual([
+        [0, 5],
+        [6, 8],
+      ])
+      const pages = buildPages(melody, [line(0.9), line(5.9), line(11.9)])
+      expect(pages.map((page) => [page.first, page.last])).toEqual([
+        [0, 2],
+        [3, 8],
+      ])
+    })
+
+    it('puts as many whole lines on a page as fit', () => {
+      const pages = buildPages(sung([1, 2, 4, 5, 7, 7.9, 10, 11]), [line(1), line(4), line(7), line(10)])
+      expect(pages.map((page) => [page.first, page.last])).toEqual([
+        [0, 5],
+        [6, 7],
+      ])
+      expect(pages[0].end - pages[0].start).toBe(8)
+    })
+
+    it('squeezes a page to keep one long line together', () => {
+      const melody = sung([1, 3, 5, 7, 9, 11, 20])
+      const pages = buildPages(melody, [line(1), line(20)])
+      expect(pages.map((page) => [page.first, page.last])).toEqual([
+        [0, 5],
+        [6, 6],
+      ])
+      expect(pages[0].end).toBeGreaterThan(11.5)
+      expect(pages[0].end - pages[0].start).toBeLessThanOrEqual(14)
+    })
+
+    it('cuts a line by time only when it is longer than any page', () => {
+      const melody = sung(Array.from({ length: 30 }, (_unused, index) => 1 + index))
+      const pages = buildPages(melody, [line(1)])
+      expect(pages.length).toBeGreaterThan(2)
+      expect(pages.flatMap((page) => Array.from({ length: page.last - page.first + 1 }, (_unused, index) => page.first + index))).toEqual(melody.map((_note, index) => index))
+      // Full pages, until what is left is short enough to squeeze onto one.
+      expect(pages[0].end - pages[0].start).toBe(8)
+      for (const page of pages) expect(page.end - page.start).toBeLessThanOrEqual(14.5)
+    })
+
+    it('keeps an ad-lib long after a line off that line’s page', () => {
+      const pages = buildPages(sung([1, 2, 3, 6.5]), [line(1), line(30)])
+      expect(pages.map((page) => [page.first, page.last])).toEqual([[0, 3]])
+      const apart = buildPages(sung([1, 2, 3, 7.4]), [line(1), line(30)])
+      // 7.4 is more than two seconds after the line's last note: not part of the line, though it still fits the page.
+      expect(apart.map((page) => [page.first, page.last])).toEqual([[0, 3]])
+      const far = buildPages(sung([1, 2, 3, 12]), [line(1), line(30)])
+      expect(far.map((page) => [page.first, page.last])).toEqual([
+        [0, 2],
+        [3, 3],
+      ])
+    })
+
+    it('gives every note to exactly one page, in order', () => {
+      const melody = sung([0.2, 1, 2, 3, 4.5, 6, 7, 8.2, 9, 15, 16, 16.6, 17.4, 18.3, 19, 25])
+      const pages = buildPages(melody, [line(1), line(4.4), line(8), line(15), line(17.3)])
+      expect(pages[0].first).toBe(0)
+      expect(pages.at(-1)!.last).toBe(melody.length - 1)
+      pages.forEach((page, index) => index > 0 && expect(page.first).toBe(pages[index - 1].last + 1))
+    })
+  })
 })
 
 describe('PerformanceAnalyzer', () => {

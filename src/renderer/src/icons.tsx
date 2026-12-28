@@ -28,6 +28,15 @@ export const LibraryIcon = () => (
     <circle cx="13.5" cy="13" r="2" />
   </Icon>
 )
+/** Three stars joined up: the galaxy of songs. */
+export const ConstellationIcon = () => (
+  <Icon>
+    <path d="m6.2 13.3 3.2-5.2M11.4 7.9l3.6 3.4" />
+    <circle cx="5" cy="15" r="1.7" />
+    <circle cx="10.4" cy="6" r="1.7" />
+    <circle cx="16" cy="12.6" r="1.7" />
+  </Icon>
+)
 export const MicIcon = () => (
   <Icon>
     <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" />

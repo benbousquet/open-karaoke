@@ -3,6 +3,7 @@ import type { AppState, PhoneMicReading, RemoteCommand } from '@shared/types'
 import type { UtabakoApi } from './api'
 
 const api: UtabakoApi = {
+  platform: process.platform,
   getState: () => ipcRenderer.invoke('state:get'),
   onState: (listener) => {
     const handler = (_event: IpcRendererEvent, state: AppState) => listener(state)

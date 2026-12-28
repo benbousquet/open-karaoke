@@ -60,12 +60,17 @@ export class PitchLane {
   /** When each technique badge first appeared on screen, for its pop-in. */
   private readonly born = new WeakMap<TechniqueEvent, number>()
 
+  /**
+   * @param lines the lyric lines: a page turns only between two of them, so the
+   *              bars for a line being sung are never split over two pages
+   */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly melody: Melody,
+    lines: { start: number }[] = [],
   ) {
     this.context = canvas.getContext('2d')!
-    this.pages = buildPages(melody.notes)
+    this.pages = buildPages(melody.notes, lines)
     this.resize()
   }
 

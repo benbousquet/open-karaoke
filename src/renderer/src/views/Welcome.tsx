@@ -497,7 +497,13 @@ export function Welcome({ singer, onSinger, scoring, again, onDone }: Props) {
       hint: t('setup.nameHint'),
       body: (
         <div className="welcome-singer">
-          {singer.trim() ? <SingerBadge name={singer.trim()} /> : <span className="badge empty" aria-hidden="true" />}
+          {singer.trim() ? (
+            <SingerBadge name={singer.trim()} />
+          ) : (
+            <span className="badge unnamed" aria-hidden="true">
+              <PersonIcon />
+            </span>
+          )}
           <input
             type="text"
             autoFocus

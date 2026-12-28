@@ -4,17 +4,18 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { GalaxyIcon, GearIcon, LibraryIcon } from './icons'
+import { ConstellationIcon, GalaxyIcon, GearIcon, LibraryIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { FindSongs, type FindSongsHandle } from './views/FindSongs'
+import { GalaxyView } from './views/GalaxyView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
 import { QueuePanel } from './views/QueuePanel'
 import { SettingsView } from './views/SettingsView'
 import { needsSetup, Welcome } from './views/Welcome'
 
-type View = 'songs' | 'settings'
+type View = 'songs' | 'galaxy' | 'settings'
 
 const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
 
@@ -103,7 +104,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Sky />
+      <Sky plain={view === 'galaxy'} />
       <nav className="rail">
         <div className="brand">
           <span className="brand-mark">
@@ -122,6 +123,10 @@ export function App() {
           <LibraryIcon />
           {t('nav.songs')}
           <span className="count">{state.library.length}</span>
+        </button>
+        <button className="rail-link" aria-current={view === 'galaxy' ? 'page' : undefined} onClick={() => setView('galaxy')}>
+          <ConstellationIcon />
+          {t('nav.galaxy')}
         </button>
         <div className="rail-space" />
         {state.jobs.length > 0 && (
@@ -154,6 +159,22 @@ export function App() {
         {browserOpened && (
           <div className="view" hidden={view !== 'songs' || !browsing}>
             <FindSongs ref={browser} singer={singer} attempt={attempt} onAdded={setNotice} onBack={() => setBrowsing(false)} />
+          </div>
+        )}
+        {/* Drawn only while it is open: it animates, and nothing needs it to keep its place. */}
+        {view === 'galaxy' && (
+          <div className="view">
+            <GalaxyView
+              state={state}
+              singer={singer}
+              attempt={attempt}
+              onSing={singNow}
+              onNotice={setNotice}
+              onSongs={() => {
+                setView('songs')
+                setBrowsing(false)
+              }}
+            />
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>

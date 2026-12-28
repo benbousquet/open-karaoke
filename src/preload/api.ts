@@ -5,6 +5,8 @@ import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, Mic
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
+  /** The system the app runs on, as Node names it: 'darwin', 'win32' or 'linux'. */
+  platform: string
   getState(): Promise<AppState>
   /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
   onState(listener: (state: AppState) => void): () => void
@@ -35,9 +37,9 @@ export interface UtabakoApi {
   /** New songs by artists sung lately or already in the library. */
   recommendations(): Promise<Recommendation[]>
   allowMicrophone(): Promise<boolean>
-  /** Tell tablets which microphones this Mac has and which is in use. */
+  /** Tell tablets which microphones this computer has and which is in use. */
   reportMics(mics: MicDevice[], micIds: string[]): void
-  /** Calls back when a tablet chooses another microphone for this Mac. Returns an unsubscribe. */
+  /** Calls back when a tablet chooses another microphone for this computer. Returns an unsubscribe. */
   onMicSelect(listener: (deviceIds: string[]) => void): () => void
   /** Tell phones what the singing screen is doing. */
   reportStage(status: StageStatus): void

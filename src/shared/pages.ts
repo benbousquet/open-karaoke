@@ -15,23 +15,78 @@ export interface Page {
   lastNoteEnd: number
 }
 
+/** A page may be squeezed to show this many seconds, so that one long lyric line stays on one page. */
+const LONGEST_PAGE_SECONDS = 14
+/** Singing this long after its lyric line's last note is not part of that line (an ad-lib, a backing voice). */
+const LOOSE_GAP_SECONDS = 2
+
+/** The part of a lyric line the pages need: when it starts. */
+interface LineTimes {
+  start: number
+}
+
 /**
- * Cut the melody into pages of equal length in time.
- *
- * Every page uses the same time scale, so a bar of a given length always
- * means the same duration. A note that would run off the right edge starts
- * the next page instead of being split in two.
+ * The notes sorted into runs that must stay on one page: each lyric line's
+ * notes are one run. Returns the index of every run's first note.
  */
-export function buildPages(notes: Note[], span = PAGE_SECONDS): Page[] {
+function lineRuns(notes: Note[], lines: LineTimes[]): number[] {
+  const firsts: number[] = []
+  let line = -1
+  notes.forEach((note, index) => {
+    // A note belongs to the last line that has begun; the bar is drawn a touch before the word lights.
+    let now = line
+    while (now + 1 < lines.length && lines[now + 1].start <= note.t + 0.15) now++
+    const previous = notes[index - 1]
+    const loose = previous != null && note.t - (previous.t + previous.d) >= LOOSE_GAP_SECONDS
+    if (index === 0 || now !== line || loose) firsts.push(index)
+    line = now
+  })
+  return firsts
+}
+
+/**
+ * Cut the melody into pages.
+ *
+ * With no lyrics, every page is the same length in time and a new one begins
+ * wherever the last filled up. A note that would run off the right edge
+ * starts the next page instead of being split in two.
+ *
+ * With lyrics, a page only ever turns between two lines: each page takes as
+ * many whole lines as fit, so the bars for the words on screen are all in
+ * view together. A line too long for a page gets a page to itself, squeezed
+ * to fit; only a line longer than LONGEST_PAGE_SECONDS is cut.
+ *
+ * @param lines the lyric lines, in order; leave out to cut by time alone
+ */
+export function buildPages(notes: Note[], lines: LineTimes[] = [], span = PAGE_SECONDS): Page[] {
   const pages: Page[] = []
-  let first = 0
-  while (first < notes.length) {
+  const endOf = (index: number) => notes[index].t + notes[index].d
+  // Where each run ends: the note before the next run's first.
+  const runs = lines.length > 0 ? lineRuns(notes, lines) : notes.map((_note, index) => index)
+  const lastOfRun = (run: number) => (run + 1 < runs.length ? runs[run + 1] - 1 : notes.length - 1)
+
+  let run = 0
+  while (run < runs.length) {
+    const first = runs[run]
     const start = notes[first].t - LEAD_SECONDS
-    const end = start + span
-    let last = first
-    while (last + 1 < notes.length && notes[last + 1].t + notes[last + 1].d <= end) last++
-    pages.push({ start, end, first, last, lastNoteEnd: notes[last].t + notes[last].d })
-    first = last + 1
+    let end = start + span
+    let last = lastOfRun(run)
+    if (endOf(last) <= end) {
+      // Room to spare: take the lines that follow, while they fit whole.
+      while (run + 1 < runs.length && endOf(lastOfRun(run + 1)) <= end) last = lastOfRun(++run)
+      run++
+    } else if (endOf(last) - start <= LONGEST_PAGE_SECONDS) {
+      // One long line: the page is squeezed to hold all of it.
+      end = endOf(last) + LEAD_SECONDS
+      run++
+    } else {
+      // Longer than any page: cut it by time, and carry on from the cut.
+      last = first
+      while (last + 1 < notes.length && endOf(last + 1) <= end) last++
+      if (last >= lastOfRun(run)) run++
+      else runs[run] = last + 1
+    }
+    pages.push({ start, end, first, last, lastNoteEnd: endOf(last) })
   }
   return pages
 }

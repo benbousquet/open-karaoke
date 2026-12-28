@@ -180,9 +180,9 @@ export function LibraryView({ state, loading, singer, attempt, onSing, onNotice,
           <CompassIcon />
           {t('songs.browse')}
         </button>
-        <button className="secondary" disabled={importing} title={t('library.importTip')} onClick={() => void importFile()}>
+        <button className="secondary import" disabled={importing} aria-label={t('library.import')} title={t('library.importTip')} onClick={() => void importFile()}>
           <ImportIcon />
-          {t('library.import')}
+          <span>{t('library.import')}</span>
         </button>
       </header>
 

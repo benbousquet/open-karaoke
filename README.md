@@ -188,11 +188,21 @@ the foot of the Settings page.
    `history.json` in the settings folder; the suggestions are a YouTube search
    for the artist with karaoke versions, clips and songs you own removed (the
    rules are in `src/shared/recommend.ts`).
-3. Processing takes roughly as long as the song is, often less. You can keep
+3. **Galaxy** shows the same songs as a night sky. Every song is a star. An
+   artist's songs are joined into a constellation, and constellations of one
+   genre gather in a cloud of their own colour, joined by a dotted thread.
+   Songs sung more often are bigger stars. Point at a star for its name;
+   press it for **Queue** and **Sing now**; scroll to zoom and drag to move.
+   Genres are not in a video, so the app asks the iTunes Search API (no
+   account needed), sending the song's title and artist. It asks once per
+   song, slowly, in the background, and keeps the answers in `genres.json` in
+   the settings folder; until an answer arrives a song sits under "Genre not
+   known". The layout is in `src/shared/galaxy.ts`.
+4. Processing takes roughly as long as the song is, often less. You can keep
    searching and queueing meanwhile; songs are processed one at a time.
-4. **Start singing** plays the next ready song in the queue. Space pauses,
+5. **Start singing** plays the next ready song in the queue. Space pauses,
    R restarts, Esc leaves.
-5. Guests scan the QR code (same Wi-Fi) to search your songs and YouTube
+6. Guests scan the QR code (same Wi-Fi) to search your songs and YouTube
    and add themselves to the queue. Each phone can remove only its own songs.
 
 ### The singing screen
@@ -386,6 +396,20 @@ Line times from the database are trusted only if its recording is within 2.5
 seconds of the video's length; music videos often have intros the album cut
 lacks.
 
+A line's start is then corrected to the moment the voice is heard to come in
+after a silence, when Whisper or the database agrees with that moment to
+within a third of a second. That is the only one of the three measured from
+the sound itself, and it is believed only with a second opinion because the
+voice coming in may be a backing singer. Lines that carry straight on from
+the one before keep the database's time. A song made before this rule can be
+redone with the `retime` command under "Fixing a song's lyric timing".
+
+A lyric line too long for one row of the screen is sung as several: it is cut
+where a breath or a space falls nearest its middle, when the song is opened
+(`src/shared/lineBreaks.ts`). The pitch panel turns its page only between two
+lyric lines, taking as many whole lines as fit in eight seconds, so the bars
+for the words being sung are always in view together (`src/shared/pages.ts`).
+
 ### The `.uta` song file
 
 A ZIP archive (rename one to `.zip` to look inside), stored uncompressed:
@@ -479,6 +503,9 @@ words into the phone page as it serves it, so there is one place for both.
    device languages it answers to, such as `['de']`) and the three tables.
 2. Translate the values, not the keys. Keep anything in braces, such as
    `{name}`, exactly as it is.
+   A key ending in `@mac` or `@windows` is the wording for that system only,
+   for text that names the Finder, the Recycle Bin and the like; the key
+   without an ending is what Linux shows.
 3. Add it to the `LOCALES` list in `src/shared/locales/index.ts`.
 
 That is all: its button appears in Settings and on the remote. Run

@@ -289,7 +289,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     }
     const phone = new PhoneMic()
     let phoneWasOn = false
-    const panel = new PitchLane(canvas.current!, melody)
+    const panel = new PitchLane(canvas.current!, melody, song.lyrics.lines)
     lane.current = panel
     const onResize = () => panel.resize()
     window.addEventListener('resize', onResize)

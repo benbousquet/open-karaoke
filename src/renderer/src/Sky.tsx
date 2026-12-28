@@ -96,8 +96,14 @@ const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255'
  *
  * It stops drawing while the singing screen covers it.
  */
-export function Sky() {
+/**
+ * @param plain leave out the sky's own constellations: the galaxy page draws
+ *              constellations of songs over it, and two sets would be a muddle
+ */
+export function Sky({ plain = false }: { plain?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const plainNow = useRef(plain)
+  plainNow.current = plain
 
   useEffect(() => {
     const element = canvas.current!
@@ -324,6 +330,7 @@ export function Sky() {
       }
       const japanese = getLanguage() === 'ja'
       figures.forEach((figure, index) => {
+        if (plainNow.current) return
         const ox = slide.x * FIGURE_DEPTH
         const oy = slide.y * FIGURE_DEPTH
         const pointed = pointer.inside && Math.hypot(figure.centre.x + ox - pointer.x, figure.centre.y + oy - pointer.y) < figure.reach

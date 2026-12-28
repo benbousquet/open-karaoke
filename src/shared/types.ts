@@ -75,6 +75,8 @@ export interface LibrarySong {
   coverUrl: string | null
   lyricsSource: string
   createdAt: string
+  /** The kind of music, as a public catalogue names it ("J-Pop"); null until it is known. */
+  genre: string | null
   /** The top score on this song and who holds it, once someone has one. */
   best: ScoreEntry | null
   /** How many scored runs this song has had. */

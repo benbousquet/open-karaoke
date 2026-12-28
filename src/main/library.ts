@@ -101,6 +101,7 @@ export class Library {
         hasVideo: Boolean(manifest.files.video),
         hasCover,
         coverUrl: null,
+        genre: null,
         best: null,
         plays: 0,
         lyricsSource: manifest.lyricsSource,

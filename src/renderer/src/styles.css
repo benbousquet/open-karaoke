@@ -3336,6 +3336,40 @@ button.icon.round {
   max-width: 460px;
   min-width: 180px;
 }
+/* The header knows its own width, so it can rearrange when the window is narrow. */
+.songs-page .library-head {
+  container: songs-head / inline-size;
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.songs-page .library-head button,
+.songs-page .library-title span {
+  flex: none;
+  white-space: nowrap;
+}
+/* Too narrow for one row in the wordier languages: the search takes a row of its own. */
+@container songs-head (max-width: 780px) {
+  .library-head .search.wide {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+/* The smallest window: the title and the way to YouTube come first. */
+@container songs-head (max-width: 600px) {
+  .library-title span {
+    display: none;
+  }
+  /* Import keeps its picture only. Its word is squeezed out, not removed, so the button stays as tall as its neighbour. */
+  .library-head .import {
+    gap: 0;
+    padding-inline: 10px;
+  }
+  .library-head .import span {
+    width: 0;
+    overflow: hidden;
+  }
+}
 .search.wide input {
   height: 34px;
   border-radius: 17px;
@@ -5716,9 +5750,15 @@ button.icon.round {
   height: 48px;
   font-size: 20px;
 }
-.welcome-singer .badge.empty {
-  background: none;
+/* Nobody yet: an outline with a figure in it, where the initial will go. */
+.welcome-singer .badge.unnamed {
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.04);
   box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.28);
+}
+.welcome-singer .badge.unnamed svg {
+  width: 22px;
+  height: 22px;
 }
 .welcome-singer input {
   flex: 1;
@@ -6110,5 +6150,251 @@ button.icon.round {
   .demo-tag.ready,
   .demo-progress i {
     animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- the galaxy of songs */
+.galaxy {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+/* The title lies over the top of the sky, which fills the whole page. */
+.galaxy .library-head {
+  position: relative;
+  z-index: 2;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  margin: 0;
+  padding: 40px 26px 12px;
+  pointer-events: none;
+}
+.galaxy > .empty {
+  flex: 1;
+}
+/* What the two kinds of line mean, shown once, beside the title. */
+.galaxy-key {
+  display: flex;
+  gap: 18px;
+  font: 12px var(--body);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.galaxy-key .line {
+  display: inline-block;
+  width: 22px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-top: 1px solid rgba(255, 255, 255, 0.6);
+}
+.galaxy-key .line.dotted {
+  border-top: 2px dotted rgba(255, 255, 255, 0.42);
+}
+/* The sky: the canvas draws it, and everything else is laid over the canvas
+   at the same places (GalaxyView sets each one's `transform`). */
+.galaxy-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: radial-gradient(ellipse at 50% 46%, rgba(14, 10, 40, 0.3), rgba(5, 5, 16, 0.62));
+}
+.galaxy-sky:active {
+  cursor: grabbing;
+}
+.galaxy-sky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.galaxy-star,
+.galaxy-genre,
+.galaxy-artist,
+.galaxy-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* Each star is a real button, bigger than the star itself so it is easy to hit. */
+.galaxy-star {
+  width: 30px;
+  height: 30px;
+  translate: -50% -50%;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: none;
+}
+.galaxy-star:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+}
+.galaxy-genre {
+  translate: -50% calc(-100% - 22px);
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 600 13.5px var(--display);
+  letter-spacing: 0.01em;
+  color: rgb(var(--tint));
+}
+.galaxy-genre span {
+  font: 500 11px var(--body);
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--tint) / 0.62);
+}
+/* Artists' names come in once the view is close enough for them not to crowd. */
+.galaxy-artist {
+  translate: -50% 15px;
+  pointer-events: none;
+  font: 500 11.5px var(--body);
+  color: var(--text-2);
+  opacity: 0;
+  transition:
+    opacity 220ms var(--ease-out),
+    color 220ms var(--ease-out);
+}
+.galaxy-sky[data-names='true'] .galaxy-artist {
+  opacity: 0.72;
+}
+.galaxy-sky .galaxy-artist[data-lit] {
+  opacity: 1;
+  color: var(--text);
+}
+.galaxy-artist span {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.galaxy-tip {
+  z-index: 2;
+  pointer-events: none;
+}
+.galaxy-tip > div {
+  translate: -50% calc(-100% - 18px);
+  display: grid;
+  gap: 1px;
+  max-width: 280px;
+  padding: 7px 12px 8px;
+  border: 1px solid rgba(210, 205, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(20, 18, 38, 0.94);
+  text-align: center;
+  white-space: nowrap;
+}
+.galaxy-tip b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 13px var(--body);
+}
+.galaxy-tip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 11.5px var(--body);
+  color: var(--text-2);
+}
+/* The song that was picked, with the two things to do with it. */
+.galaxy-card {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 36px);
+  padding: 10px 8px 10px 10px;
+  border: 1px solid rgba(210, 205, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(24, 22, 44, 0.9);
+  backdrop-filter: blur(14px);
+  cursor: default;
+  animation: galaxy-card-in 220ms var(--ease-out);
+}
+@keyframes galaxy-card-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.galaxy-card .cover {
+  width: 92px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.galaxy-card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: 6px;
+}
+.galaxy-card-text > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 14.5px var(--body);
+}
+.galaxy-card-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12.5px var(--body);
+  color: var(--text-2);
+}
+.galaxy-card-text > .galaxy-card-sung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  white-space: normal;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.galaxy-card-sung .tag {
+  color: var(--text-2);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.2);
+}
+.galaxy-card-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.galaxy-card-actions button {
+  white-space: nowrap;
+}
+.galaxy-card > .icon {
+  align-self: flex-start;
+  margin: -4px 0 0 -2px;
+}
+.galaxy-zoom {
+  position: absolute;
+  top: 96px;
+  right: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+.galaxy-zoom .minus {
+  width: 10px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-card {
+    animation: none;
+  }
+  .galaxy-artist {
+    transition: none;
   }
 }

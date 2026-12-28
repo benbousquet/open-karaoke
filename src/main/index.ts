@@ -5,12 +5,14 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
 import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteInfo, type SearchResult, type StageStatus } from '@shared/types'
+import { breakLongLines } from '@shared/lineBreaks'
 import { keyMemoryName } from '@shared/keyMemory'
 import { pickArtists, pickNewSongs, type Recommendation, type SungSong } from '@shared/recommend'
 import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
 import { DEFAULT_SCORING, SCORING_CHOICES, type ScoringChoice, type ScoringMode } from '@shared/scoring'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { KeyShifter, keyedName } from './keyshift'
+import { Genres } from './genres'
 import { Library } from './library'
 import { JobRunner, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
@@ -120,6 +122,10 @@ function noteSung(songId: string, artist: string): void {
   void fs.writeFile(historyFile, JSON.stringify(history)).catch(() => undefined)
 }
 
+/** Each song's genre, for the galaxy: looked up in the background and kept between runs. */
+const genres = new Genres(path.join(app.getPath('userData'), 'genres.json'))
+const findGenres = (): void => void genres.fill(library.list(), () => publish())
+
 /** Searches are slow (each one asks YouTube), so answers are kept for a while. */
 const searches = new Map<string, { at: number; results: Promise<SearchResult[]> }>()
 function search(query: string, keepMinutes = 5): Promise<SearchResult[]> {
@@ -156,6 +162,7 @@ const jobs = new JobRunner(
   () => publish(),
   async (_manifest, file) => {
     await library.register(file)
+    findGenres()
   },
 )
 
@@ -226,6 +233,7 @@ function snapshot(): AppState {
     library: library.list().map((song) => ({
       ...song,
       coverUrl: song.hasCover ? server.coverUrl(song.id) : null,
+      genre: genres.of(song.id),
       best: scores[song.id]?.best[0] ?? null,
       plays: scores[song.id]?.plays ?? 0,
     })),
@@ -265,7 +273,9 @@ async function load(songId: string): Promise<LoadedSong> {
   for (const [role, name] of Object.entries(opened.manifest.files)) {
     media[role as keyof LoadedSong['media']] = server.mediaUrl(songId, name)
   }
-  return { manifest: opened.manifest, melody: opened.melody, lyrics: opened.lyrics, media }
+  // A line too long for one row of the screen is sung as several.
+  const lyrics = { ...opened.lyrics, lines: breakLongLines(opened.lyrics.lines) }
+  return { manifest: opened.manifest, melody: opened.melody, lyrics, media }
 }
 
 function registerIpc(): void {
@@ -392,6 +402,7 @@ function registerIpc(): void {
 
   ipcMain.handle('song:delete', async (_event, songId: string) => {
     const file = await library.forget(songId)
+    genres.forget(songId)
     if (file) await shell.trashItem(file) // recoverable from the Trash
     publish()
   })
@@ -506,6 +517,7 @@ app.whenReady().then(async () => {
   registerIpc()
   createWindow()
   void addMissingFurigana()
+  findGenres()
   // An installed app sets up its Python libraries the first time it is used
   // (about 1 GB). Starting that now means the first search does not wait for all of it.
   if (app.isPackaged) {
