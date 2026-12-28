@@ -212,6 +212,63 @@ def test_scattered_offsets_are_not_believed():
     assert same.starts == raw
 
 
+def test_a_phrase_begins_where_a_voice_comes_in_after_a_silence():
+    spans = [(1.0, 1.1), (5.0, 7.0), (7.2, 8.0), (10.0, 12.0)]
+    # 1.0 is a click, and 7.2 follows too soon to be a new phrase.
+    assert lyrics.phrase_starts(spans) == [5.0, 10.0]
+    assert lyrics.phrase_starts([]) == []
+
+
+def test_the_voice_is_believed_only_when_something_agrees_with_it():
+    phrases = [20.6]
+    lead = lyrics.LINE_LEAD_SECONDS
+    # Whisper hears the line where the voice comes in: the database was half a second early.
+    assert abs(lyrics.heard_start(20.0, lyrics.Word(20.5, 0.4, "paper "), phrases) - (20.6 - lead)) < 1e-9
+    # Whisper stretched the first word back over the silence; the voice still comes in inside it.
+    assert abs(lyrics.heard_start(20.0, lyrics.Word(18.9, 2.1, "paper "), phrases) - (20.6 - lead)) < 1e-9
+    # Whisper is elsewhere and the database is not close: that entrance may be a backing singer.
+    assert lyrics.heard_start(20.0, lyrics.Word(19.9, 0.4, "paper "), phrases) is None
+    # No Whisper, but the database is close: the voice settles it.
+    assert abs(lyrics.heard_start(20.3, None, phrases) - (20.6 - lead)) < 1e-9
+    # Nobody comes in anywhere near.
+    assert lyrics.heard_start(40.0, lyrics.Word(40.0, 0.4, "paper "), phrases) is None
+    # A tenth of a second is no disagreement: the database time stands.
+    assert lyrics.heard_start(20.55, None, phrases) is None
+
+
+def test_the_offset_is_measured_to_where_the_voice_comes_in():
+    raw = [10.0, 14.0, 18.0, 22.0, 26.0, 30.0]
+    found = _found(raw)
+    # Whisper hears each line 2.5 s after the database; the voice actually comes in 2.6 s after.
+    spans = [(t + 2.6, t + 4.4) for t in raw]
+    shift = lyrics.settle_line_times(found, _aligned([t + 2.5 for t in raw]), spans)
+    assert abs(shift - (2.6 - lyrics.LINE_LEAD_SECONDS)) < 1e-9
+    assert all(abs(new - old - shift) < 1e-9 for new, old in zip(found.starts, raw))
+
+
+def test_a_line_the_database_marks_early_starts_with_the_voice_and_keeps_its_words():
+    found = lyrics.Found(lines=["paper lanterns drift", "over the harbour"], starts=[10.0, 20.0], bounds=[10.0, 20.0, 30.0])
+    aligned = [
+        [lyrics.Word(10.55, 0.4, "paper "), lyrics.Word(11.3, 0.8, "lanterns "), lyrics.Word(12.6, 0.5, "drift")],
+        [lyrics.Word(20.05, 0.4, "over "), lyrics.Word(20.5, 0.3, "the "), lyrics.Word(20.9, 0.6, "harbour")],
+    ]
+    # The voice comes in at 10.6 for the first line (the database is 0.6 s early) and at 20.0 for the second.
+    lines = lyrics.merge_timing(found, aligned, spans=[(10.6, 13.2), (20.0, 21.6)], duration=60.0)
+    assert abs(lines[0].start - (10.6 - lyrics.LINE_LEAD_SECONDS)) < 1e-9
+    # Each later word stays on its own note rather than being slid along with the first.
+    assert [round(word.start, 2) for word in lines[0].words[1:]] == [11.3, 12.6]
+    assert abs(lines[0].words[0].start + lines[0].words[0].duration - 10.95) < 1e-9
+    # Where database and voice already agree, nothing moves.
+    assert lines[1].start == 20.0
+
+
+def test_two_lines_never_claim_the_same_entrance():
+    found = lyrics.Found(lines=["paper lanterns", "drifting slowly"], starts=[10.0, 10.5], bounds=[10.0, 10.5, 30.0])
+    lines = lyrics.merge_timing(found, None, spans=[(10.3, 14.0)], duration=60.0)
+    assert lines[0].start < lines[1].start
+    assert lines[1].start == 10.5
+
+
 def test_merge_without_line_times_keeps_only_aligned_lines():
     found = lyrics.Found(lines=["paper lanterns", "drifting slowly"])
     aligned = [[lyrics.Word(5.0, 0.5, "paper "), lyrics.Word(5.6, 0.5, "lanterns")], []]

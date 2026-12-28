@@ -218,6 +218,69 @@ def sung_end(start: float, limit: float, spans: list[Span]) -> float:
     return min(end, start + 20.0)
 
 
+# ---------------------------------------------------------------- where singing begins
+
+# A phrase begins where a voice comes in after at least this much quiet...
+PHRASE_QUIET_SECONDS = 0.6
+# ...and then carries on at least this long: a click or a breath is not a phrase.
+PHRASE_LEAST_SECONDS = 0.25
+# A word lights up this long before its note is heard, because its consonant comes first.
+LINE_LEAD_SECONDS = 0.08
+# Two clues about where a line begins agree if they are this close together.
+AGREE_SECONDS = 0.35
+# How far from where a line was expected its singing is looked for.
+SEARCH_SECONDS = 0.9
+
+
+def phrase_starts(spans: list[Span]) -> list[float]:
+    """The moments a voice comes in after a silence: where a sung line can begin."""
+    starts: list[float] = []
+    previous_end = None
+    for start, end in spans:
+        if end - start >= PHRASE_LEAST_SECONDS and (previous_end is None or start - previous_end >= PHRASE_QUIET_SECONDS):
+            starts.append(start)
+        previous_end = end
+    return starts
+
+
+def _nearest(times: list[float], target: float, within: float) -> float | None:
+    if not times:
+        return None
+    best = min(times, key=lambda t: abs(t - target))
+    return best if abs(best - target) <= within else None
+
+
+def _hears(first: Word, phrase: float) -> bool:
+    """Whether Whisper's first word of a line sits where that phrase begins.
+
+    Either it starts there, or it was stretched back over the silence before
+    the phrase (Whisper does this to the first word after a pause) and the
+    phrase begins inside it.
+    """
+    if abs(first.start - phrase) <= AGREE_SECONDS:
+        return True
+    return first.start < phrase < first.start + first.duration - MIN_WORD_SECONDS
+
+
+def heard_start(expected: float, first: Word | None, phrases: list[float]) -> float | None:
+    """Where the singing itself says a line begins, or None if it does not say.
+
+    Three clues bear on a line's start: the lyrics database, Whisper, and the
+    moment a voice is heard to come in. The last is the only one measured
+    rather than judged, but a voice coming in may be a backing singer, so it
+    is believed only when one of the other two agrees with it.
+    """
+    phrase = _nearest(phrases, expected, SEARCH_SECONDS)
+    if phrase is None:
+        return None
+    agreed = (first is not None and _hears(first, phrase)) or abs(expected - phrase) <= AGREE_SECONDS
+    if not agreed:
+        return None
+    start = phrase - LINE_LEAD_SECONDS
+    # Closer than a tenth of a second is no disagreement at all.
+    return None if abs(start - expected) <= 0.1 else start
+
+
 def spread_words(text: str, start: float, end: float) -> list[Word]:
     """Share a line's time between its pieces, longer pieces getting more."""
     units = split_units(text)
@@ -342,7 +405,17 @@ MAX_OFFSET_SPREAD = 0.6
 MAX_WORD_SECONDS = 4.0
 
 
-def settle_line_times(found: Found, aligned: list[list[Word]] | None) -> float | None:
+def _agreed_offset(deltas: list[float], needed: float) -> float | None:
+    """The offset most of `deltas` agree on, if enough of them do."""
+    if len(deltas) < needed:
+        return None
+    deltas = sorted(deltas)
+    offset = deltas[len(deltas) // 2]
+    spread = sorted(abs(d - offset) for d in deltas)[len(deltas) // 2]
+    return offset if spread <= MAX_OFFSET_SPREAD else None
+
+
+def settle_line_times(found: Found, aligned: list[list[Word]] | None, spans: list[Span] | None = None) -> float | None:
     """Work out how the database's timing lines up with this recording.
 
     The database was timed against one particular recording. A music video of
@@ -351,24 +424,29 @@ def settle_line_times(found: Found, aligned: list[list[Word]] | None) -> float |
     not depend on the database's times, so comparing the two line by line
     reveals that offset: if most lines agree on it, all the database times
     are shifted by it. Returns the shift applied, or None if nothing was learnt.
+
+    Whisper says roughly where each line is; the moment the voice comes in
+    says exactly. So where enough lines begin after a silence, the offset is
+    measured to those moments. Only without them is it measured to Whisper's
+    own starts, less the little by which Whisper runs late.
     """
     if found.raw_starts is None:
         return None
-    deltas = sorted(
-        placed[0].start - raw
-        for raw, placed in zip(found.raw_starts, aligned or [])
-        if _well_timed(placed)
-    )
-    if len(deltas) >= max(4, 0.4 * len(found.lines)):
-        offset = deltas[len(deltas) // 2]
-        spread = sorted(abs(d - offset) for d in deltas)[len(deltas) // 2]
-        if spread <= MAX_OFFSET_SPREAD:
-            shift = offset - WHISPER_LATENESS
-            if abs(shift) < MIN_OFFSET_SECONDS:
-                shift = 0.0
-            found.starts = [t + shift for t in found.raw_starts]
-            found.bounds = [t + shift for t in found.raw_bounds]
-            return shift
+    timed = [(raw, placed) for raw, placed in zip(found.raw_starts, aligned or []) if _well_timed(placed)]
+    phrases = phrase_starts(spans or [])
+    heard = [(raw, _nearest(phrases, placed[0].start, PHRASE_QUIET_SECONDS)) for raw, placed in timed]
+    offset = _agreed_offset([phrase - raw for raw, phrase in heard if phrase is not None], max(4, 0.3 * len(found.lines)))
+    lead = LINE_LEAD_SECONDS
+    if offset is None:
+        offset = _agreed_offset([placed[0].start - raw for raw, placed in timed], max(4, 0.4 * len(found.lines)))
+        lead = WHISPER_LATENESS
+    if offset is not None:
+        shift = offset - lead
+        if abs(shift) < MIN_OFFSET_SECONDS:
+            shift = 0.0
+        found.starts = [t + shift for t in found.raw_starts]
+        found.bounds = [t + shift for t in found.raw_bounds]
+        return shift
     # Alignment told us nothing reliable: use the times as given only if the
     # two recordings are at least the same length.
     found.starts = list(found.raw_starts) if found.same_length else None
@@ -404,6 +482,19 @@ def fit_to_slot(words: list[Word], start: float, limit: float) -> list[Word]:
     return fitted
 
 
+def keep_words(words: list[Word], start: float, limit: float) -> list[Word]:
+    """Begin a line at `start` and leave its other words where Whisper heard them.
+
+    For a line whose start was found in the singing itself and that Whisper
+    places in the same spot: each word is already on its own note, so sliding
+    the whole line (as `fit_to_slot` does) would only move them off.
+    """
+    first = words[0]
+    opening = Word(start, max(first.start + first.duration - start, MIN_WORD_SECONDS), first.text)
+    rest = [Word(max(word.start, start + MIN_WORD_SECONDS), word.duration, word.text) for word in words[1:]]
+    return fit_to_slot([opening, *rest], start, limit)
+
+
 def merge_timing(
     found: Found,
     aligned: list[list[Word]] | None,
@@ -412,9 +503,28 @@ def merge_timing(
 ) -> list[Line]:
     """Combine looked-up line times with Whisper's word times, line by line."""
     lines: list[Line] = []
-    bounds = sorted(found.bounds)
+    placed_lines = [aligned[index] if aligned and index < len(aligned) else [] for index in range(len(found.lines))]
+
+    # Where each line begins: the database's time, corrected to the moment the
+    # voice comes in wherever that moment is known (see `heard_start`).
+    starts: list[float] = []
+    heard: list[bool] = []
+    if found.starts is not None:
+        phrases = phrase_starts(spans)
+        for index, expected in enumerate(found.starts):
+            placed = placed_lines[index]
+            better = heard_start(expected, placed[0] if _well_timed(placed) else None, phrases)
+            # Never at or before the line above: two lines cannot claim one entrance.
+            if better is not None and starts and better <= starts[-1] + 0.2:
+                better = None
+            starts.append(expected if better is None else better)
+            heard.append(better is not None)
+    # A line has until the next one begins, or until a break the database marks.
+    breaks = set(found.bounds) - set(found.starts or [])
+    bounds = sorted(breaks | set(starts))
+
     for index, text in enumerate(found.lines):
-        placed = aligned[index] if aligned and index < len(aligned) else []
+        placed = placed_lines[index]
         good = _well_timed(placed)
 
         if found.starts is None:
@@ -422,9 +532,11 @@ def merge_timing(
                 lines.append(Line(placed))
             continue
 
-        start = found.starts[index]
+        start = starts[index]
         limit = next((b for b in bounds if b > start + 0.05), duration)
-        if good and abs(placed[0].start - start) <= ALIGN_TRUST_SECONDS:
+        if good and heard[index] and _hears(placed[0], start + LINE_LEAD_SECONDS):
+            words = keep_words(placed, start, limit)
+        elif good and abs(placed[0].start - start) <= ALIGN_TRUST_SECONDS:
             words = fit_to_slot(placed, start, limit)
         else:
             # Spread the words over the singing, but never slower than a
@@ -461,7 +573,7 @@ def build(
                 aligned, language = align(vocals_wav, found.lines, language, spans)
             except Exception as error:  # fall back to even spacing
                 print(f"word alignment unavailable: {error}")
-        shift = settle_line_times(found, aligned)
+        shift = settle_line_times(found, aligned, spans)
         if shift:
             print(f"lyrics database is {shift:+.2f} s off this recording; all lines shifted")
         lines = merge_timing(found, aligned, spans, duration)
