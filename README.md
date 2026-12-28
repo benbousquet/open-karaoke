@@ -207,7 +207,9 @@ the foot of the Settings page.
 
 ### The singing screen
 
-- **Pitch panel** (top): one phrase of the melody per page. A cursor sweeps
+- **Pitch panel** (top): a page holds whole lyric lines, two where they fit or
+  nearly fit, and turns only between lines. Its bars are spread across the
+  full width. A cursor sweeps
   across; bars fill with gold by the share of them you hold, and a triangle on
   the cursor shows the pitch you are singing, in whatever octave you sing it.
   Your voice is drawn behind the cursor as a line: bright where it was on the
@@ -220,6 +222,11 @@ the foot of the Settings page.
   whole sky brightens a little while someone is singing.
 - **Title card** through the intro, and an "Added" banner when someone queues
   a song from their phone.
+- **Quick settings** (the gear on the control bar): scoring, speakers,
+  microphones and automatic mic timing, without leaving the song. Speakers
+  and microphones change at once; a new scoring starts when the song starts
+  again. In a narrow window the mic delay slider lives here instead of on
+  the bar.
 - **Moving through the song.** The progress line is a scrubber: click it or
   drag along it. The two round buttons beside play skip ten seconds back or
   forward, as do the left and right arrow keys (thirty with Shift), and the
@@ -407,8 +414,9 @@ redone with the `retime` command under "Fixing a song's lyric timing".
 A lyric line too long for one row of the screen is sung as several: it is cut
 where a breath or a space falls nearest its middle, when the song is opened
 (`src/shared/lineBreaks.ts`). The pitch panel turns its page only between two
-lyric lines, taking as many whole lines as fit in eight seconds, so the bars
-for the words being sung are always in view together (`src/shared/pages.ts`).
+lyric lines. A page takes as many whole lines as fit in eight seconds, and one
+that would hold a single line is squeezed to as much as twelve to bring in the
+next, so pages turn about a third less often (`src/shared/pages.ts`).
 
 ### The `.uta` song file
 

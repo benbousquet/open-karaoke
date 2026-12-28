@@ -14,9 +14,10 @@ import { loadMicDevices, MIC_CHANGED } from '../audio/micDevice'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY, PhoneMic } from '../audio/phoneMic'
 import { followOutput } from '../audio/output'
 import { SongPlayer } from '../audio/player'
-import { MicIcon, StarIcon } from '../icons'
+import { GearIcon, MicIcon, StarIcon } from '../icons'
 import { LyricsView, type LyricsHandle } from './LyricsView'
 import { PitchLane, type TrailPoint } from './PitchLane'
+import { QuickSettings } from './QuickSettings'
 import { ScoreReport } from './ScoreReport'
 import { StageStars } from './StageStars'
 
@@ -92,6 +93,9 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   // How long the microphone runs behind the music, in milliseconds.
   const [micDelay, setMicDelay] = useState(loadMicDelay)
   const [controlsShown, setControlsShown] = useState(true)
+  // The quick settings panel, opened from the control bar.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const [reserved, setReserved] = useState<QueueItem | null>(null)
   // The phone code stays in the corner while singing, so anyone can join in at any time.
   const [phoneCode, setPhoneCode] = useState<string | null>(null)
@@ -613,6 +617,11 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return
+      // With the quick settings open, Escape puts them away, and keys pressed inside them are theirs.
+      if (settingsOpen) {
+        if (event.key === 'Escape') return setSettingsOpen(false)
+        if (event.target instanceof HTMLElement && event.target.closest('.stage-settings')) return
+      }
       if (event.code === 'Space') {
         event.preventDefault()
         toggle()
@@ -623,7 +632,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle, restart, onClose, skip])
+  }, [toggle, restart, onClose, skip, settingsOpen])
 
   // ---- phone remotes: report what is happening, and obey their buttons
   useEffect(() => {
@@ -700,7 +709,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
   const { manifest, media } = song
   const upNext = queue.find((item) => item.status === 'ready') ?? null
-  const showControls = controlsShown || phase === 'paused'
+  const showControls = controlsShown || phase === 'paused' || settingsOpen
 
   return (
     <div className={`stage phase-${phase} ${showControls ? 'controls-shown' : 'controls-hidden'}`}>
@@ -859,7 +868,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
             {t('stage.music')}
             <input type="range" min="0" max="1" step="0.05" value={backing} onChange={(event) => changeBacking(Number(event.target.value))} />
           </label>
-          <label className="slider" title="Raise this if notes you sing on time are marked late (Bluetooth speakers, TVs)">
+          <label className="slider delay" title="Raise this if notes you sing on time are marked late (Bluetooth speakers, TVs)">
             {t('stage.micDelay', { ms: micDelay })}
             <input type="range" min="0" max="500" step="5" value={micDelay} onChange={(event) => changeMicDelay(Number(event.target.value))} />
           </label>
@@ -869,11 +878,16 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
               <div ref={micMeter} />
             </div>
           </div>
+          <button className="icon tool" data-quick-settings aria-label={t('stage.settings')} title={t('stage.settings')} aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>
+            <GearIcon />
+          </button>
           <button className="ghost" onClick={onClose} title="Leave (Esc)">
             {t('stage.exit')}
           </button>
         </div>
       </footer>
+
+      {settingsOpen && phase !== 'results' && <QuickSettings scoring={mode} running={runMode} micDelay={micDelay} onMicDelay={changeMicDelay} onClose={closeSettings} />}
 
       {rekeying && phase !== 'loading' && (
         <div className="stage-toast" role="status">
