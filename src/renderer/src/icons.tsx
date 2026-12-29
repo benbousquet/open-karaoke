@@ -37,6 +37,12 @@ export const ConstellationIcon = () => (
     <circle cx="16" cy="12.6" r="1.7" />
   </Icon>
 )
+/** A voice rising and falling: the warm-ups. */
+export const WaveIcon = () => (
+  <Icon>
+    <path d="M2.5 10c1.6 0 1.9-4.5 3.5-4.5S8 14.5 10 14.5s2.2-9 4-9 1.9 4.5 3.5 4.5" />
+  </Icon>
+)
 export const MicIcon = () => (
   <Icon>
     <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" />

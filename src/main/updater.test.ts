@@ -51,11 +51,13 @@ const realPlatform = process.platform
 describe('updates', () => {
   let window: { setProgressBar: ReturnType<typeof vi.fn> } | null
   let busy: boolean
+  /** What the window's side rail was told, in order. */
+  let notices: unknown[]
 
   async function start(platform: NodeJS.Platform) {
     Object.defineProperty(process, 'platform', { value: platform })
     const { startUpdates } = await import('./updater')
-    startUpdates({ window: () => window as never, busy: () => busy })
+    startUpdates({ window: () => window as never, busy: () => busy, notice: (status) => notices.push(status) })
     return updater.autoUpdater
   }
   /** Let promises and zero-length timers run, without moving on to the next scheduled check. */
@@ -69,6 +71,7 @@ describe('updates', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     window = { setProgressBar: vi.fn() }
     busy = false
+    notices = []
     electron.app.quit.mockReset()
     electron.app.once.mockReset()
     mac.replaceable = false
@@ -140,6 +143,31 @@ describe('updates', () => {
       await settle()
       expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Songverse 1.1.0 is ready', buttons: ['Restart now', 'Later'] })
       expect(auto.quitAndInstall).toHaveBeenCalledTimes(1)
+    })
+
+    it('says in the window that it is downloading, how far along it is, and when it is ready', async () => {
+      const auto = await start('win32')
+      auto.emit('update-available', { version: '1.1.0' })
+      await settle()
+      auto.emit('download-progress', { percent: 42 })
+      auto.emit('update-downloaded', { version: '1.1.0' })
+      await settle()
+      expect(notices).toEqual([
+        { version: '1.1.0', state: 'downloading', share: null },
+        { version: '1.1.0', state: 'downloading', share: 0.42 },
+        { version: '1.1.0', state: 'ready', share: 1 },
+      ])
+    })
+
+    it('takes the notice away again when the download fails', async () => {
+      const auto = await start('win32')
+      auto.downloadUpdate.mockRejectedValue(new Error('connection lost'))
+      auto.emit('update-available', { version: '1.1.0' })
+      await settle()
+      expect(notices).toEqual([{ version: '1.1.0', state: 'downloading', share: null }, null])
+      // Progress that trickles in afterwards belongs to nothing.
+      auto.emit('download-progress', { percent: 80 })
+      expect(notices.length).toBe(2)
     })
 
     it('does not restart when the answer is Later', async () => {
@@ -224,6 +252,21 @@ describe('updates', () => {
       expect(window?.setProgressBar.mock.calls.map(([share]) => share)).toEqual([0.5, -1])
     })
 
+    it('says in the window that it is downloading, how far along it is, and when it is ready', async () => {
+      mac.prepare.mockImplementation(async (_version: string, _files: unknown, onProgress: (share: number) => void) => {
+        onProgress(0.5)
+        return mac.prepared
+      })
+      const auto = await start('darwin')
+      auto.emit('update-available', { version: '1.1.0', files })
+      await settle()
+      expect(notices).toEqual([
+        { version: '1.1.0', state: 'downloading', share: 0 },
+        { version: '1.1.0', state: 'downloading', share: 0.5 },
+        { version: '1.1.0', state: 'ready', share: 1 },
+      ])
+    })
+
     it('downloads a version once, however many times it is found', async () => {
       const auto = await start('darwin')
       for (let check = 0; check < 3; check++) {
@@ -243,6 +286,7 @@ describe('updates', () => {
       expect(mac.install).not.toHaveBeenCalled()
       expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Songverse 1.1.0 is available', buttons: ['Open download page', 'Later'] })
       expect(electron.shell.openExternal).toHaveBeenCalledTimes(1)
+      expect(notices.at(-1)).toBeNull() // no longer downloading
     })
   })
 

@@ -197,11 +197,18 @@ the foot of the Settings page.
    song, slowly, in the background, and keeps the answers in `genres.json` in
    the settings folder; until an answer arrives a song sits under "Genre not
    known". The layout is in `src/shared/galaxy.ts`.
-4. Processing takes roughly as long as the song is, often less. You can keep
+4. **Warm up** is a few minutes of vocal exercises before singing: lip rolls,
+   sirens, humming, a five-note scale and chords. The first time, it asks you
+   to slide from your lowest note to your highest and keeps that range (one per
+   singer name); every exercise is then fitted inside it, starting at the
+   bottom and climbing a little each round. Guide notes play as short plucks,
+   and the page shows your voice against the notes asked for. The exercises
+   and how they are judged are in `src/shared/warmup.ts`.
+5. Processing takes roughly as long as the song is, often less. You can keep
    searching and queueing meanwhile; songs are processed one at a time.
-5. **Start singing** plays the next ready song in the queue. Space pauses,
+6. **Start singing** plays the next ready song in the queue. Space pauses,
    R restarts, Esc leaves.
-6. Guests scan the QR code (same Wi-Fi) to search your songs and YouTube
+7. Guests scan the QR code (same Wi-Fi) to search your songs and YouTube
    and add themselves to the queue. Each phone can remove only its own songs.
 
 ### The singing screen
@@ -410,6 +417,20 @@ voice coming in may be a backing singer. Lines that carry straight on from
 the one before keep the database's time. A song made before this rule can be
 redone with the `retime` command under "Fixing a song's lyric timing".
 
+A music video often opens with something that is not the song. Nothing is cut
+from the file: the song's span is written into the manifest and the player
+starts and stops there (the quick settings on the singing screen can play the
+whole recording after all). Where the lyrics database has timing, the span is
+where its recording sits in the video, once the offset between the two is
+known. That offset comes from Whisper, and is doubted when it is more than the
+two recordings' lengths can explain: it is then kept only if it puts fewer
+lines over silence, or before the music starts, than the best offset the
+lengths do allow. Without database timing, the song starts where the backing
+track does, which is the weaker evidence: a quiet intro can look like a song
+that has not begun, so the start is never later than three seconds before the
+first lyric. Openings shorter than five seconds are left alone
+(`pipeline/utabako_pipeline/span.py`).
+
 A lyric line too long for one row of the screen is sung as several: it is cut
 where a breath or a space falls nearest its middle, when the song is opened
 (`src/shared/lineBreaks.ts`). The pitch panel turns its page only between two
@@ -423,7 +444,7 @@ A ZIP archive (rename one to `.zip` to look inside), stored uncompressed:
 
 | File | Contents |
 | --- | --- |
-| `manifest.json` | Title, artist, duration, source, and which files are present. Always first in the archive. |
+| `manifest.json` | Title, artist, duration, source, and which files are present. Always first in the archive. `span`, when present, is the part of the recording that is the song: `{start, end}` in seconds. |
 | `melody.json` | `notes`: `[{t, d, p}]` = start (s), duration (s), MIDI pitch. Plus the `low`/`high` range. |
 | `lyrics.json` | `lines`, each with `words`: `[{t, d, text}]`. Japanese lines also have `ruby`: `[{s, e, r}]` = start and end character, reading. |
 | `instrumental.m4a` | The backing track. |

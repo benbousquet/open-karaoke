@@ -1,7 +1,7 @@
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
-import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteInfo, SearchResult, StageStatus, VideoInfo } from '@shared/types'
+import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteInfo, SearchResult, StageStatus, VideoInfo, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
@@ -36,6 +36,10 @@ export interface UtabakoApi {
   search(query: string): Promise<SearchResult[]>
   /** New songs by artists sung lately or already in the library. */
   recommendations(): Promise<Recommendation[]>
+  /** A newer version being downloaded or ready to install, or null. */
+  getUpdate(): Promise<UpdateStatus | null>
+  /** Calls back as a download starts, progresses and finishes. Returns an unsubscribe. */
+  onUpdate(listener: (status: UpdateStatus | null) => void): () => void
   allowMicrophone(): Promise<boolean>
   /** Tell tablets which microphones this computer has and which is in use. */
   reportMics(mics: MicDevice[], micIds: string[]): void

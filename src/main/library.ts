@@ -97,7 +97,8 @@ export class Library {
         id: manifest.id,
         title: manifest.title,
         artist: manifest.artist,
-        duration: manifest.duration,
+        // How long there is to sing: a video's opening that is skipped does not count.
+        duration: manifest.span ? manifest.span.end - manifest.span.start : manifest.duration,
         hasVideo: Boolean(manifest.files.video),
         hasCover,
         coverUrl: null,

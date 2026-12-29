@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AppState, PhoneMicReading, RemoteCommand } from '@shared/types'
+import type { AppState, PhoneMicReading, RemoteCommand, UpdateStatus } from '@shared/types'
 import type { UtabakoApi } from './api'
 
 const api: UtabakoApi = {
@@ -27,6 +27,12 @@ const api: UtabakoApi = {
   search: (query) => ipcRenderer.invoke('search', query),
   recommendations: () => ipcRenderer.invoke('recommend'),
   songScores: (songId) => ipcRenderer.invoke('score:get', songId),
+  getUpdate: () => ipcRenderer.invoke('update:get'),
+  onUpdate: (listener) => {
+    const handler = (_event: IpcRendererEvent, status: UpdateStatus | null) => listener(status)
+    ipcRenderer.on('update', handler)
+    return () => ipcRenderer.off('update', handler)
+  },
   allowMicrophone: () => ipcRenderer.invoke('mic:allow'),
   reportMics: (mics, micIds) => ipcRenderer.send('mic:devices', mics, micIds),
   onMicSelect: (listener) => {

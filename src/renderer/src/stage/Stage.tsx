@@ -95,6 +95,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   const [controlsShown, setControlsShown] = useState(true)
   // The quick settings panel, opened from the control bar.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // A video's opening is skipped unless the whole recording is asked for (from the quick settings).
+  const [whole, setWhole] = useState(false)
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const [reserved, setReserved] = useState<QueueItem | null>(null)
   // The phone code stays in the corner while singing, so anyone can join in at any time.
@@ -404,9 +406,10 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         }
         // The clock and the line follow the song, or the pointer while it is being dragged along the line.
         if (now - lastHud < 1 || scrubbing.current != null) {
-          const shown = scrubbing.current != null ? scrubbing.current * current.duration : Math.max(time, 0)
-          if (clockText.current) clockText.current.textContent = `${formatDuration(shown)} / ${formatDuration(current.duration)}`
-          const share = Math.min(shown / current.duration, 1)
+          // Counted from where the song starts, which for a video with an opening is not zero.
+          const shown = scrubbing.current != null ? scrubbing.current * current.length : Math.max(time - current.start, 0)
+          if (clockText.current) clockText.current.textContent = `${formatDuration(shown)} / ${formatDuration(current.length)}`
+          const share = Math.min(shown / current.length, 1)
           if (progressBar.current) progressBar.current.style.width = `${share * 100}%`
           if (scrubBar.current) {
             scrubBar.current.setAttribute('aria-valuenow', String(Math.round(share * 100)))
@@ -420,6 +423,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
     const start = async () => {
       const loaded = await SongPlayer.load(context, song.media)
+      if (song.manifest.span) loaded.setSpan(song.manifest.span.start, song.manifest.span.end)
       if (cancelled) return loaded.dispose()
       loaded.setBackingVolume(stored('backingVolume', 1))
       loaded.setGuideVolume(stored('guideVolume', 0))
@@ -502,7 +506,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     scrubbed.current = false
     shownCounts.current = {}
     setResult(null)
-    current.seek(0)
+    current.seek(current.start)
     current.play()
     setPhase('playing')
   }, [melody])
@@ -519,7 +523,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       const current = player.current
       if (!current || (phase !== 'playing' && phase !== 'paused')) return
       const from = current.time
-      const to = Math.min(Math.max(seconds, 0), Math.max(current.duration - 1, 0))
+      const to = Math.min(Math.max(seconds, current.start), Math.max(current.end - 1, current.start))
       current.seek(to)
       scrubbed.current = true
       setBeat((count) => count + 1) // tell the remotes where the song is now
@@ -562,7 +566,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   const pointAt = (event: React.PointerEvent<HTMLDivElement>) => {
     const share = scrubShare(event)
     event.currentTarget.style.setProperty('--at', String(share))
-    if (scrubTime.current && player.current) scrubTime.current.textContent = formatDuration(share * player.current.duration)
+    if (scrubTime.current && player.current) scrubTime.current.textContent = formatDuration(share * player.current.length)
     return share
   }
   const onScrubStart = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -585,7 +589,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     if (scrubbing.current == null || !player.current) return
     const share = scrubShare(event)
     scrubbing.current = null
-    seekTo(share * player.current.duration)
+    seekTo(player.current.start + share * player.current.length)
   }
   const onScrubCancel = (event: React.PointerEvent<HTMLDivElement>) => {
     delete event.currentTarget.dataset.dragging
@@ -595,16 +599,20 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   // Where the singing is, as shares of the song: lines closer together than a
   // breath are one stretch. Drawn on the progress line, so a verse is easy to find.
   const sungParts = useMemo(() => {
-    const length = song.manifest.duration
+    // The line shows the part that is played: the song's span, or the whole recording.
+    const span = whole ? undefined : song.manifest.span
+    const begin = span?.start ?? 0
+    const length = (span?.end ?? song.manifest.duration) - begin
     const parts: { from: number; to: number }[] = []
-    if (!length) return parts
+    if (!(length > 0)) return parts
+    const share = (seconds: number) => Math.min(Math.max((seconds - begin) / length, 0), 1)
     for (const line of song.lyrics.lines) {
       const last = parts[parts.length - 1]
-      if (last && line.start / length - last.to < SUNG_GAP_SECONDS / length) last.to = Math.min(line.end / length, 1)
-      else parts.push({ from: Math.min(line.start / length, 1), to: Math.min(line.end / length, 1) })
+      if (last && share(line.start) - last.to < SUNG_GAP_SECONDS / length) last.to = share(line.end)
+      else parts.push({ from: share(line.start), to: share(line.end) })
     }
     return parts
-  }, [song])
+  }, [song, whole])
 
   const finishEarly = useCallback(() => {
     const current = player.current
@@ -638,7 +646,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   useEffect(() => {
     const shown = phase === 'playing' || phase === 'paused' || phase === 'results' ? phase : 'idle'
     const current = player.current
-    window.utabako.reportStage?.({ phase: shown, music: backing, guide, key, time: Math.max(current?.time ?? 0, 0), duration: current?.duration ?? 0 })
+    window.utabako.reportStage?.({ phase: shown, music: backing, guide, key, time: Math.max((current?.time ?? 0) - (current?.start ?? 0), 0), duration: current?.length ?? 0 })
   }, [phase, backing, guide, key, beat])
   useEffect(() => () => window.utabako.reportStage?.({ phase: 'idle', music: stored('backingVolume', 1), guide: stored('guideVolume', 0), key: 0, time: 0, duration: 0 }), [])
   // Remotes count the seconds themselves; a report every few seconds keeps them from drifting.
@@ -887,7 +895,19 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         </div>
       </footer>
 
-      {settingsOpen && phase !== 'results' && <QuickSettings scoring={mode} running={runMode} micDelay={micDelay} onMicDelay={changeMicDelay} onClose={closeSettings} />}
+      {settingsOpen && phase !== 'results' && <QuickSettings
+          scoring={mode}
+          running={runMode}
+          micDelay={micDelay}
+          onMicDelay={changeMicDelay}
+          opening={whole ? 0 : (song.manifest.span?.start ?? 0)}
+          onWhole={() => {
+            player.current?.setSpan()
+            setWhole(true)
+            restart()
+          }}
+          onClose={closeSettings}
+        />}
 
       {rekeying && phase !== 'loading' && (
         <div className="stage-toast" role="status">

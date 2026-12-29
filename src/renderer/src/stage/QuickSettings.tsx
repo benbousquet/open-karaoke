@@ -1,6 +1,7 @@
 import { AUTO_DELAY_KEY } from '@shared/autoDelay'
 import { t } from '@shared/i18n'
 import { SCORING_CHOICES, type ScoringChoice } from '@shared/scoring'
+import { formatDuration } from '@shared/types'
 import { useEffect, useRef, useState } from 'react'
 import { playTestSound } from '../audio/output'
 import { CloseIcon } from '../icons'
@@ -14,6 +15,10 @@ interface Props {
   /** The mic delay in use, in milliseconds. The control bar has this slider too, when it has room. */
   micDelay: number
   onMicDelay(ms: number): void
+  /** How many seconds of the video's opening are being skipped; 0 when none are. */
+  opening: number
+  /** Play the recording from its very start after all, opening included. */
+  onWhole(): void
   onClose(): void
 }
 
@@ -25,7 +30,7 @@ interface Props {
  * Each is the same setting as on the Settings page. Speakers and microphones
  * change at once; scoring changes when the song next starts from the top.
  */
-export function QuickSettings({ scoring, running, micDelay, onMicDelay, onClose }: Props) {
+export function QuickSettings({ scoring, running, micDelay, onMicDelay, opening, onWhole, onClose }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
   const chooseAutoDelay = (on: boolean) => {
@@ -52,6 +57,15 @@ export function QuickSettings({ scoring, running, micDelay, onMicDelay, onClose 
           <CloseIcon />
         </button>
       </header>
+
+      {opening > 0 && (
+        <section>
+          <p className="hint first">{t('stage.settings.opening', { time: formatDuration(opening) })}</p>
+          <button className="secondary" onClick={onWhole}>
+            {t('stage.settings.playWhole')}
+          </button>
+        </section>
+      )}
 
       <section>
         <h3>{t('settings.scoring')}</h3>

@@ -26,6 +26,9 @@ export class SongPlayer {
   private sources: AudioBufferSourceNode[] = []
   private startedAt = 0
   private offset = 0
+  /** The part of the recording that is played (see `setSpan`): all of it unless told otherwise. */
+  private from = 0
+  private to = Infinity
   playing = false
   onEnded: (() => void) | null = null
 
@@ -70,8 +73,35 @@ export class SongPlayer {
     this.pause()
     this.backing = audio.backing
     this.guide = audio.guide
-    this.offset = Math.min(this.offset, audio.backing.duration)
+    this.offset = Math.min(this.offset, this.end)
     if (wasPlaying) this.play()
+  }
+
+  /**
+   * Play only part of the recording: the song, without a video's opening or
+   * its credits. Times stay those of the whole recording, which is what the
+   * lyrics and notes are written in; only where playing starts, stops and may
+   * be moved to changes. With no arguments, the whole recording again.
+   */
+  setSpan(from = 0, to = Infinity): void {
+    const wasPlaying = this.playing
+    this.pause()
+    this.from = Math.max(from, 0)
+    this.to = Math.max(to, this.from)
+    this.offset = Math.min(Math.max(this.offset, this.start), this.end)
+    if (wasPlaying) this.play()
+  }
+
+  /** Where playing starts and stops, in seconds of the recording. */
+  get start(): number {
+    return Math.min(this.from, this.duration)
+  }
+  get end(): number {
+    return Math.min(this.to, this.duration)
+  }
+  /** How long the played part is. */
+  get length(): number {
+    return this.end - this.start
   }
 
   get duration(): number {
@@ -80,7 +110,7 @@ export class SongPlayer {
 
   /** Position in the song as it leaves the audio engine, in seconds. */
   get time(): number {
-    return this.playing ? Math.min(this.context.currentTime - this.startedAt, this.duration) : this.offset
+    return this.playing ? Math.min(this.context.currentTime - this.startedAt, this.end) : this.offset
   }
 
   /** Position as the listener hears it, allowing for output delay (Bluetooth, HDMI...). */
@@ -97,21 +127,21 @@ export class SongPlayer {
   }
 
   play(): void {
-    if (this.playing || this.offset >= this.duration) return
+    if (this.playing || this.offset >= this.end) return
     void this.context.resume()
     const when = this.context.currentTime + 0.05
     const start = (buffer: AudioBuffer, gain: GainNode) => {
       const source = this.context.createBufferSource()
       source.buffer = buffer
       source.connect(gain)
-      source.start(when, this.offset)
+      source.start(when, this.offset, this.end - this.offset)
       return source
     }
     const main = start(this.backing, this.backingGain)
     main.onended = () => {
       if (!this.sources.includes(main)) return // stopped by pause/seek, not by reaching the end
       this.stopSources()
-      this.offset = this.duration
+      this.offset = this.end
       this.playing = false
       this.onEnded?.()
     }
@@ -130,7 +160,7 @@ export class SongPlayer {
   seek(seconds: number): void {
     const wasPlaying = this.playing
     this.pause()
-    this.offset = Math.min(Math.max(seconds, 0), this.duration)
+    this.offset = Math.min(Math.max(seconds, this.start), this.end)
     if (wasPlaying) this.play()
   }
 

@@ -19,6 +19,12 @@ export interface SongManifest {
   language: string | null
   /** Absent on songs processed before furigana existed; the app then adds it. */
   hasFurigana?: boolean
+  /**
+   * The part of the recording that is the song, in seconds, when that is not
+   * all of it: a music video's opening scene is left out. Nothing is cut from
+   * the file; the player starts and stops here.
+   */
+  span?: { start: number; end: number }
   noteCount: number
   lineCount: number
 }
@@ -63,6 +69,14 @@ export interface Lyrics {
 }
 
 // ---- app state
+
+/** A newer version of the app on its way in: being fetched, or fetched and waiting for a restart. */
+export interface UpdateStatus {
+  version: string
+  state: 'downloading' | 'ready'
+  /** How much has been fetched, 0-1; null when that is not known. */
+  share: number | null
+}
 
 export interface LibrarySong {
   id: string

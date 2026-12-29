@@ -2,9 +2,9 @@ import { DEFAULT_SCORING } from '@shared/scoring'
 import { t } from '@shared/i18n'
 import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AppState, LoadedSong } from '@shared/types'
+import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { ConstellationIcon, GalaxyIcon, GearIcon, LibraryIcon } from './icons'
+import { ConstellationIcon, GalaxyIcon, GearIcon, LibraryIcon, WaveIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { FindSongs, type FindSongsHandle } from './views/FindSongs'
@@ -13,9 +13,10 @@ import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
 import { QueuePanel } from './views/QueuePanel'
 import { SettingsView } from './views/SettingsView'
+import { WarmupView } from './views/WarmupView'
 import { needsSetup, Welcome } from './views/Welcome'
 
-type View = 'songs' | 'galaxy' | 'settings'
+type View = 'songs' | 'galaxy' | 'warmup' | 'settings'
 
 const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
 
@@ -40,6 +41,14 @@ export function App() {
   }, [])
 
   useEffect(() => localStorage.setItem('singer', singer), [singer])
+
+  // A newer version on its way in: the rail says so while it downloads.
+  // (`?.` because a window left open across an update may have an older bridge without these.)
+  const [update, setUpdate] = useState<UpdateStatus | null>(null)
+  useEffect(() => {
+    void window.utabako.getUpdate?.().then(setUpdate)
+    return window.utabako.onUpdate?.(setUpdate)
+  }, [])
 
   useEffect(() => {
     if (!notice) return
@@ -128,11 +137,22 @@ export function App() {
           <ConstellationIcon />
           {t('nav.galaxy')}
         </button>
+        <button className="rail-link" aria-current={view === 'warmup' ? 'page' : undefined} onClick={() => setView('warmup')}>
+          <WaveIcon />
+          {t('nav.warmup')}
+        </button>
         <div className="rail-space" />
         {state.jobs.length > 0 && (
           <div className="rail-jobs">
             <span className="spinner" />
             {state.jobs.length === 1 ? t('jobs.one') : t('jobs.many', { n: state.jobs.length })}
+          </div>
+        )}
+        {update && (
+          <div className="rail-jobs rail-update" role="status">
+            {update.state === 'downloading' && <span className="spinner" />}
+            <span>{t(update.state === 'downloading' ? 'update.downloading' : 'update.ready', { version: update.version })}</span>
+            {update.state === 'downloading' && update.share != null && <b>{Math.round(update.share * 100)}%</b>}
           </div>
         )}
         <button className="rail-link" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>
@@ -170,6 +190,18 @@ export function App() {
               attempt={attempt}
               onSing={singNow}
               onNotice={setNotice}
+              onSongs={() => {
+                setView('songs')
+                setBrowsing(false)
+              }}
+            />
+          </div>
+        )}
+        {/* Open only while it is in use: it holds the microphone. Closed for a song, which needs the microphone itself. */}
+        {view === 'warmup' && !song && (
+          <div className="view">
+            <WarmupView
+              singer={singer}
               onSongs={() => {
                 setView('songs')
                 setBrowsing(false)

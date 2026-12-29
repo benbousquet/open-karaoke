@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import type { UpdateStatus } from '@shared/types'
 import { canReplace, install, prepare, runningBundle, type PreparedUpdate } from './macUpdate'
 
 /**
@@ -10,7 +11,8 @@ import { canReplace, install, prepare, runningBundle, type PreparedUpdate } from
  * by the packager; which repository to ask is in electron-builder.js). The
  * app reads the newest one and compares versions.
  *
- * A newer version is downloaded quietly in the background. When it is ready
+ * A newer version is downloaded in the background, with a line in the window
+ * saying so (`notice`) but nothing to answer. When it is ready
  * the app asks once: "Restart now" installs it and comes straight back;
  * "Later" installs it the next time the app is quit. How the installing is
  * done depends on the system:
@@ -52,6 +54,8 @@ export interface UpdateHooks {
   window: () => BrowserWindow | null
   /** True while a dialog would be in the way: a song is playing, or one is being processed. */
   busy: () => boolean
+  /** Told when a download starts, as it goes, and when it is ready; null when there is nothing to say after all. */
+  notice?: (status: UpdateStatus | null) => void
 }
 
 /** How this copy of the app can take a newer version. */
@@ -77,6 +81,8 @@ export function startUpdates(hooks: UpdateHooks): void {
   autoUpdater.autoInstallOnAppQuit = true
   const offered = new Set<string>() // what has already been asked about since the app started
   const fetching = new Set<string>() // versions being downloaded, or already downloaded
+  let coming: string | null = null // the version the system's updater is downloading now
+  const notice = (status: UpdateStatus | null): void => hooks.notice?.(status)
 
   /** Ask a yes/no question once nobody is singing. Resolves true for yes. */
   const ask = (key: string, text: { message: string; detail: string; yes: string; no: string }): Promise<boolean> =>
@@ -104,16 +110,22 @@ export function startUpdates(hooks: UpdateHooks): void {
     fetching.add(version)
     let update: PreparedUpdate
     try {
-      // The download shows as a bar on the app's Dock icon, and nowhere else.
-      update = await prepare(version, files, (share) => hooks.window()?.setProgressBar(share))
+      // The download shows as a bar on the app's Dock icon, and as a line in the window.
+      notice({ version, state: 'downloading', share: 0 })
+      update = await prepare(version, files, (share) => {
+        hooks.window()?.setProgressBar(share)
+        notice({ version, state: 'downloading', share })
+      })
     } catch (error) {
       fetching.delete(version)
+      notice(null)
       console.error('Could not get the update ready:', error instanceof Error ? error.message : error)
       return offerDownloadPage(version)
     } finally {
       hooks.window()?.setProgressBar(-1)
     }
     console.log('Update %s has been downloaded.', version)
+    notice({ version, state: 'ready', share: 1 })
     if (await ask(`ready ${version}`, TEXT.ready(version))) {
       install(update, true)
       app.quit()
@@ -122,14 +134,28 @@ export function startUpdates(hooks: UpdateHooks): void {
 
   autoUpdater.on('update-available', (info) => {
     void routeForThisCopy().then((route) => {
-      if (route === 'updater') return void autoUpdater.downloadUpdate().catch((error) => console.error('Could not download the update:', error))
+      if (route === 'updater') {
+        coming = info.version
+        notice({ version: info.version, state: 'downloading', share: null })
+        return void autoUpdater.downloadUpdate().catch((error) => {
+          coming = null
+          notice(null)
+          console.error('Could not download the update:', error)
+        })
+      }
       if (route === 'swap') return void swapOnMac(info.version, info.files)
       return void offerDownloadPage(info.version)
     })
   })
 
+  autoUpdater.on('download-progress', (progress: { percent: number }) => {
+    if (coming) notice({ version: coming, state: 'downloading', share: Math.min(Math.max(progress.percent / 100, 0), 1) })
+  })
+
   autoUpdater.on('update-downloaded', (info) => {
     console.log('Update %s has been downloaded.', info.version)
+    coming = null
+    notice({ version: info.version, state: 'ready', share: 1 })
     void ask(`ready ${info.version}`, TEXT.ready(info.version)).then((restart) => {
       if (restart) autoUpdater.quitAndInstall()
     })

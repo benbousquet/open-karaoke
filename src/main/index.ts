@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } fr
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
-import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteInfo, type SearchResult, type StageStatus } from '@shared/types'
+import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteInfo, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
 import { breakLongLines } from '@shared/lineBreaks'
+import { dropStrayNotes } from '@shared/strayNotes'
 import { keyMemoryName } from '@shared/keyMemory'
 import { pickArtists, pickNewSongs, type Recommendation, type SungSong } from '@shared/recommend'
 import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
@@ -22,6 +23,8 @@ import { startUpdates } from './updater'
 const YOUTUBE_PARTITION = 'persist:youtube'
 
 let window: BrowserWindow | null = null
+/** A newer version being downloaded, or ready and waiting for a restart: shown in the window's side rail. */
+let updateStatus: UpdateStatus | null = null
 
 // The app was first called Utabako, then Song Star. Its settings folder keeps
 // the first name, so nothing saved there (keys, scores, microphone timing) was
@@ -276,7 +279,12 @@ async function load(songId: string): Promise<LoadedSong> {
   }
   // A line too long for one row of the screen is sung as several.
   const lyrics = { ...opened.lyrics, lines: breakLongLines(opened.lyrics.lines) }
-  return { manifest: opened.manifest, melody: opened.melody, lyrics, media }
+  // Voices in a video's opening scene are not notes of the song: nobody is asked to sing them.
+  const span = opened.manifest.span
+  const inSong = span ? opened.melody.notes.filter((note) => note.t >= span.start && note.t < span.end) : opened.melody.notes
+  // Nor is a bass line left in the vocal track during an instrumental stretch.
+  const melody = { ...opened.melody, notes: dropStrayNotes(inSong, lyrics.lines) }
+  return { manifest: opened.manifest, melody, lyrics, media }
 }
 
 function registerIpc(): void {
@@ -391,6 +399,8 @@ function registerIpc(): void {
     micState = { mics: Array.isArray(mics) ? mics.slice(0, 20) : [], micIds: Array.isArray(micIds) ? micIds.map(String) : [] }
     server.broadcast()
   })
+
+  ipcMain.handle('update:get', () => updateStatus)
 
   ipcMain.handle('mic:allow', async () => {
     return process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true
@@ -532,6 +542,10 @@ app.whenReady().then(async () => {
   startUpdates({
     window: () => window,
     busy: () => stageStatus.phase !== 'idle' || jobs.list().some((job) => job.status !== 'failed'),
+    notice: (status) => {
+      updateStatus = status
+      window?.webContents.send('update', status)
+    },
   })
 
   app.on('activate', () => {

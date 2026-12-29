@@ -6470,6 +6470,11 @@ button.icon.round {
 .stage-settings .language {
   margin-top: 0;
 }
+.stage-settings .hint.first {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
 .stage-settings .hint {
   margin: 7px 0 0;
   font-size: 12px;
@@ -6534,5 +6539,363 @@ button.icon.round {
 @media (prefers-reduced-motion: reduce) {
   .stage-settings {
     animation: none;
+  }
+}
+
+/* A newer version downloading, or ready: one quiet line in the rail, above Settings. */
+.rail-update {
+  align-items: flex-start;
+  line-height: 1.35;
+}
+.rail-update .spinner {
+  flex: none;
+  margin-top: 2px;
+}
+.rail-update span:not(.spinner) {
+  flex: 1;
+  min-width: 0;
+}
+.rail-update b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- vocal warm-ups */
+.warmup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container-type: inline-size;
+}
+.warmup .library-head {
+  margin-bottom: 6px;
+}
+.warmup h2 {
+  margin: 0;
+  font: 650 16px var(--display);
+}
+.warmup-panel,
+.warmup-range,
+.warmup-all,
+.warmup-list li {
+  border: 1px solid rgba(210, 205, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+}
+.warmup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+}
+.warmup-panel h2 {
+  font-size: 20px;
+}
+.warmup-how {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.warmup-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.warmup-tip svg {
+  flex: none;
+}
+.warmup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.warmup-actions .spacer {
+  flex: 1;
+}
+
+/* Before any range is known: one thing to do. */
+.warmup-first {
+  align-items: flex-start;
+  padding: 28px;
+}
+.warmup-first .primary {
+  margin-top: 6px;
+  padding: 9px 18px;
+}
+.warmup-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--gold);
+  background: rgba(255, 207, 58, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.28);
+}
+
+/* The range, as a lit stretch of a keyboard four octaves long. */
+.warmup-range {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+}
+.warmup-range-text {
+  flex: none;
+  max-width: 230px;
+}
+.warmup-range-text p,
+.warmup-all p,
+.warmup-text p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.range-bar {
+  flex: 1;
+  min-width: 120px;
+}
+.range-track {
+  position: relative;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(210, 205, 255, 0.12);
+}
+.range-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #a6d0ff, #ffd896);
+}
+.range-ends {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.range-ends b {
+  font: 650 13.5px var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.warmup-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  background: linear-gradient(100deg, rgba(255, 207, 58, 0.09), rgba(255, 255, 255, 0.04) 60%);
+  border-color: rgba(255, 207, 58, 0.2);
+}
+.warmup-all .primary {
+  flex: none;
+  padding: 9px 18px;
+  white-space: nowrap;
+}
+.warmup-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.warmup-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+}
+.warmup-number {
+  flex: none;
+  width: 22px;
+  font: 650 15px var(--digit-face, var(--display));
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.warmup-text {
+  flex: 1;
+  min-width: 0;
+}
+.warmup-text b {
+  font: 600 14px var(--body);
+}
+.warmup-length {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.warmup-list button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Finding the range: the note being sung, large, over the keyboard line. */
+.range-now {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 52px;
+}
+.range-note {
+  min-width: 2.6ch;
+  font: 700 44px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.range-heard {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.range-heard b {
+  font: 650 15px var(--display);
+  color: var(--text);
+}
+.range-heard i {
+  width: 14px;
+}
+.range-canvas {
+  width: 100%;
+  height: 84px;
+}
+
+/* An exercise in progress. */
+.practice-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.practice-head h2 {
+  margin-bottom: 5px;
+}
+.practice-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.practice-status .spacer {
+  flex: 1;
+}
+.practice-status .tag {
+  padding: 1px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  color: #a6d0ff;
+  background: rgba(166, 208, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(166, 208, 255, 0.3);
+}
+.practice-status .tag[data-phase='sing'] {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow: none;
+}
+.practice-status .tag[data-phase='paused'] {
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+.practice-key {
+  color: var(--text-3);
+}
+.practice-last {
+  font-weight: 600;
+  color: var(--gold);
+}
+.practice-canvas {
+  width: 100%;
+  height: 200px;
+  border-radius: 12px;
+  background: rgba(4, 2, 18, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.08);
+}
+.practice-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.practice-steps li {
+  counter-increment: step;
+}
+.practice-steps li::before {
+  content: counter(step) ' ';
+  font-variant-numeric: tabular-nums;
+}
+.practice-steps li[data-state='now'] {
+  font-weight: 600;
+  color: var(--text);
+}
+.practice-steps li[data-state='done'] {
+  color: var(--gold);
+}
+
+.warmup-summary ul {
+  display: grid;
+  gap: 9px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.warmup-summary li {
+  display: grid;
+  grid-template-columns: minmax(110px, 180px) 1fr auto;
+  align-items: center;
+  gap: 14px;
+  font-size: 13.5px;
+}
+.summary-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(210, 205, 255, 0.12);
+  overflow: hidden;
+}
+.summary-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffb01f, #ffe58a);
+}
+.warmup-summary li b {
+  min-width: 96px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+/* A narrow page: the range's words above its bar. */
+@container (max-width: 640px) {
+  .warmup-range {
+    flex-wrap: wrap;
+  }
+  .warmup-range-text {
+    max-width: none;
+    flex: 1 1 100%;
   }
 }
