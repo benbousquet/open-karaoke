@@ -371,6 +371,48 @@ def test_lyrics_that_miss_most_of_the_singing_are_not_believed():
     assert lyrics.covers_the_singing([], [])
 
 
+def test_a_different_edit_gets_an_offset_for_each_section():
+    # The video's interlude after line 10 is 7 s shorter than the album's.
+    raw = [13.0 + 7.0 * i for i in range(10)] + [105.0 + 7.0 * i for i in range(10)]
+    found = _found(raw)
+    found.duration = 295.0
+    sung = [t - 1.8 for t in raw[:10]] + [t - 8.8 for t in raw[10:]]
+    aligned = _aligned(sung)
+    aligned[4] = _aligned([sung[4] + 3.0])[0]  # one line Whisper got wrong
+    assert [(first, round(offset, 1)) for first, offset in lyrics.sections(found, aligned)] == [(0, -1.8), (10, -8.8)]
+    lyrics.settle_line_times(found, aligned, _repetitive(raw, sung), duration=294.0, music_start=0.5)
+    assert all(abs(start - at) < 0.05 for start, at in zip(found.starts, sung))
+
+
+def test_the_same_edit_is_one_section():
+    raw = [10.0 + 4.0 * i for i in range(12)]
+    wobbly = _aligned([t + 0.6 + (0.3 if i % 3 == 0 else -0.2) for i, t in enumerate(raw)])
+    assert len(lyrics.sections(_found(raw), wobbly)) == 1
+    assert lyrics.sections(_found(raw), [[] for _ in raw]) == []
+
+
+def test_words_heard_before_the_music_are_not_lyrics():
+    line = lambda start, end: lyrics.Line([lyrics.Word(start, end - start, "paper")])
+    spoken, sung = [line(0.0, 22.0), line(24.0, 30.0)], [line(39.7, 42.0), line(42.4, 50.0)]
+    assert lyrics.sung_lines(spoken + sung, (37.0, 392.0)) == sung
+    assert lyrics.sung_lines(spoken + sung, None) == spoken + sung
+    # A line that is still going when the music comes in is kept, and so is everything if nothing else would be.
+    assert lyrics.sung_lines([line(35.0, 38.0)] + sung, (37.0, 392.0))[0].start == 35.0
+    assert lyrics.sung_lines(spoken, (37.0, 392.0)) == spoken
+
+
+def test_a_recording_at_another_speed_keeps_none_of_the_database_times():
+    # The database's version is 4% faster: its lines slip further behind ours all the way through.
+    raw = [17.0 + 4.5 * i for i in range(24)]
+    found = _found(raw, same_length=False)
+    ours = _aligned([4.5 + t * 1.04 - 0.7 for t in raw])
+    assert lyrics.drifts(found, ours)
+    assert lyrics.settle_line_times(found, ours, [], duration=321.0) is None
+    assert found.starts is None
+    # A steady offset is not a drift.
+    assert not lyrics.drifts(_found(raw, same_length=False), _aligned([t + 8.0 for t in raw]))
+
+
 def test_where_the_music_starts_and_stops():
     quiet, playing = [0.004] * 20, [0.2] * 400  # ten quiet seconds, then 200 of music
     assert span.music_span(quiet + playing + quiet) == (10.0, 210.0)

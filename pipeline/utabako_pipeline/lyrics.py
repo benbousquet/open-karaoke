@@ -508,6 +508,93 @@ def _rescue_offset(found: Found, shift: float | None, spans: list[Span], phrases
     return shift
 
 
+# Offsets this far apart belong to different sections of the song, not to Whisper's wobble.
+SECTION_APART_SECONDS = 2.0
+# A section is believed once this many lines in a row agree on its offset.
+SECTION_LINES = 3
+
+
+def sections(found: Found, aligned: list[list[Word]] | None) -> list[tuple[int, float]]:
+    """The song cut where the database's recording and ours part company.
+
+    A music video is often a different edit from the album track: a verse
+    shorter here, an interlude longer there. Up to the first such change every
+    line is one offset from the database, and after it another. Whisper,
+    placing the lines by ear, shows this as a run of lines that agree on one
+    offset followed by a run that agree on a different one.
+
+    Returns (first line, offset) for each section, in order: one entry when
+    the two recordings are the same edit, none when Whisper has nothing
+    consistent to say.
+    """
+    deltas = [
+        placed[0].start - raw if _well_timed(placed) else None
+        for raw, placed in zip(found.raw_starts or [], aligned or [])
+    ]
+    found_sections: list[tuple[int, list[float]]] = []
+    index = 0
+    while index < len(deltas):
+        if deltas[index] is None:
+            index += 1
+            continue
+        # A run starting here: the lines that follow, skipping the odd stray, as long as they agree with it.
+        run = [deltas[index]]
+        last = index
+        misses = 0
+        for later in range(index + 1, len(deltas)):
+            delta = deltas[later]
+            if delta is None:
+                continue
+            middle = sorted(run)[len(run) // 2]
+            if abs(delta - middle) <= SECTION_APART_SECONDS / 2:
+                run.append(delta)
+                last = later
+                misses = 0
+            else:
+                misses += 1
+                if misses >= 2:
+                    break
+        if len(run) >= SECTION_LINES:
+            found_sections.append((index, run))
+            index = last + 1
+        else:
+            index += 1
+    # Neighbouring runs on the same offset are one section seen twice.
+    merged: list[tuple[int, list[float]]] = []
+    for first, run in found_sections:
+        middle = sorted(run)[len(run) // 2]
+        if merged and abs(sorted(merged[-1][1])[len(merged[-1][1]) // 2] - middle) < SECTION_APART_SECONDS:
+            merged[-1][1].extend(run)
+        else:
+            merged.append((first, list(run)))
+    return [(first, sorted(run)[len(run) // 2]) for first, run in merged]
+
+
+# The database's recording is at another speed if its lines slip this far against ours from one end of the song to the other.
+DRIFT_SECONDS = 1.5
+
+
+def drifts(found: Found, aligned: list[list[Word]] | None) -> bool:
+    """Whether the database's lines slide steadily against ours: a recording at a different speed.
+
+    Some entries are timed against a version a few per cent faster or slower.
+    No offset fits such a song: whatever is right at the start is seconds out
+    by the end. Its line times are then worse than none.
+    """
+    deltas = [placed[0].start - raw for raw, placed in zip(found.raw_starts or [], aligned or []) if _well_timed(placed)]
+    if len(deltas) < 9:
+        return False
+    third = len(deltas) // 3
+    middle = lambda values: sorted(values)[len(values) // 2]
+    slipped = abs(middle(deltas[:third]) - middle(deltas[-third:]))
+    if slipped <= DRIFT_SECONDS:
+        return False
+    # A slide, not a step: a different edit changes its offset all at once, between two lines.
+    smooth = [middle(deltas[max(0, i - 1) : i + 2]) for i in range(len(deltas))]
+    biggest_step = max(abs(b - a) for a, b in zip(smooth, smooth[1:]))
+    return biggest_step < 0.6 * slipped
+
+
 def settle_line_times(
     found: Found,
     aligned: list[list[Word]] | None,
@@ -531,8 +618,28 @@ def settle_line_times(
     """
     if found.raw_starts is None:
         return None
-    timed = [(raw, placed) for raw, placed in zip(found.raw_starts, aligned or []) if _well_timed(placed)]
     phrases = phrase_starts(spans or [])
+    # A different edit: each section has its own offset, and Whisper's word for where the lines are is taken.
+    # (`merge_timing` then puts each line on the voice, or on Whisper's start, as for any song.)
+    parts = sections(found, aligned)
+    if not found.same_length and drifts(found, aligned):
+        print("the lyrics database's recording runs at a different speed; its line times are not used")
+        found.starts, found.bounds = None, []
+        return None
+    if len(parts) > 1:
+        def offset_at(index: int) -> float:
+            return next(offset for first, offset in reversed(parts) if first <= index or first == parts[0][0])
+
+        line_of = {raw: index for index, raw in enumerate(found.raw_starts)}
+        found.starts = [raw + offset_at(index) for index, raw in enumerate(found.raw_starts)]
+        # A break the database marks belongs to the section of the line before it.
+        found.bounds = [
+            mark + offset_at(line_of.get(mark, max((i for i, raw in enumerate(found.raw_starts) if raw <= mark), default=0)))
+            for mark in found.raw_bounds
+        ]
+        print("this recording is a different edit from the database's: " + ", ".join(f"{offset:+.2f} s from line {first + 1}" for first, offset in parts))
+        return parts[0][1]
+    timed = [(raw, placed) for raw, placed in zip(found.raw_starts, aligned or []) if _well_timed(placed)]
     heard = [(raw, _nearest(phrases, placed[0].start, PHRASE_QUIET_SECONDS)) for raw, placed in timed]
     offset = _agreed_offset([phrase - raw for raw, phrase in heard if phrase is not None], max(4, 0.3 * len(found.lines)))
     lead = LINE_LEAD_SECONDS
@@ -710,6 +817,19 @@ def covers_the_singing(lines: list[Line], spans: list[Span]) -> bool:
     return covered / sung >= LEAST_COVERAGE
 
 
+def sung_lines(lines: list[Line], music: Span | None) -> list[Line]:
+    """Transcribed lines without the ones that are over before the music begins.
+
+    Whisper writes down whatever it hears. In a video that opens with a scene,
+    that is the dialogue; over a silent lead-in it sometimes invents a line.
+    Neither is a lyric, and while they stand the opening cannot be skipped.
+    """
+    if not music:
+        return lines
+    kept = [line for line in lines if line.end > music[0]]
+    return kept or lines
+
+
 def build(
     vocals_wav: Path,
     title: str,
@@ -758,6 +878,7 @@ def build(
         on_progress(0.3, "No lyrics found, transcribing")
         try:
             lines, language = transcribe(vocals_wav, spans)
+            lines = sung_lines(lines, music)
             source = "transcribed"
         except Exception as error:
             print(f"transcription failed: {error}")
