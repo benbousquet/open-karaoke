@@ -43,8 +43,13 @@ def write_song(
     melody: dict,
     lyrics: dict,
     files: dict[str, Path | None],
+    span: list[float] | None = None,
 ) -> tuple[Path, dict]:
-    """Pack everything into one `.uta` file and return (path, manifest)."""
+    """Pack everything into one `.uta` file and return (path, manifest).
+
+    `span` is the part of the recording that is the song, as [start, end] in
+    seconds, when that is not all of it (see span.py).
+    """
     present = {role: path for role, path in files.items() if path and path.exists()}
     manifest = {
         "format": FORMAT,
@@ -62,6 +67,7 @@ def write_song(
         "noteCount": len(melody.get("notes", [])),
         "lineCount": len(lyrics.get("lines", [])),
     }
+    set_span(manifest, span)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     name = safe_filename(f"{artist} - {title}" if artist else title)
@@ -76,6 +82,14 @@ def write_song(
             archive.write(path, path.name)
     partial.replace(target)  # a half-written song never appears in the library
     return target, manifest
+
+
+def set_span(manifest: dict, span: list[float] | None) -> None:
+    """Record which part of the recording is the song, or that all of it is."""
+    if span:
+        manifest["span"] = {"start": float(span[0]), "end": float(span[1])}
+    else:
+        manifest.pop("span", None)
 
 
 def read_song(path: Path) -> tuple[dict, dict]:

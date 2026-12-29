@@ -80,6 +80,8 @@ class Found:
     raw_starts: list[float] | None = None
     raw_bounds: list[float] = field(default_factory=list)
     same_length: bool = False
+    # How long the database's recording is, in seconds, when it says.
+    duration: float | None = None
     # The database's own names for the song, set only when the recording's
     # length matches ours closely enough to be sure it is the same song.
     title: str | None = None
@@ -198,6 +200,7 @@ def lookup(title: str, artist: str, duration: float | None) -> Found | None:
                 raw_starts=[t for t, _ in sung],
                 raw_bounds=[t for t, _ in entries],
                 same_length=trusted,
+                duration=float(record["duration"]) if record.get("duration") else None,
                 **names,
             )
     plain = [line.strip() for line in (record.get("plainLyrics") or "").splitlines() if line.strip()]
@@ -415,7 +418,103 @@ def _agreed_offset(deltas: list[float], needed: float) -> float | None:
     return offset if spread <= MAX_OFFSET_SPREAD else None
 
 
-def settle_line_times(found: Found, aligned: list[list[Word]] | None, spans: list[Span] | None = None) -> float | None:
+# An offset may exceed what the two recordings' lengths allow by this much before it needs proving.
+OFFSET_SLACK_SECONDS = 4.0
+
+
+def _misplaced(found: Found, spans: list[Span], music_start: float | None, shift: float) -> int:
+    """How many lines an offset would put where nobody can be singing them.
+
+    That is: over silence, or before the music has begun.
+    """
+    marks = sorted(found.raw_bounds)
+    count = 0
+    for raw in found.raw_starts or []:
+        start = raw + shift
+        following = next((mark + shift for mark in marks if mark + shift > start + 0.05), start + 4.0)
+        end = min(following, start + 4.0)
+        if music_start is not None and start < music_start - 1.0:
+            count += 1
+        elif not any(span_start < end and span_end > start for span_start, span_end in spans):
+            count += 1
+    return count
+
+
+def _voiced_offset(starts: list[float], phrases: list[float], low: float, high: float) -> tuple[float, int]:
+    """The offset between `low` and `high` that puts the most lines where a voice comes in, and how many.
+
+    Among offsets that match as many lines, the one that puts them closest.
+    """
+    best, most, least = 0.0, -1, 0.0
+    for step in range(int(round((high - low) / 0.1)) + 1):
+        offset = low + step * 0.1
+        near = [abs(raw + offset - phrase) for raw in starts for phrase in [_nearest(phrases, raw + offset, 0.45)] if phrase is not None]
+        apart = sum(near) / len(near) if near else 0.0
+        if len(near) > most or (len(near) == most and apart < least):
+            best, most, least = offset, len(near), apart
+    return best, most
+
+
+def _check_offset(
+    found: Found, shift: float | None, spans: list[Span], phrases: list[float], duration: float | None, music_start: float | None
+) -> float | None:
+    """Doubt an offset that the two recordings' lengths cannot explain.
+
+    If our recording is ten seconds longer than the database's, the database
+    can be up to ten seconds ahead of it and no more. Whisper sometimes places
+    every line of a repetitive song one line early or late, all agreeing with
+    each other, which gives an offset well outside that. Such an offset is
+    kept only if it fits the sound better than the best one inside: fewer
+    lines over silence or before the music starts. That is the case for a
+    video with a real opening, whose database entry was timed against the
+    album track but filed under the video's length.
+    """
+    if shift is None or not found.duration or not duration or not found.raw_starts:
+        return shift
+    extra = duration - found.duration
+    low, high = min(0.0, extra) - OFFSET_SLACK_SECONDS, max(0.0, extra) + OFFSET_SLACK_SECONDS
+    if low <= shift <= high:
+        return shift
+    nearby, matched = _voiced_offset(found.raw_starts, phrases, low, high)
+    nearby -= LINE_LEAD_SECONDS
+    if _misplaced(found, spans, music_start, shift) < _misplaced(found, spans, music_start, nearby):
+        return shift
+    if matched >= max(4, 0.15 * len(found.lines)):
+        print(f"an offset of {shift:+.2f} s does not fit recordings {extra:+.1f} s apart in length; the voice says {nearby:+.2f} s")
+        return nearby
+    return 0.0 if found.same_length else None
+
+
+def _rescue_offset(found: Found, shift: float | None, spans: list[Span], phrases: list[float], music_start: float | None) -> float | None:
+    """Look for another offset when the one in hand leaves many lines with nobody singing them.
+
+    That happens when the video opens with something the database's recording
+    does not have and Whisper could not place the lines to reveal it. Every
+    offset from a little before to two minutes after is tried against where
+    the voice comes in; the best is taken only if it rescues most of those lines.
+    """
+    starts = found.raw_starts or []
+    base = shift if shift is not None else (0.0 if found.same_length else None)
+    if base is None or not spans or len(starts) < 6:
+        return shift
+    stranded = _misplaced(found, spans, music_start, base)
+    if stranded < max(3, 0.12 * len(starts)):
+        return shift
+    best, matched = _voiced_offset(starts, phrases, -20.0, 120.0)
+    best -= LINE_LEAD_SECONDS
+    if matched >= max(4, 0.15 * len(starts)) and _misplaced(found, spans, music_start, best) <= stranded / 2:
+        print(f"{stranded} lines had nobody singing them; an offset of {best:+.2f} s puts the lyrics on the voice")
+        return best
+    return shift
+
+
+def settle_line_times(
+    found: Found,
+    aligned: list[list[Word]] | None,
+    spans: list[Span] | None = None,
+    duration: float | None = None,
+    music_start: float | None = None,
+) -> float | None:
     """Work out how the database's timing lines up with this recording.
 
     The database was timed against one particular recording. A music video of
@@ -440,8 +539,9 @@ def settle_line_times(found: Found, aligned: list[list[Word]] | None, spans: lis
     if offset is None:
         offset = _agreed_offset([placed[0].start - raw for raw, placed in timed], max(4, 0.4 * len(found.lines)))
         lead = WHISPER_LATENESS
-    if offset is not None:
-        shift = offset - lead
+    shift = _check_offset(found, offset - lead if offset is not None else None, spans or [], phrases, duration, music_start)
+    shift = _rescue_offset(found, shift, spans or [], phrases, music_start)
+    if shift is not None:
         if abs(shift) < MIN_OFFSET_SECONDS:
             shift = 0.0
         found.starts = [t + shift for t in found.raw_starts]
@@ -482,6 +582,37 @@ def fit_to_slot(words: list[Word], start: float, limit: float) -> list[Word]:
     return fitted
 
 
+# A first word Whisper makes longer than this has been stretched back over what came before: its start is not to be
+# believed. (A slow song's first syllable can honestly last more than a second.)
+SMEARED_SECONDS = 1.5
+# Whisper must be compared with the voice on at least this many lines before it is preferred to the database.
+WITNESS_LINES = 3
+
+
+def aligner_is_the_better_witness(expected: list[float], placed_lines: list[list[Word]], phrases: list[float]) -> bool:
+    """Whether, in this song, Whisper's line starts sit closer to the voice than the database's.
+
+    Only some lines begin after a silence, where the voice coming in says
+    exactly when. On those lines both witnesses can be checked. Whichever is
+    closer there, taken over the song, is believed on the lines that cannot be
+    checked. Databases differ: some entries are timed to a tenth of a second,
+    some run half a second late throughout.
+    """
+    database, whisper = [], []
+    for start, placed in zip(expected, placed_lines):
+        if not _well_timed(placed):
+            continue
+        phrase = _nearest(phrases, start, SEARCH_SECONDS)
+        if phrase is None:
+            continue
+        database.append(abs(start - (phrase - LINE_LEAD_SECONDS)))
+        whisper.append(abs(placed[0].start - phrase))
+    if len(whisper) < WITNESS_LINES:
+        return False
+    middle = lambda values: sorted(values)[len(values) // 2]
+    return middle(whisper) <= middle(database)
+
+
 def keep_words(words: list[Word], start: float, limit: float) -> list[Word]:
     """Begin a line at `start` and leave its other words where Whisper heard them.
 
@@ -511,14 +642,21 @@ def merge_timing(
     heard: list[bool] = []
     if found.starts is not None:
         phrases = phrase_starts(spans)
+        by_ear = aligner_is_the_better_witness(found.starts, placed_lines, phrases)
         for index, expected in enumerate(found.starts):
             placed = placed_lines[index]
-            better = heard_start(expected, placed[0] if _well_timed(placed) else None, phrases)
+            good = _well_timed(placed)
+            better = heard_start(expected, placed[0] if good else None, phrases)
+            kept = better is not None
+            # A line that runs straight on from the one before has no entrance to go by.
+            # Whisper's start is used for it in a song where Whisper has proved the truer.
+            if better is None and by_ear and good and placed[0].duration <= SMEARED_SECONDS and abs(placed[0].start - expected) <= ALIGN_TRUST_SECONDS:
+                better, kept = placed[0].start, True
             # Never at or before the line above: two lines cannot claim one entrance.
             if better is not None and starts and better <= starts[-1] + 0.2:
-                better = None
+                better, kept = None, False
             starts.append(expected if better is None else better)
-            heard.append(better is not None)
+            heard.append(kept)
     # A line has until the next one begins, or until a break the database marks.
     breaks = set(found.bounds) - set(found.starts or [])
     bounds = sorted(breaks | set(starts))
@@ -534,7 +672,7 @@ def merge_timing(
 
         start = starts[index]
         limit = next((b for b in bounds if b > start + 0.05), duration)
-        if good and heard[index] and _hears(placed[0], start + LINE_LEAD_SECONDS):
+        if good and heard[index] and (_hears(placed[0], start + LINE_LEAD_SECONDS) or placed[0].start == start):
             words = keep_words(placed, start, limit)
         elif good and abs(placed[0].start - start) <= ALIGN_TRUST_SECONDS:
             words = fit_to_slot(placed, start, limit)
@@ -549,6 +687,29 @@ def merge_timing(
     return sorted(lines, key=lambda line: line.start)
 
 
+# No sung line lasts longer than this; one that does has been stretched over lyrics that are missing.
+LONGEST_LINE_SECONDS = 20.0
+# Lyrics with no times of their own must account for at least this share of the singing to be believed.
+LEAST_COVERAGE = 0.5
+
+
+def covers_the_singing(lines: list[Line], spans: list[Span]) -> bool:
+    """Whether these lines account for most of the singing in the recording.
+
+    Plain lyrics from the database carry no times, so Whisper has to find
+    where each line is sung. If the entry is for another version, or is only
+    part of the song, the lines land on a fraction of the singing and the rest
+    goes by with nothing on screen. Then it is better to write the words down
+    from the recording itself.
+    """
+    sung = sum(end - start for start, end in spans)
+    if sung <= 0:
+        return True
+    proper = [line for line in lines if line.end - line.start <= LONGEST_LINE_SECONDS]
+    covered = sum(max(0.0, min(end, line.end) - max(start, line.start)) for line in proper for start, end in spans)
+    return covered / sung >= LEAST_COVERAGE
+
+
 def build(
     vocals_wav: Path,
     title: str,
@@ -557,12 +718,19 @@ def build(
     spans: list[Span],
     on_progress,
     use_whisper: bool = True,
+    music: Span | None = None,
 ) -> dict:
-    """Produce the lyrics section of a song file."""
+    """Produce the lyrics section of a song file.
+
+    `music` is where the backing track starts and stops, if that is known. The
+    result's `span` is the part of the recording that is the song (see
+    span.py), or None when that is all of it.
+    """
     on_progress(0.02, "Looking up lyrics")
     found = lookup(title, artist, duration)
     lines: list[Line] = []
     source, language = "none", None
+    offset: float | None = None
 
     if found:
         language = guess_language(found.lines)
@@ -573,12 +741,18 @@ def build(
                 aligned, language = align(vocals_wav, found.lines, language, spans)
             except Exception as error:  # fall back to even spacing
                 print(f"word alignment unavailable: {error}")
-        shift = settle_line_times(found, aligned, spans)
+        shift = settle_line_times(found, aligned, spans, duration, music[0] if music else None)
         if shift:
             print(f"lyrics database is {shift:+.2f} s off this recording; all lines shifted")
+        # With trusted line times the released track's place in this recording is known:
+        # at the offset measured, or exactly on it when none was needed.
+        offset = (shift or 0.0) if found.starts else None
         lines = merge_timing(found, aligned, spans, duration)
         timed = "timed" if found.starts else "plain"
         source = f"lookup-{timed}" + ("+aligned" if aligned else "")
+        if not found.starts and lines and use_whisper and not covers_the_singing(lines, spans):
+            print("the lyrics found cover less than half of the singing; writing them down from the recording instead")
+            lines, offset = [], None
 
     if not lines and use_whisper:
         on_progress(0.3, "No lyrics found, transcribing")
@@ -597,11 +771,22 @@ def build(
     except Exception as error:  # lyrics without furigana are still lyrics
         print(f"furigana unavailable: {error}")
 
+    from . import span as song
+
+    whole = song.song_span(
+        duration,
+        first_line=lines[0].start if lines else None,
+        last_line=lines[-1].end if lines else None,
+        offset=offset,
+        released_length=found.duration if found and offset is not None else None,
+        music=music,
+    )
     on_progress(1.0, None)
     return {
         "source": source,
         "language": language,
         "furigana": has_furigana,
+        "span": list(whole) if whole else None,
         "lines": result_lines,
         "matchedTitle": found.title if found else None,
         "matchedArtist": found.artist if found else None,

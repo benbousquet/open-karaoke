@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from utabako_pipeline import bundle, furigana, lyrics, melody
+from utabako_pipeline import bundle, furigana, lyrics, melody, span
 from utabako_pipeline.download import clean_title, guess_song, shift_filter, shifted_name
 
 
@@ -262,11 +262,155 @@ def test_a_line_the_database_marks_early_starts_with_the_voice_and_keeps_its_wor
     assert lines[1].start == 20.0
 
 
+def _legato(database_late: float, whisper_off: float):
+    """Ten lines four seconds apart. The voice only pauses before lines 0, 3, 6 and 9; the rest run on."""
+    sung = [10.0 + 4.0 * i for i in range(10)]
+    found = lyrics.Found(lines=["paper lanterns"] * 10, starts=[t + database_late for t in sung], bounds=[t + database_late for t in sung] + [60.0])
+    aligned = [[lyrics.Word(t + whisper_off, 0.4, "paper "), lyrics.Word(t + whisper_off + 0.6, 0.8, "lanterns")] for t in sung]
+    spans = [(sung[i], sung[i + 3] - 0.8) if i + 3 < len(sung) else (sung[i], sung[i] + 3.0) for i in (0, 3, 6, 9)]
+    return sung, found, aligned, spans
+
+
+def test_lines_that_run_on_follow_whisper_where_whisper_is_the_truer():
+    # The database runs half a second late throughout; Whisper is on the voice.
+    sung, found, aligned, spans = _legato(database_late=0.5, whisper_off=0.02)
+    lines = lyrics.merge_timing(found, aligned, spans, duration=80.0)
+    assert all(abs(line.start - at) <= 0.1 for line, at in zip(lines, sung))
+    # ...and each line's second word stays where Whisper heard it.
+    assert abs(lines[1].words[1].start - (sung[1] + 0.62)) < 1e-6
+
+
+def test_lines_that_run_on_keep_the_database_where_it_is_the_truer():
+    # The database is on the voice; Whisper wanders 0.6 s late.
+    sung, found, aligned, spans = _legato(database_late=0.0, whisper_off=0.6)
+    lines = lyrics.merge_timing(found, aligned, spans, duration=80.0)
+    assert [round(line.start, 2) for line in lines] == [round(t, 2) for t in found.starts]
+
+
+def test_a_first_word_stretched_back_is_not_believed():
+    sung, found, aligned, spans = _legato(database_late=0.5, whisper_off=0.02)
+    aligned[4][0] = lyrics.Word(sung[4] - 1.1, 2.0, "paper ")  # smeared back over the line before
+    lines = lyrics.merge_timing(found, aligned, spans, duration=80.0)
+    assert lines[4].start == found.starts[4]
+
+
 def test_two_lines_never_claim_the_same_entrance():
     found = lyrics.Found(lines=["paper lanterns", "drifting slowly"], starts=[10.0, 10.5], bounds=[10.0, 10.5, 30.0])
     lines = lyrics.merge_timing(found, None, spans=[(10.3, 14.0)], duration=60.0)
     assert lines[0].start < lines[1].start
     assert lines[1].start == 10.5
+
+
+def _repetitive(raw, sung_at, length=3.0):
+    """A song whose lines all last the same: the voice comes in at each of `sung_at`."""
+    return [(t, t + length) for t in sung_at]
+
+
+def test_an_offset_the_lengths_cannot_explain_is_checked_against_the_voice():
+    # Every line seven seconds after the last, as in a slow verse. The video starts 1.7 s before the
+    # database's recording and is the same length, but Whisper has put every line one line early.
+    raw = [13.0 + 7.0 * i for i in range(12)]
+    found = _found(raw)
+    found.duration = 240.0
+    sung = [t - 1.7 for t in raw]
+    one_line_early = _aligned([t - 7.0 for t in sung])
+    shift = lyrics.settle_line_times(found, one_line_early, _repetitive(raw, sung), duration=240.0, music_start=0.5)
+    assert abs(shift - (-1.7 - lyrics.LINE_LEAD_SECONDS)) < 0.11
+    assert abs(found.starts[0] - (sung[0] - lyrics.LINE_LEAD_SECONDS)) < 0.11
+
+
+def test_a_real_opening_is_believed_even_when_the_lengths_do_not_show_it():
+    # The database entry was timed against the album track but filed under the video's length.
+    # The video opens with 55 s that are not the song: no music, though people are talking.
+    raw = [1.0 + 5.0 * i for i in range(20)]
+    found = _found(raw)
+    found.duration = 290.0
+    sung = [t + 55.0 for t in raw]
+    talking = [(5.0, 9.0), (12.0, 20.0), (30.0, 41.0)]
+    spans = talking + _repetitive(raw, sung)
+    shift = lyrics.settle_line_times(found, _aligned([t + 0.05 for t in sung]), spans, duration=290.5, music_start=55.5)
+    assert abs(shift - 55.0) < 0.15
+
+
+def test_an_offset_within_what_the_lengths_allow_is_left_alone():
+    raw = [10.0, 14.0, 18.0, 22.0, 26.0, 30.0]
+    found = _found(raw)
+    found.duration = 200.0
+    # A video 8 s longer than the release, all of it at the front.
+    shift = lyrics.settle_line_times(found, _aligned([t + 8.15 for t in raw]), [], duration=208.0)
+    assert abs(shift - 8.0) < 1e-6
+
+
+def test_lyrics_stranded_over_an_opening_are_moved_onto_the_voice():
+    # The video opens with 27 s the database's recording lacks, and Whisper placed nothing usable.
+    raw = [14.0 + 5.0 * i for i in range(20)]
+    found = _found(raw)
+    found.duration = 271.0
+    sung = [t + 27.0 for t in raw]
+    shift = lyrics.settle_line_times(found, [[] for _ in raw], _repetitive(raw, sung), duration=268.8, music_start=27.0)
+    assert abs(shift - (27.0 - lyrics.LINE_LEAD_SECONDS)) < 0.11
+
+
+def test_a_few_lines_over_silence_are_no_reason_to_move_a_song():
+    raw = [10.0 + 5.0 * i for i in range(20)]
+    found = _found(raw)
+    found.duration = 200.0
+    spans = [(t, t + 3.0) for t in raw[2:]]  # the first two lines are spoken: no pitch to hear
+    assert lyrics.settle_line_times(found, [[] for _ in raw], spans, duration=200.0) is None
+    assert found.starts == raw
+
+
+def test_lyrics_that_miss_most_of_the_singing_are_not_believed():
+    spans = [(10.0 + 6.0 * i, 14.0 + 6.0 * i) for i in range(30)]  # two minutes of singing in three
+    line = lambda start, end: lyrics.Line([lyrics.Word(start, end - start, "paper")])
+    whole = [line(start, end) for start, end in spans]
+    assert lyrics.covers_the_singing(whole, spans)
+    assert not lyrics.covers_the_singing(whole[:8], spans)
+    # One line stretched over a minute and a half is missing lyrics, not a long line.
+    assert not lyrics.covers_the_singing(whole[:8] + [line(60.0, 190.0)], spans)
+    assert lyrics.covers_the_singing([], [])
+
+
+def test_where_the_music_starts_and_stops():
+    quiet, playing = [0.004] * 20, [0.2] * 400  # ten quiet seconds, then 200 of music
+    assert span.music_span(quiet + playing + quiet) == (10.0, 210.0)
+    # A bang in the opening is not the music starting.
+    assert span.music_span([0.004] * 6 + [0.3] * 2 + [0.004] * 12 + playing) == (10.0, 210.0)
+    assert span.music_span([0.2] * 400) == (0.0, 200.0)
+    assert span.music_span([0.0] * 400) is None
+    assert span.music_span([0.2] * 10) is None  # too short to say
+
+
+def test_an_opening_before_the_released_track_is_left_out():
+    # The released track begins 55 s into a 291 s video, and its first line is a second later.
+    assert span.song_span(291.0, first_line=56.3, last_line=282.0, offset=55.2, released_length=291.0) == (53.3, 291.0)
+    # Credits after the released track are left out too.
+    assert span.song_span(300.0, first_line=20.0, last_line=230.0, offset=8.0, released_length=240.0) == (8.0, 248.0)
+
+
+def test_a_few_seconds_either_end_are_not_worth_skipping():
+    assert span.song_span(272.0, first_line=35.8, last_line=263.0, offset=2.6, released_length=270.0) is None
+    assert span.song_span(240.0, first_line=10.0, last_line=230.0) is None
+
+
+def test_without_database_timing_the_music_says_where_the_song_begins():
+    assert span.song_span(411.0, first_line=42.4, last_line=330.0, music=(37.0, 392.0)) == (37.0, 411.0)
+    # ...but a quiet intro that is sung over is part of the song: never later than a run-up to the first line.
+    assert span.song_span(268.0, first_line=14.4, last_line=218.0, music=(27.0, 259.0)) == (11.4, 268.0)
+    assert span.song_span(250.0, first_line=1.0, last_line=230.0, music=(20.0, 240.0)) is None
+
+
+def test_a_quiet_intro_of_the_released_track_is_part_of_the_song():
+    # The database's recording is ours, second for second: its soft opening stays, however quiet.
+    assert span.song_span(268.8, first_line=14.4, last_line=218.0, offset=0.0, released_length=271.0, music=(27.0, 259.5)) is None
+
+
+def test_the_span_is_kept_in_the_manifest_only_when_there_is_one():
+    manifest = {"id": "abc"}
+    bundle.set_span(manifest, [53.3, 291.0])
+    assert manifest["span"] == {"start": 53.3, "end": 291.0}
+    bundle.set_span(manifest, None)
+    assert "span" not in manifest
 
 
 def test_merge_without_line_times_keeps_only_aligned_lines():

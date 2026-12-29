@@ -71,11 +71,12 @@ def _retime(args) -> None:
     """Redo the lyrics of an existing song from its own vocal track.
 
     Useful after the timing rules improve, or when a song's lyrics came out
-    badly. The original file is kept beside the new one as `.before-retime`.
+    badly. The original file is kept beside the new one as `.before-retime`
+    (the first time only, so that it stays the original).
     """
     import zipfile
 
-    from . import bundle, download, lyrics, melody
+    from . import bundle, download, lyrics, melody, span
 
     os.environ["PATH"] = download.ffmpeg_dir() + os.pathsep + os.environ.get("PATH", "")
     path = Path(args.song).expanduser()
@@ -90,17 +91,29 @@ def _retime(args) -> None:
         times, midi = melody.track_pitch(vocals_wav)
         spans = melody.voiced_spans(times, midi)
         progress.report("melody", 1.0, None)
+        music = None
+        try:
+            with zipfile.ZipFile(path) as archive:
+                archive.extract("instrumental.m4a", work)
+            music = span.music_span(span.loudness(work / "instrumental.m4a"))
+        except Exception as error:  # the song is still a song without knowing where its music starts
+            print(f"could not measure where the music starts: {error}")
 
         data = lyrics.build(
             vocals_wav, manifest["title"], manifest["artist"], manifest["duration"], spans,
             lambda f, message: progress.report("lyrics", f, message),
+            music=music,
         )
         data.pop("matchedTitle", None)
         data.pop("matchedArtist", None)
         if not data["lines"]:
             raise RuntimeError("No lyrics could be timed, so the song was left as it was.")
         manifest.update(lyricsSource=data["source"], language=data["language"], hasFurigana=bool(data.get("furigana")), lineCount=len(data["lines"]))
-        shutil.copy2(path, path.with_suffix(".before-retime"))
+        bundle.set_span(manifest, data.pop("span", None))
+        # The first original is the one worth keeping: a second re-timing must not replace it with the first's result.
+        backup = path.with_suffix(".before-retime")
+        if not backup.exists():
+            shutil.copy2(path, backup)
         bundle.replace_lyrics(path, manifest, data)
         progress.emit({"type": "done", "path": str(path), "manifest": manifest})
     finally:
@@ -108,7 +121,7 @@ def _retime(args) -> None:
 
 
 def _process(args) -> None:
-    from . import bundle, download, lyrics, melody, separate
+    from . import bundle, download, lyrics, melody, separate, span
 
     os.environ["PATH"] = download.ffmpeg_dir() + os.pathsep + os.environ.get("PATH", "")
     work = Path(tempfile.mkdtemp(prefix="utabako-"))
@@ -161,7 +174,12 @@ def _process(args) -> None:
         duration = float(len(midi) * melody.HOP_SECONDS)
         progress.report("melody", 1.0, None)
 
-        # ---- 4. lyrics
+        # ---- 4. lyrics, and which part of the recording is the song
+        music = None
+        try:
+            music = span.music_span(span.loudness(backing_wav))
+        except Exception as error:  # the song is still a song without knowing where its music starts
+            print(f"could not measure where the music starts: {error}")
         lyric_data = lyrics.build(
             vocals_wav,
             title,
@@ -170,7 +188,9 @@ def _process(args) -> None:
             spans,
             lambda f, message: progress.report("lyrics", f, message),
             use_whisper=not args.no_whisper,
+            music=music,
         )
+        whole = lyric_data.pop("span", None)
 
         # The lyrics database knows the song's proper name; a video title is a guess.
         if not args.title and lyric_data.get("matchedTitle"):
@@ -191,6 +211,7 @@ def _process(args) -> None:
             melody=melody.summarise(notes),
             lyrics=lyric_data,
             files={"instrumental": backing, "vocals": vocals, "video": video, "cover": cover},
+            span=whole,
         )
         progress.report("package", 1.0, None)
         progress.emit({"type": "done", "path": str(path), "manifest": manifest})
