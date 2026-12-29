@@ -6899,3 +6899,67 @@ button.icon.round {
     flex: 1 1 100%;
   }
 }
+
+/* The line being sung is at full strength; the one waiting its turn is held back,
+   so a glance tells which is which. It comes up as its own first word is due. */
+/* (On the row, not the line: the line's own arriving animation holds its opacity.) */
+.lyrics[data-resting='false'] .lyric-row.waiting {
+  opacity: 0.5;
+}
+
+/* The version, and the button that looks for a newer one. */
+.settings-version {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: 760px;
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.settings-version b {
+  font-weight: 600;
+  color: var(--text);
+}
+.settings-version span[role='status'] {
+  color: var(--text-3);
+}
+
+/* Skip a long intro or interlude: offered in the middle of the screen while there is one. */
+.skip-wait {
+  position: absolute;
+  left: 50%;
+  bottom: 15%;
+  z-index: 5;
+  translate: -50% 0;
+  gap: 8px;
+  padding: 9px 16px 9px 20px;
+  border: 1px solid rgba(210, 205, 255, 0.28);
+  border-radius: 99px;
+  font: 600 15px var(--body);
+  color: #fff;
+  background: rgba(20, 16, 44, 0.72);
+  backdrop-filter: blur(14px);
+  animation: skip-wait-in 260ms var(--ease-out);
+}
+.skip-wait svg {
+  width: 20px;
+  height: 20px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .skip-wait:hover {
+    background: rgba(48, 40, 96, 0.82);
+  }
+}
+@keyframes skip-wait-in {
+  from {
+    opacity: 0;
+    translate: -50% 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skip-wait {
+    animation: none;
+  }
+}

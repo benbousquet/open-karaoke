@@ -28,6 +28,7 @@ const api: UtabakoApi = {
   recommendations: () => ipcRenderer.invoke('recommend'),
   songScores: (songId) => ipcRenderer.invoke('score:get', songId),
   getUpdate: () => ipcRenderer.invoke('update:get'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
   onUpdate: (listener) => {
     const handler = (_event: IpcRendererEvent, status: UpdateStatus | null) => listener(status)
     ipcRenderer.on('update', handler)

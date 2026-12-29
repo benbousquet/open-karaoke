@@ -1,3 +1,4 @@
+import type { UpdateCheck } from '@shared/types'
 import { useState, type ReactNode } from 'react'
 import { AUTO_DELAY_KEY } from '@shared/autoDelay'
 import { LANGUAGES, getLanguage, setLanguage, t } from '@shared/i18n'
@@ -107,11 +108,42 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
         </div>
       </section>
 
+      <VersionLine />
+
       <p className="settings-foot">
         <button className="ghost" onClick={onSetup}>
           {t('settings.runSetup')}
         </button>
       </p>
     </div>
+  )
+}
+
+
+/** Which version this is, and a button that looks for a newer one. */
+function VersionLine() {
+  const [found, setFound] = useState<UpdateCheck | null>(null)
+  const [checking, setChecking] = useState(false)
+  const check = async () => {
+    setChecking(true)
+    // (`?.` because a window left open across an update may have an older bridge without this.)
+    const result = await window.utabako.checkForUpdates?.().catch(() => null)
+    setFound(result ?? null)
+    setChecking(false)
+  }
+  const said: Record<UpdateCheck['state'], string> = {
+    latest: t('settings.update.latest'),
+    available: t('settings.update.available', { version: found?.version ?? '' }),
+    failed: t('settings.update.failed'),
+    unpackaged: t('settings.update.unpackaged'),
+  }
+  return (
+    <p className="settings-version">
+      {found && <b>{t('settings.update.version', { version: found.current })}</b>}
+      <button className="secondary" disabled={checking} onClick={() => void check()}>
+        {t(checking ? 'settings.update.checking' : 'settings.update.check')}
+      </button>
+      <span role="status">{found && !checking ? said[found.state] : ''}</span>
+    </p>
   )
 }

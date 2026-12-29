@@ -18,7 +18,7 @@ import { Library } from './library'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
 import { lanAddress, LocalServer } from './server'
-import { startUpdates } from './updater'
+import { checkNow, startUpdates } from './updater'
 
 const YOUTUBE_PARTITION = 'persist:youtube'
 
@@ -401,6 +401,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('update:get', () => updateStatus)
+  ipcMain.handle('update:check', () => checkNow())
 
   ipcMain.handle('mic:allow', async () => {
     return process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true

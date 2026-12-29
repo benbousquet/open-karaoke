@@ -329,6 +329,35 @@ describe('updates', () => {
     })
   })
 
+  describe('looking when asked to (the button in Settings)', () => {
+    const ask = async () => (await import('./updater')).checkNow()
+
+    it('says this is the latest version when there is nothing newer', async () => {
+      const auto = await start('win32')
+      auto.checkForUpdates.mockResolvedValue({ isUpdateAvailable: false, updateInfo: { version: '1.0.0' } })
+      expect(await ask()).toEqual({ state: 'latest', current: '1.0.0' })
+    })
+
+    it('says which version is out when there is one', async () => {
+      const auto = await start('win32')
+      auto.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '1.1.0' } })
+      expect(await ask()).toEqual({ state: 'available', current: '1.0.0', version: '1.1.0' })
+    })
+
+    it('says so when it could not look', async () => {
+      const auto = await start('win32')
+      auto.checkForUpdates.mockRejectedValue(new Error('offline'))
+      expect(await ask()).toEqual({ state: 'failed', current: '1.0.0' })
+    })
+
+    it('does not look at all in a copy run from source', async () => {
+      electron.app.isPackaged = false
+      const auto = await start('darwin')
+      expect(await ask()).toEqual({ state: 'unpackaged', current: '1.0.0' })
+      expect(auto.checkForUpdates).not.toHaveBeenCalled()
+    })
+  })
+
   it('never interrupts a song: it waits, and asks once the singing is over', async () => {
     const auto = await start('darwin')
     busy = true

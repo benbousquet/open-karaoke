@@ -4,6 +4,7 @@ import { PerformanceAnalyzer, type Analysis } from '@shared/analysis'
 import { FULL_RUN_SHARE, type ScoreEntry, type Standing } from '@shared/scoreboard'
 import { AUTO_DELAY_KEY, DelayFinder, MAX_PHONE_DELAY_MS, nextDelay, type TimingChange } from '@shared/autoDelay'
 import { judgeFrame, pitchHint, ScoreKeeper, type PitchHint, type ScoreSummary, type ScoringChoice, type ScoringMode } from '@shared/scoring'
+import { waitAt } from '@shared/gaps'
 import { TECHNIQUE_ART } from '@shared/techniqueArt'
 import { TECHNIQUES, type Technique } from '@shared/techniques'
 import { VoiceProfile, type VoiceReport, type VoiceSound } from '@shared/voice'
@@ -97,6 +98,9 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   const [settingsOpen, setSettingsOpen] = useState(false)
   // A video's opening is skipped unless the whole recording is asked for (from the quick settings).
   const [whole, setWhole] = useState(false)
+  // A long intro or interlude going on now, which a button offers to skip.
+  const [wait, setWait] = useState<'intro' | 'interlude' | null>(null)
+  const shownWait = useRef<'intro' | 'interlude' | null>(null)
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const [reserved, setReserved] = useState<QueueItem | null>(null)
   // The phone code stays in the corner while singing, so anyone can join in at any time.
@@ -404,6 +408,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
             chip.dataset.lit = String(count > 0)
           }
         }
+        const waiting = waitAt(song.lyrics.lines, time, current.start)?.kind ?? null
+        if (waiting !== shownWait.current) setWait((shownWait.current = waiting))
         // The clock and the line follow the song, or the pointer while it is being dragged along the line.
         if (now - lastHud < 1 || scrubbing.current != null) {
           // Counted from where the song starts, which for a video with an opening is not zero.
@@ -537,6 +543,18 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     },
     [phase],
   )
+  /** Jump over the intro or interlude going on now. Nothing is sung in it, so the run still counts in full. */
+  const skipWait = useCallback(() => {
+    const current = player.current
+    if (!current || (phase !== 'playing' && phase !== 'paused')) return
+    const waiting = waitAt(song.lyrics.lines, current.time, current.start)
+    if (!waiting) return
+    current.seek(waiting.to)
+    setBeat((count) => count + 1)
+    delayFinder.current = new DelayFinder()
+    phoneFinder.current = new DelayFinder(MAX_PHONE_DELAY_MS)
+  }, [phase, song])
+
   // A skip is confirmed on screen for a moment: which way, and how far. Skips
   // made in quick succession add up, so three taps read "30 s".
   const [skipped, setSkipped] = useState<{ by: number; id: number } | null>(null)
@@ -646,8 +664,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   useEffect(() => {
     const shown = phase === 'playing' || phase === 'paused' || phase === 'results' ? phase : 'idle'
     const current = player.current
-    window.utabako.reportStage?.({ phase: shown, music: backing, guide, key, time: Math.max((current?.time ?? 0) - (current?.start ?? 0), 0), duration: current?.length ?? 0 })
-  }, [phase, backing, guide, key, beat])
+    window.utabako.reportStage?.({ phase: shown, music: backing, guide, key, time: Math.max((current?.time ?? 0) - (current?.start ?? 0), 0), duration: current?.length ?? 0, wait: shown === 'playing' || shown === 'paused' ? wait : null })
+  }, [phase, backing, guide, key, beat, wait])
   useEffect(() => () => window.utabako.reportStage?.({ phase: 'idle', music: stored('backingVolume', 1), guide: stored('guideVolume', 0), key: 0, time: 0, duration: 0 }), [])
   // Remotes count the seconds themselves; a report every few seconds keeps them from drifting.
   useEffect(() => {
@@ -670,6 +688,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     else if (command === 'keyDown') void changeKey(wantedKey.current - 1)
     else if (command === 'seekBack') skip(-SKIP_SECONDS)
     else if (command === 'seekForward') skip(SKIP_SECONDS)
+    else if (command === 'skipWait') skipWait()
   }
   useEffect(() => window.utabako.onRemoteCommand?.((command) => remote.current(command)), [])
 
@@ -894,6 +913,13 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           </button>
         </div>
       </footer>
+
+      {wait && (phase === 'playing' || phase === 'paused') && (
+        <button className="skip-wait" onClick={skipWait}>
+          {t(wait === 'intro' ? 'stage.skipIntro' : 'stage.skipInterlude')}
+          <SkipIcon plain />
+        </button>
+      )}
 
       {settingsOpen && phase !== 'results' && <QuickSettings
           scoring={mode}

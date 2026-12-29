@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import type { UpdateStatus } from '@shared/types'
+import type { UpdateCheck, UpdateStatus } from '@shared/types'
 import { canReplace, install, prepare, runningBundle, type PreparedUpdate } from './macUpdate'
 
 /**
@@ -71,6 +71,22 @@ function routeForThisCopy(): Promise<Route> {
       else resolve(canReplace(runningBundle()) ? 'swap' : 'page')
     })
   })
+}
+
+/**
+ * Look for a newer version now, because someone pressed the button in Settings.
+ * A newer one is then handled exactly as if the timed check had found it.
+ */
+export async function checkNow(): Promise<UpdateCheck> {
+  const current = app.getVersion()
+  if (!app.isPackaged) return { state: 'unpackaged', current }
+  try {
+    const found = await autoUpdater.checkForUpdates()
+    if (found?.isUpdateAvailable) return { state: 'available', current, version: found.updateInfo.version }
+    return { state: 'latest', current }
+  } catch {
+    return { state: 'failed', current }
+  }
 }
 
 export function startUpdates(hooks: UpdateHooks): void {

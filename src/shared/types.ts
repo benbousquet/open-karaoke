@@ -70,6 +70,15 @@ export interface Lyrics {
 
 // ---- app state
 
+/** What looking for a newer version found. `unpackaged`: this copy runs from source and does not update itself. */
+export interface UpdateCheck {
+  state: 'latest' | 'available' | 'failed' | 'unpackaged'
+  /** The version this copy is. */
+  current: string
+  /** The newer version, when there is one. */
+  version?: string
+}
+
 /** A newer version of the app on its way in: being fetched, or fetched and waiting for a restart. */
 export interface UpdateStatus {
   version: string
@@ -146,6 +155,8 @@ export interface MicDevice {
 /** What the singing screen is doing, so a phone can show the right controls. */
 export interface StageStatus {
   phase: 'idle' | 'playing' | 'paused' | 'results'
+  /** A long intro or interlude that is going on now and can be skipped; absent otherwise. */
+  wait?: 'intro' | 'interlude' | null
   /** Volumes, 0 to 1. */
   music: number
   guide: number
@@ -169,7 +180,7 @@ export interface PhoneMicReading {
 }
 
 /** Buttons on the phone remote. */
-export const REMOTE_COMMANDS = ['toggle', 'restart', 'stop', 'next', 'musicUp', 'musicDown', 'guideUp', 'guideDown', 'keyUp', 'keyDown', 'seekBack', 'seekForward'] as const
+export const REMOTE_COMMANDS = ['toggle', 'restart', 'stop', 'next', 'musicUp', 'musicDown', 'guideUp', 'guideDown', 'keyUp', 'keyDown', 'seekBack', 'seekForward', 'skipWait'] as const
 
 /** The furthest a song can be moved from its original key, in semitones. */
 export const MAX_KEY_SHIFT = 6

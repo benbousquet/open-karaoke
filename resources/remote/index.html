@@ -1333,6 +1333,13 @@
         font-weight: 500;
         color: var(--text-2);
       }
+      .key.skip-wait {
+        width: 100%;
+        margin-top: 12px;
+        padding: 12px;
+        font-size: 15px;
+        font-weight: 650;
+      }
       .pos-row {
         display: flex;
         align-items: center;
@@ -1714,7 +1721,11 @@
         times.append(parts.at, parts.total)
         pos.append(line, times)
         row.append(parts.back, pos, parts.forward)
-        now.append(song, row)
+        // Offered only during a long intro or interlude.
+        parts.skipWait = el('button', 'key skip-wait')
+        parts.skipWait.hidden = true
+        parts.skipWait.addEventListener('click', () => control('skipWait'))
+        now.append(song, row, parts.skipWait)
 
         // The two volumes.
         const levels = ['music', 'guide'].map((kind) => {
@@ -1771,6 +1782,8 @@
         parts.title.textContent = playing && now ? now.title : t('nothingOn')
         parts.singer.textContent = playing && now ? now.singer : ''
         parts.back.disabled = parts.forward.disabled = !playing
+        parts.skipWait.hidden = !(playing && stage.wait)
+        if (stage.wait) parts.skipWait.textContent = t(stage.wait === 'intro' ? 'skipIntro' : 'skipInterlude')
         parts.total.textContent = playing && stage.duration ? clock(stage.duration) : ''
 
         for (const kind of ['music', 'guide']) {
