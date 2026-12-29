@@ -1,7 +1,9 @@
-"""Where the song processor keeps its own ffmpeg on each system.
+"""Where the song processor keeps its own ffmpeg on each system, and which
+JavaScript engine the downloader is given.
 
-The desktop app looks in the same folder (src/main/keyshift.ts), so these
-paths are a promise between the two programs.
+The desktop app looks in the same folder for ffmpeg (src/main/keyshift.ts) and
+names the engine in UTABAKO_NODE (src/main/pipeline.ts), so both are promises
+between the two programs.
 """
 
 import os
@@ -97,3 +99,43 @@ def test_link_follows_the_bundled_ffmpeg_when_it_moves(home, bundled_ffmpeg, mon
     monkeypatch.setattr(download, "ffmpeg_exe", lambda: str(moved))
     download.ffmpeg_dir()
     assert link.read_bytes() == b"ffmpeg build two, moved"
+
+
+# ---------------------------------------------------------------- the downloader's JavaScript engine
+
+@pytest.fixture
+def installed(monkeypatch):
+    """Pretends these programs, and no others, are installed on the computer."""
+    def install(*names):
+        monkeypatch.setattr(download.shutil, "which", lambda name: f"/usr/bin/{name}" if name in names else None)
+    install()
+    monkeypatch.delenv("UTABAKO_NODE", raising=False)
+    return install
+
+
+def test_downloader_uses_the_engine_the_app_lends_it(installed, monkeypatch, tmp_path):
+    electron = tmp_path / "Songverse Helper"
+    electron.write_bytes(b"")
+    monkeypatch.setenv("UTABAKO_NODE", str(electron))
+    assert download.js_runtime_args() == ["--no-js-runtimes", "--js-runtimes", f"node:{electron}"]
+    command = download._ytdlp("-J", "https://example.com/watch")
+    assert command[command.index("--js-runtimes") + 1] == f"node:{electron}"
+    assert command[-2:] == ["-J", "https://example.com/watch"]
+
+
+def test_what_is_installed_does_not_change_which_engine_the_app_uses(installed, monkeypatch, tmp_path):
+    electron = tmp_path / "Songverse.exe"
+    electron.write_bytes(b"")
+    monkeypatch.setenv("UTABAKO_NODE", str(electron))
+    installed("deno", "node", "bun")
+    # yt-dlp prefers Deno when it may use it. The app's own engine is the one that was tried, so it is the only one named.
+    assert download.js_runtime_args() == ["--no-js-runtimes", "--js-runtimes", f"node:{electron}"]
+
+
+def test_run_by_hand_the_downloader_uses_whatever_is_installed(installed, monkeypatch):
+    assert download.js_runtime_args() == []
+    installed("node", "bun")
+    assert download.js_runtime_args() == ["--js-runtimes", "node", "--js-runtimes", "bun"]
+    # A name that points at nothing is ignored rather than handed to yt-dlp.
+    monkeypatch.setenv("UTABAKO_NODE", "/no/such/program")
+    assert download.js_runtime_args() == ["--js-runtimes", "node", "--js-runtimes", "bun"]

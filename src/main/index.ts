@@ -14,7 +14,7 @@ import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { KeyShifter, keyedName } from './keyshift'
 import { Genres } from './genres'
 import { Library } from './library'
-import { JobRunner, Pipeline } from './pipeline'
+import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
 import { lanAddress, LocalServer } from './server'
 import { startUpdates } from './updater'
@@ -55,7 +55,8 @@ function musicDir(): string {
 const libraryDir = process.env.UTABAKO_LIBRARY || path.join(musicDir(), 'Utabako')
 const library = new Library(libraryDir, path.join(app.getPath('userData'), 'cache'))
 // An installed app cannot write inside itself, so its Python libraries go in the settings folder.
-const pipeline = new Pipeline(bundled('pipeline'), app.isPackaged ? path.join(app.getPath('userData'), 'pipeline-env') : undefined)
+// It also brings its own `uv` (in `bin`) and lends the downloader Electron's JavaScript engine.
+const pipeline = new Pipeline(bundled('pipeline'), app.isPackaged ? path.join(app.getPath('userData'), 'pipeline-env') : undefined, ownTools(app.isPackaged ? bundled('bin') : undefined))
 // Songs in other keys. Until ffmpeg has been set up, the song processor does the work instead (slower).
 const keyShifter = new KeyShifter((dir, shift) => pipeline.run(['shift', '--dir', dir, '--semitones', String(shift)], () => undefined).done, MAX_KEY_SHIFT)
 const owners = new Map<string, string>() // queue entry id -> phone that added it

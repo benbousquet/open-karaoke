@@ -10,6 +10,9 @@
 // by macOS as damaged, with no way to open it.
 const hasMacCertificate = Boolean(process.env.CSC_LINK || process.env.CSC_NAME)
 
+const fs = require('node:fs')
+const path = require('node:path')
+
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId: 'com.benbousquet.songstar',
@@ -25,11 +28,31 @@ module.exports = {
   files: ['out/**', 'package.json', '!node_modules/{react,react-dom,scheduler,three}/**'],
 
   // Real files beside the archive: `uv` and Python cannot read inside an asar.
-  // Both keep the path they have in the project (see `bundled()` in src/main/index.ts).
+  // The first two keep the path they have in the project (see `bundled()` in
+  // src/main/index.ts). The third is `uv` itself, the program that runs the
+  // song processor: each installer carries the copy made for its own system
+  // and processor, so nobody has to install it. `beforePack` below fetches it.
   extraResources: [
     { from: 'pipeline', to: 'pipeline', filter: ['pyproject.toml', 'uv.lock', 'utabako_pipeline/**/*.py'] },
     { from: 'resources/remote', to: 'resources/remote' },
+    { from: 'vendor/uv/${os}-${arch}', to: 'bin', filter: ['uv', 'uv.exe'] },
   ],
+
+  // Runs once for each app that is packed (twice on a Mac: Apple silicon and Intel).
+  beforePack: async (context) => {
+    const { Arch } = require('electron-builder')
+    const { fetchUv } = await import('./scripts/fetch-uv.mjs')
+    await fetchUv(context.electronPlatformName, Arch[context.arch])
+  },
+
+  // A missing folder above is skipped without a word, and the app would then
+  // ship unable to make songs. So look, and stop the build if `uv` is not there.
+  afterPack: async (context) => {
+    const mac = context.electronPlatformName === 'darwin'
+    const resources = mac ? path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, 'Contents', 'Resources') : path.join(context.appOutDir, 'resources')
+    const uv = path.join(resources, 'bin', context.electronPlatformName === 'win32' ? 'uv.exe' : 'uv')
+    if (!fs.existsSync(uv)) throw new Error(`uv was not packed into the app: ${uv} is missing.`)
+  },
 
   // Nothing here is compiled for a particular machine, so there is nothing to rebuild.
   npmRebuild: false,

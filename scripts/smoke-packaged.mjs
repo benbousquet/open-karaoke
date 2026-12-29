@@ -5,15 +5,20 @@
 //   node scripts/smoke-packaged.mjs --installers   also expects what a full build adds
 //
 // It runs the app the way a new computer would: its own empty settings and
-// songs folders, and no `uv` to be found. So it also proves that a missing
-// song processor is reported clearly instead of stopping the app. Your own
-// songs and settings are not touched. A window appears for a few seconds.
-import { spawn } from 'node:child_process'
+// songs folders, and neither `uv` nor Node to be found on the system. So it
+// also proves that the app brings both with it. Your own songs and settings
+// are not touched. A window appears for a few seconds.
+//
+// It does not make a song: that downloads over a gigabyte of libraries. `uv`
+// is told to stay offline, so the first search fails quickly, and the check
+// is that the app's own `uv` ran and the failure was explained.
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { VERSION as UV_VERSION } from './fetch-uv.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
@@ -35,6 +40,8 @@ function findApp() {
     darwin: [`mac-${process.arch}`, 'mac-arm64', 'mac'].map((dir) => ({
       program: path.join(dist, dir, 'Songverse.app', 'Contents', 'MacOS', 'Songverse'),
       resources: path.join(dist, dir, 'Songverse.app', 'Contents', 'Resources'),
+      // The copy the app starts as its JavaScript engine: this one never shows in the Dock.
+      helper: path.join(dist, dir, 'Songverse.app', 'Contents', 'Frameworks', 'Songverse Helper.app', 'Contents', 'MacOS', 'Songverse Helper'),
     })),
     win32: ['win-unpacked', `win-${process.arch}-unpacked`].map((dir) => ({
       program: path.join(dist, dir, 'Songverse.exe'),
@@ -64,6 +71,23 @@ for (const file of ['pyproject.toml', 'uv.lock', path.join('utabako_pipeline', '
   check(fs.existsSync(inResources('pipeline', file)), `the song processor as a real file: pipeline/${file.replaceAll('\\', '/')}`)
 }
 check(fs.existsSync(inResources('resources', 'remote', 'index.html')), 'the phone remote’s page as a real file')
+// The two tools that used to be installed by hand. Both are run here the way the app runs them.
+const uv = inResources('bin', process.platform === 'win32' ? 'uv.exe' : 'uv')
+try {
+  const said = execFileSync(uv, ['--version'], { encoding: 'utf8' }).trim()
+  check(said.startsWith(`uv ${UV_VERSION} `), `its own uv, and it runs: ${said}`, `expected uv ${UV_VERSION}, the version written in scripts/fetch-uv.mjs`)
+} catch (error) {
+  fail('its own uv, and it runs', `${uv}\n${error.message}`)
+}
+try {
+  // Exactly how yt-dlp starts Node: the script arrives on standard input, with Node's permission system on.
+  const engine = app.helper ?? app.program
+  const said = execFileSync(engine, ['--permission', '-'], { input: 'console.log(process.version)', encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).trim()
+  // yt-dlp refuses a Node older than 22.
+  check(Number(/^v(\d+)\./.exec(said)?.[1]) >= 22, `it can act as the downloader’s JavaScript engine: Node ${said}`, `it answered ${JSON.stringify(said)}`)
+} catch (error) {
+  fail('it can act as the downloader’s JavaScript engine', error.message)
+}
 check(!fs.existsSync(inResources('pipeline', '.venv')), 'no Python libraries from the machine that built it')
 check(!fs.existsSync(inResources('pipeline', 'tests')), 'no test files')
 if (installers) {
@@ -91,7 +115,7 @@ const songs = path.join(work, 'songs')
 fs.mkdirSync(home)
 const port = await freePort()
 
-// A pretend home folder and a bare PATH: the app must not find `uv` in the usual places.
+// A pretend home folder and a bare PATH: nothing installed on this computer can help the app.
 const windows = process.platform === 'win32'
 const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
 const env = {
@@ -100,10 +124,12 @@ const env = {
   USERPROFILE: home,
   PATH: windows ? `${systemRoot}\\System32;${systemRoot}` : '/usr/bin:/bin:/usr/sbin:/sbin',
   UTABAKO_LIBRARY: songs,
+  // uv starts with nothing saved and may not download: setting the song processor up fails at once.
+  UV_OFFLINE: '1',
+  UV_CACHE_DIR: path.join(work, 'uv-cache'),
+  UV_PYTHON_INSTALL_DIR: path.join(work, 'uv-python'),
 }
 if (windows) env.Path = env.PATH
-// Folders the app also searches whatever PATH says. If uv is in one of them, that check is skipped.
-const uvAnyway = ['/opt/homebrew/bin/uv', '/usr/local/bin/uv', '/snap/bin/uv', path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WinGet', 'Links', 'uv.exe')].find((file) => fs.existsSync(file))
 
 const args = [`--user-data-dir=${settings}`, `--remote-debugging-port=${port}`]
 // CI machines for Linux have no screen sandbox to offer, and no graphics card.
@@ -199,13 +225,12 @@ try {
   const stranger = await fetch(`http://127.0.0.1:${address.port}/r/not-the-code`)
   check(stranger.status !== 200, 'the remote is not served without this session’s code', `status ${stranger.status}`)
 
-  if (uvAnyway) console.log(`  – skipped: what happens with no uv (there is one at ${uvAnyway})`)
-  else {
-    const said = await inWindow(`window.utabako.search('twinkle twinkle').then(() => 'it searched', (error) => String(error.message ?? error))`)
-    check(/Could not find .uv./.test(said) && /docs\.astral\.sh/.test(said), 'with no uv installed, searching says what is missing and where to get it', said)
-    await sleep(300)
-    check(/Song processor is not ready/.test(output), 'and starting up carried on past the missing song processor', 'no "Song processor is not ready" line was printed')
-  }
+  // The app's own uv runs, cannot download (see UV_OFFLINE above), and says so. Before uv came with the
+  // app, this search failed with "Could not find `uv`" on a computer that did not have it installed.
+  const said = await inWindow(`window.utabako.search('twinkle twinkle').then(() => 'it searched', (error) => String(error.message ?? error))`)
+  check(/Song processor stopped/.test(said) && !/Could not find .uv./.test(said), 'with nothing installed, searching runs the app’s own uv (kept offline here, so it stops and says so)', said)
+  await sleep(300)
+  check(/Song processor is not ready/.test(output), 'and starting up carried on although the song processor could not be set up', 'no "Song processor is not ready" line was printed')
 
   await sleep(500)
   check(!exited, 'it is still running', JSON.stringify(exited))

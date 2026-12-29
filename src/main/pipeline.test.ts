@@ -35,6 +35,8 @@ describe('Pipeline', () => {
     spawn.mockReset()
     existsSync.mockReset()
     delete process.env.UV_PROJECT_ENVIRONMENT
+    delete process.env.UTABAKO_NODE
+    delete process.env.ELECTRON_RUN_AS_NODE
   })
 
   it('says how to get uv when it is not installed', async () => {
@@ -76,6 +78,48 @@ describe('Pipeline', () => {
     new Pipeline('/app/pipeline').run(['info'], () => undefined)
     const [, , options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
     expect(options.env.PATH.split(path.delimiter).some((folder) => /[\\/]\.local[\\/]bin$/.test(folder))).toBe(true)
+  })
+
+  it('uses the uv that came with the app before any other', async () => {
+    const own = path.join('/Applications/Songverse.app/Contents/Resources/bin', UV)
+    existsSync.mockImplementation(isUv) // the app's own, and one on the system too
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline', '/settings/pipeline-env', { uv: own }).run(['info'], () => undefined)
+    expect(spawn.mock.calls[0][0]).toBe(own)
+    expect(existsSync.mock.calls.map(([file]) => file)).toEqual([own]) // found at once: the system was not searched
+  })
+
+  it('falls back to a uv on the system when its own copy is gone', async () => {
+    const own = path.join('/Applications/Songverse.app/Contents/Resources/bin', UV)
+    existsSync.mockImplementation((file) => isUv(file) && file !== own)
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline', undefined, { uv: own }).run(['info'], () => undefined)
+    const program = spawn.mock.calls[0][0] as string
+    expect(path.basename(program)).toBe(UV)
+    expect(program).not.toBe(own)
+  })
+
+  it('lends the downloader its own JavaScript engine', async () => {
+    existsSync.mockImplementation(isUv)
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline', undefined, { node: '/Applications/Songverse.app/Contents/MacOS/Songverse' }).run(['info'], () => undefined)
+    const [, , options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
+    expect(options.env.UTABAKO_NODE).toBe('/Applications/Songverse.app/Contents/MacOS/Songverse')
+    // Without this the program named above would open a second copy of the app instead of acting as Node.
+    expect(options.env.ELECTRON_RUN_AS_NODE).toBe('1')
+  })
+
+  it('names no JavaScript engine when it has none to lend', async () => {
+    existsSync.mockImplementation(isUv)
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline').run(['info'], () => undefined)
+    const [, , options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
+    expect(options.env.UTABAKO_NODE).toBeUndefined()
+    expect(options.env.ELECTRON_RUN_AS_NODE).toBeUndefined()
   })
 
   it('looks for uv.exe on Windows', async () => {
@@ -129,6 +173,30 @@ describe('Pipeline', () => {
     child.stderr.write('Traceback (most recent call last):\nMemoryError: out of memory\n')
     await exit(137)
     await expect(done).rejects.toThrow(/code 137.*MemoryError: out of memory/)
+  })
+})
+
+describe('ownTools', () => {
+  const versions = process.versions as { electron?: string }
+  const proc = process as { helperExecPath?: string }
+  afterEach(() => {
+    delete versions.electron
+    delete proc.helperExecPath
+  })
+
+  it('names the uv in the folder it is given', async () => {
+    const { ownTools } = await import('./pipeline')
+    expect(ownTools(path.join('/app', 'bin')).uv).toBe(path.join('/app', 'bin', UV))
+    expect(ownTools().uv).toBeUndefined() // run from source: the system's uv is used
+  })
+
+  it('lends Electron as the JavaScript engine, and the Dock-less helper where there is one', async () => {
+    const { ownTools } = await import('./pipeline')
+    expect(ownTools().node).toBeUndefined() // not running in Electron: nothing to lend
+    versions.electron = '45.0.0'
+    expect(ownTools().node).toBe(process.execPath)
+    proc.helperExecPath = '/Applications/Songverse.app/Contents/Frameworks/Songverse Helper.app/Contents/MacOS/Songverse Helper'
+    expect(ownTools().node).toBe(proc.helperExecPath)
   })
 })
 

@@ -47,14 +47,11 @@ system checks with you the first time:
   **Run anyway**.
 - **Linux** has no warning.
 
-**2. Install the two tools it uses.** [uv](https://docs.astral.sh/uv/getting-started/installation/)
-runs the song processor and [Node](https://nodejs.org) is used by the
-downloader. Without `uv`, searching and making songs fail with a message saying
-so; songs you already have still play.
-
-**3. Give it a few minutes the first time.** The app sets up the song
-processor on first start (about 1 GB), and the first song downloads two models
-(about 550 MB). Searching waits until the set-up has finished.
+**2. Give it a few minutes the first time.** There is nothing else to
+install: the app brings the tools it needs with it. On first start it sets up
+the song processor (about 1 GB, fetched from the internet), and the first song
+downloads two models (about 550 MB). Searching waits until the set-up has
+finished.
 
 **After that it updates itself.** When a newer version is out, the app
 downloads it in the background and asks once: **Restart now** installs it and
@@ -138,8 +135,10 @@ is against YouTube's terms of service; song files stay on your machine.
 
 ## Running it
 
-Needs [Bun](https://bun.sh), [uv](https://docs.astral.sh/uv/) and Node (used by
-the downloader). Everything else, including ffmpeg, is installed per project.
+Needs [Bun](https://bun.sh), [uv](https://docs.astral.sh/uv/) and Node (which
+runs the project's scripts). Everything else, including ffmpeg, is installed
+per project. The installers need none of these: see
+[what the app brings with it](#what-the-app-brings-with-it).
 
 ```bash
 bun install                             # also fetches the Electron app itself
@@ -552,9 +551,29 @@ differences:
 - On Linux with an NVIDIA card the first-start set-up is several gigabytes,
   because the graphics-card build of the libraries is fetched.
 
+### What the app brings with it
+
+Up to version 0.3.1 two tools had to be installed beside the app: `uv` and
+Node. Now nothing does.
+
+- **[uv](https://docs.astral.sh/uv/)** runs the song processor, and fetches
+  Python and the libraries the first time. Each installer carries the copy
+  made for its system and processor (about 15 MB of the download). If that
+  copy is ever missing, a `uv` installed on the computer is used instead.
+- **A JavaScript engine** is what the downloader needs to read YouTube's
+  pages. The app is built on Electron, which contains Node, so the app lends
+  the downloader itself: nothing is added to the download. A Deno, Node or Bun
+  that happens to be installed is not used, so downloading works the same on
+  every computer.
+- **ffmpeg** has always come with the libraries.
+
+The first start still needs the internet, for Python, the libraries and the
+models: together they are far too large to put in an installer.
+
 **Updates.** An installed copy looks at the releases page when it starts and
-every six hours after. A newer version is downloaded quietly; when it is ready
-the app asks once. **Restart now** installs it and reopens the app; **Later**
+every six hours after. A newer version is downloaded in the background, with a
+line in the side rail saying which version and how far along it is; when it is
+ready the app asks once. **Restart now** installs it and reopens the app; **Later**
 installs it the next time you quit. It never asks while someone is singing or
 a song is being made.
 
@@ -626,6 +645,15 @@ shipped as plain files beside the app, because Python cannot read inside the
 app's archive), [`build/`](build) holds the icon and the Mac permissions, and
 [`src/main/updater.ts`](src/main/updater.ts) is the update check.
 
+**The `uv` in the installers.** Before each app is packed,
+[`scripts/fetch-uv.mjs`](scripts/fetch-uv.mjs) downloads `uv` for that system
+and processor into `vendor/` (not in git), and the build stops if it is not in
+the packed app. The version and a checksum for each download are written in
+that script, and a file that does not match is refused. To move to a newer
+`uv`, change the version there, copy the four checksums from
+[uv's releases](https://github.com/astral-sh/uv/releases), and run
+`bun run dist:dir && bun run smoke`.
+
 ## Tests
 
 ```bash
@@ -644,21 +672,27 @@ What the tests are there to catch:
   unpacking them to sing, and refusing files that try to write outside the
   library's own folders.
 - **Making songs** (`src/main/pipeline.test.ts`): one at a time and in order,
-  progress, failures that say why, and a missing `uv` reported as a failed
-  song instead of one that waits for ever.
+  progress, failures that say why, the app's own `uv` used before any other,
+  and a missing `uv` reported as a failed song instead of one that waits for
+  ever.
 - **Changing key** (`src/main/keyshift.test.ts`): each key rendered once,
   no half-made files, neighbouring keys prepared quietly.
 - **Updates** (`src/main/updater.test.ts`): which copies download and which
   point to the download page, and never asking during a song.
 - **Packaging** (`src/main/packaging.test.ts`): the settings that have a
   reason behind them, such as the one that keeps the settings folder where it
-  is. Each test says what breaks without it.
+  is, and that every installer has a `uv` written down for it. Each test says
+  what breaks without it.
 - **The song processor** (`pipeline/tests/`): lyric and melody logic, the song
-  file format, and where ffmpeg is kept on each system.
+  file format, where ffmpeg is kept on each system, and which JavaScript
+  engine the downloader is given.
 - **The packaged app itself** (`scripts/smoke-packaged.mjs`): started the way
-  a new computer would run it, with empty folders and no `uv`. It checks that
-  the window opens, the phone remote is served, the song processor shipped as
-  real files, and a missing `uv` is explained rather than fatal.
+  a new computer would run it, with empty folders and neither `uv` nor Node
+  installed. It checks that the window opens, the phone remote is served, the
+  song processor shipped as real files, the app's own `uv` runs, and the app
+  can act as the downloader's JavaScript engine. It does not make a song (that
+  downloads over a gigabyte): `uv` is kept offline, and the check is that the
+  first search ran the app's own `uv` and said why it stopped.
 
 [CI](.github/workflows/ci.yml) runs all of this on every push to `main` and on
 every pull request: the tests, then the installers for macOS, Windows and

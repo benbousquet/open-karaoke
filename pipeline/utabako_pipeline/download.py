@@ -102,13 +102,28 @@ def shift_song(folder: Path, semitones: int) -> list[str]:
 
 # ---------------------------------------------------------------- yt-dlp
 
-def _ytdlp(*args: str) -> list[str]:
-    cmd = [sys.executable, "-m", "yt_dlp", "--no-playlist", "--no-warnings"]
-    # YouTube needs a JavaScript runtime to solve its player challenges.
+def js_runtime_args() -> list[str]:
+    """Tells yt-dlp which JavaScript engine to use; YouTube needs one to solve its player challenges.
+
+    The app lends its own: UTABAKO_NODE names a program that behaves like Node
+    (Electron, with ELECTRON_RUN_AS_NODE set by the app), so nothing has to be
+    installed. Then that one is used and no other, so downloading works the
+    same on every computer, whatever else is installed on it. Run by hand
+    there is none to borrow, and whatever is installed is used.
+    """
+    own = os.environ.get("UTABAKO_NODE")
+    if own and os.path.isfile(own):
+        # yt-dlp would otherwise prefer a Deno it finds on the computer.
+        return ["--no-js-runtimes", "--js-runtimes", f"node:{own}"]
+    args = []
     for runtime in ("deno", "node", "bun"):
         if shutil.which(runtime):
-            cmd += ["--js-runtimes", runtime]
-    return [*cmd, *args]
+            args += ["--js-runtimes", runtime]
+    return args
+
+
+def _ytdlp(*args: str) -> list[str]:
+    return [sys.executable, "-m", "yt_dlp", "--no-playlist", "--no-warnings", *js_runtime_args(), *args]
 
 
 def fetch_info(url: str) -> dict:

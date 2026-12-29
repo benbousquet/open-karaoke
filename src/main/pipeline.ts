@@ -8,7 +8,9 @@ import type { Job, PipelineEvent, SearchResult, SongManifest, VideoInfo } from '
 const home = os.homedir()
 const windows = process.platform === 'win32'
 // Apps started from the Dock or a desktop launcher get a bare PATH, so add the
-// folders where `uv` and Node (which the downloader uses) are usually installed.
+// folders where tools are usually installed. An installed app brings its own
+// `uv` and lends the downloader its own JavaScript engine (see `ownTools`), so
+// these folders matter when it is run from source.
 const EXTRA_PATH = windows
   ? [
       path.join(home, '.local', 'bin'),
@@ -26,7 +28,32 @@ const EXTRA_PATH = windows
       path.join(home, '.bun/bin'),
     ]
 
-function findUv(): string {
+/** The two programs the song processor needs, when the app can supply them itself. */
+export interface Tools {
+  /** The copy of `uv` that came with the app. Used if it is there; otherwise the system is searched. */
+  uv?: string
+  /** A program that behaves like Node when `ELECTRON_RUN_AS_NODE` is set: Electron itself. */
+  node?: string
+}
+
+/**
+ * What the app brings with it, so nothing has to be installed beside it.
+ *
+ * `uv` is a file in `binDir` (an installed app has one; run from source there
+ * is none, and the system's is used). The JavaScript engine the downloader
+ * needs is Electron: started with `ELECTRON_RUN_AS_NODE=1` it is Node. On a
+ * Mac the "Helper" copy is the one to start, because it never shows in the Dock.
+ */
+export function ownTools(binDir?: string): Tools {
+  const helper = (process as { helperExecPath?: string }).helperExecPath
+  return {
+    uv: binDir ? path.join(binDir, windows ? 'uv.exe' : 'uv') : undefined,
+    node: process.versions.electron ? helper || process.execPath : undefined,
+  }
+}
+
+function findUv(own?: string): string {
+  if (own && existsSync(own)) return own
   const folders = [...(process.env.PATH ?? '').split(path.delimiter), ...EXTRA_PATH]
   for (const folder of folders) {
     const candidate = path.join(folder, windows ? 'uv.exe' : 'uv')
@@ -43,20 +70,25 @@ function findUv(): string {
  * go in the project's own `.venv`. An installed app cannot write inside
  * itself, so it names a folder it owns, and `--frozen` keeps `uv` from trying
  * to rewrite the lock file that ships with the app.
+ *
+ * `tools` are the programs the app supplies itself (see `ownTools`).
  */
 export class Pipeline {
   constructor(
     private readonly pipelineDir: string,
     private readonly envDir?: string,
+    private readonly tools: Tools = {},
   ) {}
 
   /** Start a pipeline command. Resolves when it exits cleanly. */
   run(args: string[], onEvent: (event: PipelineEvent) => void): { done: Promise<void>; child: ChildProcess } {
-    const child = spawn(findUv(), ['run', '--project', this.pipelineDir, ...(this.envDir ? ['--frozen'] : []), 'python', '-W', 'ignore', '-m', 'utabako_pipeline', ...args], {
+    const child = spawn(findUv(this.tools.uv), ['run', '--project', this.pipelineDir, ...(this.envDir ? ['--frozen'] : []), 'python', '-W', 'ignore', '-m', 'utabako_pipeline', ...args], {
       env: {
         ...process.env,
         PATH: [process.env.PATH, ...EXTRA_PATH].filter(Boolean).join(path.delimiter),
         ...(this.envDir ? { UV_PROJECT_ENVIRONMENT: this.envDir } : {}),
+        // The downloader starts this program as its JavaScript engine (see `js_runtime_args` in download.py).
+        ...(this.tools.node ? { UTABAKO_NODE: this.tools.node, ELECTRON_RUN_AS_NODE: '1' } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })

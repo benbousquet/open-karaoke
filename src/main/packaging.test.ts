@@ -16,6 +16,11 @@ type Config = {
   extraResources: Array<{ from: string; to: string; filter?: string[] }>
   publish: { provider: string; owner: string; repo: string }
   mac: { identity?: string; extendInfo: Record<string, string>; target: Array<{ target: string; arch: string[] }> }
+  win: { target: Array<{ target: string; arch: string[] }> }
+  linux: { target: Array<{ target: string; arch: string[] }> }
+  electronFuses?: { runAsNode?: boolean }
+  beforePack?: unknown
+  afterPack?: unknown
 }
 function loadConfig(env: Record<string, string | undefined> = {}): Config {
   const saved = { CSC_LINK: process.env.CSC_LINK, CSC_NAME: process.env.CSC_NAME }
@@ -75,6 +80,43 @@ describe('packaging', () => {
     expect(main).toContain("bundled('pipeline')")
     expect(main).toContain("bundled('resources', 'remote', 'index.html')")
     expect(main).not.toMatch(/path\.join\(app\.getAppPath\(\), '(pipeline|resources)/)
+  })
+
+  it('puts uv in every installer, so nobody has to install it', () => {
+    const config = loadConfig()
+    // electron-builder fills in the system and processor of the app it is packing.
+    const uv = config.extraResources.find((entry) => entry.to === 'bin')
+    expect(uv?.from).toBe('vendor/uv/${os}-${arch}')
+    expect(uv?.filter).toEqual(['uv', 'uv.exe'])
+    // It is fetched before packing, and the build stops if it did not arrive.
+    expect(typeof config.beforePack).toBe('function')
+    expect(typeof config.afterPack).toBe('function')
+    expect(read('.gitignore')).toMatch(/^vendor\/$/m) // 30 MB programs do not belong in git
+
+    // Every installer that is built has a download written down, with the folder name electron-builder will ask for.
+    const fetcher = read('scripts/fetch-uv.mjs')
+    const builds = [...fetcher.matchAll(/'(darwin|win32|linux)-(arm64|x64)': \{ folder: '([a-z0-9-]+)', archive: '([^']+)', sha256: '([0-9a-f]+)' \}/g)]
+    const folders = builds.map((build) => build[3])
+    const wanted = [
+      ...config.mac.target.flatMap((target) => target.arch.map((arch) => `mac-${arch}`)),
+      ...config.win.target.flatMap((target) => target.arch.map((arch) => `win-${arch}`)),
+      ...config.linux.target.flatMap((target) => target.arch.map((arch) => `linux-${arch}`)),
+    ]
+    for (const folder of new Set(wanted)) expect(folders).toContain(folder)
+    // A download is only accepted if it matches the checksum written beside it.
+    for (const build of builds) expect(build[5]).toMatch(/^[0-9a-f]{64}$/)
+    expect(fetcher).toMatch(/const VERSION = '\d+\.\d+\.\d+'/)
+
+    // The app looks for it where it was put.
+    expect(read('src/main/index.ts')).toContain("ownTools(app.isPackaged ? bundled('bin') : undefined)")
+  })
+
+  it('lends the downloader Electron as its JavaScript engine, so Node need not be installed', () => {
+    // The app names the program in UTABAKO_NODE; the song processor hands it to yt-dlp. Both must use the same name.
+    expect(read('src/main/pipeline.ts')).toContain("UTABAKO_NODE: this.tools.node, ELECTRON_RUN_AS_NODE: '1'")
+    expect(read('pipeline/utabako_pipeline/download.py')).toContain('os.environ.get("UTABAKO_NODE")')
+    // Electron can be built with this ability switched off. That would leave the downloader without an engine.
+    expect(loadConfig().electronFuses?.runAsNode).not.toBe(false)
   })
 
   it('includes what the main process loads at run time', () => {
