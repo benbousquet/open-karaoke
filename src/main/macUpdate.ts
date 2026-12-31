@@ -58,6 +58,18 @@ export function canReplace(bundle: string | null): boolean {
   }
 }
 
+/**
+ * Delete a folder and everything in it.
+ *
+ * Not with `fs.rm`: inside Electron, `fs` shows an `app.asar` file as a folder
+ * of the files packed in it, so deleting a copy of the app fails half-way, on
+ * the archive, and leaves the wreck behind. One leftover staged update then
+ * blocked every later update, which fell back to the download page.
+ */
+async function clear(folder: string): Promise<void> {
+  await run('/bin/rm', ['-rf', folder])
+}
+
 /** The file to install on this Mac: the zip built for its kind of processor. */
 export function pickZip(files: UpdateFile[], arch: string = process.arch): UpdateFile | undefined {
   // A plain file name and nothing else: this becomes part of a path and of an address.
@@ -110,8 +122,8 @@ export async function prepare(version: string, files: UpdateFile[], onProgress: 
   const work = path.join(app.getPath('temp'), 'song-star-update')
   // Beside the app, so the swap is a rename and never a copy between disks.
   const stage = path.join(path.dirname(bundle), `.${path.basename(bundle, '.app')} update`)
-  await fs.promises.rm(work, { recursive: true, force: true })
-  await fs.promises.rm(stage, { recursive: true, force: true })
+  await clear(work)
+  await clear(stage)
   try {
     await fs.promises.mkdir(work, { recursive: true })
     const zip = path.join(work, file.url)
@@ -133,10 +145,10 @@ export async function prepare(version: string, files: UpdateFile[], onProgress: 
     if (!program || program.includes('/') || !fs.existsSync(path.join(staged, 'Contents', 'MacOS', program))) throw new Error('The download has no program to start.')
     return { bundle, staged, program }
   } catch (error) {
-    await fs.promises.rm(stage, { recursive: true, force: true })
+    await clear(stage)
     throw error
   } finally {
-    await fs.promises.rm(work, { recursive: true, force: true })
+    await clear(work)
   }
 }
 
