@@ -7,6 +7,7 @@ import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDe
 import { ConstellationIcon, GalaxyIcon, GearIcon, LibraryIcon, WaveIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
+import { EditorView } from './views/EditorView'
 import { FindSongs, type FindSongsHandle } from './views/FindSongs'
 import { GalaxyView } from './views/GalaxyView'
 import { LibraryView } from './views/LibraryView'
@@ -27,6 +28,9 @@ export function App() {
   const [song, setSong] = useState<LoadedSong | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [micSetup, setMicSetup] = useState(false)
+  // The song open in the editor, by id.
+  const [editing, setEditing] = useState<string | null>(null)
+  const closeEditor = useCallback(() => setEditing(null), [])
   // The first-time setup: shown until it has been finished or skipped once, and again on request.
   const [welcome, setWelcome] = useState<'first' | 'again' | null>(() => (needsSetup() ? 'first' : null))
   const browser = useRef<FindSongsHandle>(null)
@@ -169,6 +173,7 @@ export function App() {
             singer={singer}
             attempt={attempt}
             onSing={singNow}
+            onEdit={setEditing}
             onNotice={setNotice}
             onBrowse={() => {
               setBrowserOpened(true)
@@ -217,6 +222,7 @@ export function App() {
       <QueuePanel state={state} singer={singer} onSinger={setSinger} readyCount={readyCount} onStart={startNext} onMicSetup={() => setMicSetup(true)} />
 
       {micSetup && <MicSetup onClose={() => setMicSetup(false)} />}
+      {editing && !song && <EditorView songId={editing} attempt={attempt} onNotice={setNotice} onClose={closeEditor} />}
       {welcome && (
         <Welcome
           singer={singer}

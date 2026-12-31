@@ -52,6 +52,8 @@ const api: UtabakoApi = {
     ipcRenderer.on('remote-command', handler)
     return () => ipcRenderer.off('remote-command', handler)
   },
+  openEditor: (songId) => ipcRenderer.invoke('editor:open', songId),
+  saveEdit: (songId, changes) => ipcRenderer.invoke('editor:save', songId, changes),
   revealSong: (songId) => ipcRenderer.invoke('song:reveal', songId),
   deleteSong: (songId) => ipcRenderer.invoke('song:delete', songId),
   dismissJob: (songId) => ipcRenderer.invoke('job:dismiss', songId),

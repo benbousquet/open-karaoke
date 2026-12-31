@@ -17,6 +17,7 @@ inside is already compressed. Layout:
 from __future__ import annotations
 
 import json
+import shutil
 import re
 import zipfile
 from datetime import datetime, timezone
@@ -96,6 +97,51 @@ def read_song(path: Path) -> tuple[dict, dict]:
     """Return (manifest, lyrics) from a song file."""
     with zipfile.ZipFile(path) as archive:
         return json.loads(archive.read("manifest.json")), json.loads(archive.read("lyrics.json"))
+
+
+def replace_parts(path: Path, parts: dict[str, dict]) -> None:
+    """Rewrite a song file with new versions of some of its JSON parts, keeping everything else.
+
+    As with `replace_lyrics`, the new file is written alongside and swapped in at the end.
+    """
+    partial = path.with_suffix(".partial")
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(partial, "w", zipfile.ZIP_STORED) as new:
+        # The manifest stays first in the archive, where listing the library looks for it.
+        for name in sorted(parts, key=lambda each: each != "manifest.json"):
+            indent = 2 if name == "manifest.json" else None
+            new.writestr(name, json.dumps(parts[name], ensure_ascii=False, indent=indent))
+        for item in old.infolist():
+            if item.filename not in parts:
+                new.writestr(item.filename, old.read(item.filename))
+    partial.replace(path)
+
+
+def apply_edit(path: Path, changes: dict) -> dict:
+    """Save what was changed by hand in the editor: lyric lines, notes, and where the song starts and ends.
+
+    The first time a song is edited its original is kept beside it as
+    `.before-edit`. Returns the new manifest.
+    """
+    with zipfile.ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        lyrics = json.loads(archive.read("lyrics.json"))
+        melody = json.loads(archive.read("melody.json"))
+    lines = sorted(changes["lines"], key=lambda line: line["start"])
+    notes = sorted(changes["notes"], key=lambda note: note["t"])
+    lyrics["lines"] = lines
+    melody["notes"] = notes
+    if notes:
+        melody["low"] = min(note["p"] for note in notes)
+        melody["high"] = max(note["p"] for note in notes)
+    span = changes.get("span")
+    set_span(manifest, [span["start"], span["end"]] if span else None)
+    # Marked as edited: the app then shows it exactly as saved, without tidying it up again.
+    manifest.update(lineCount=len(lines), noteCount=len(notes), edited=True)
+    backup = path.with_suffix(".before-edit")
+    if not backup.exists():
+        shutil.copy2(path, backup)
+    replace_parts(path, {"manifest.json": manifest, "lyrics.json": lyrics, "melody.json": melody})
+    return manifest
 
 
 def replace_lyrics(path: Path, manifest: dict, lyrics: dict) -> None:

@@ -1,3 +1,4 @@
+import type { SongEdit } from '@shared/edit'
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
@@ -53,6 +54,10 @@ export interface UtabakoApi {
   onPhoneMic(listener: (client: string, readings: PhoneMicReading[]) => void): () => void
   /** Calls back when someone presses a button on a phone remote. Returns an unsubscribe. */
   onRemoteCommand(listener: (command: RemoteCommand) => void): () => void
+  /** Open a song for editing by hand: all its notes, and its lines as they are sung. */
+  openEditor(songId: string): Promise<LoadedSong>
+  /** Save an edit into the song's file. The original is kept beside it the first time. */
+  saveEdit(songId: string, changes: SongEdit): Promise<void>
   revealSong(songId: string): Promise<void>
   deleteSong(songId: string): Promise<void>
   dismissJob(songId: string): Promise<void>

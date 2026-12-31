@@ -43,6 +43,13 @@ export const WaveIcon = () => (
     <path d="M2.5 10c1.6 0 1.9-4.5 3.5-4.5S8 14.5 10 14.5s2.2-9 4-9 1.9 4.5 3.5 4.5" />
   </Icon>
 )
+/** A pencil: change this by hand. */
+export const PencilIcon = () => (
+  <Icon size={16}>
+    <path d="M3.5 16.5 4.4 13 13.6 3.8a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3L7 15.6z" />
+    <path d="m12.2 5.2 2.6 2.6" />
+  </Icon>
+)
 export const MicIcon = () => (
   <Icon>
     <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" />

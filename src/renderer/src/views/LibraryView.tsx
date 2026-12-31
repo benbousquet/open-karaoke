@@ -5,7 +5,7 @@ import { tidyTitle } from '@shared/titles'
 import { formatDuration, type AppState, type Job, type LibrarySong, type SearchResult } from '@shared/types'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import type { Attempt } from '../App'
-import { CompassIcon, FolderIcon, ImportIcon, SearchIcon, StarIcon, TrashIcon } from '../icons'
+import { CompassIcon, FolderIcon, ImportIcon, PencilIcon, SearchIcon, StarIcon, TrashIcon } from '../icons'
 import { ScoreBoard } from './ScoreBoard'
 
 interface Props {
@@ -15,6 +15,8 @@ interface Props {
   singer: string
   attempt: Attempt
   onSing(songId: string): void
+  /** Open a song in the editor. */
+  onEdit(songId: string): void
   onNotice(message: string): void
   /** Open the YouTube browser. */
   onBrowse(): void
@@ -73,7 +75,7 @@ interface Found {
 /** Whether a video is about as long as a song is. Unknown lengths (live streams) are not. */
 const songLength = (result: SearchResult) => result.duration != null && result.duration >= 60 && result.duration <= 600
 
-export function LibraryView({ state, loading, singer, attempt, onSing, onNotice, onBrowse }: Props) {
+export function LibraryView({ state, loading, singer, attempt, onSing, onEdit, onNotice, onBrowse }: Props) {
   const [filter, setFilter] = useState('')
   const [confirming, setConfirming] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
@@ -252,6 +254,9 @@ export function LibraryView({ state, loading, singer, attempt, onSing, onNotice,
                   </>
                 ) : (
                   <>
+                    <button className="icon quiet reveal" aria-label={t('editor.open')} title={t('editor.open')} onClick={() => onEdit(song.id)}>
+                      <PencilIcon />
+                    </button>
                     <button className="icon quiet reveal" aria-label={t('library.reveal')} title={t('library.reveal')} onClick={() => void window.utabako.revealSong(song.id)}>
                       <FolderIcon />
                     </button>

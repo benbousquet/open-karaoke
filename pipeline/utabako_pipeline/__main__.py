@@ -67,6 +67,18 @@ def _shift(args) -> None:
     progress.emit({"type": "shifted", "files": shift_song(Path(args.dir).expanduser(), args.semitones)})
 
 
+def _edit(args) -> None:
+    """Save changes made by hand in the app's editor into a song file."""
+    import json
+
+    from . import bundle
+
+    path = Path(args.song).expanduser()
+    changes = json.loads(Path(args.changes).read_text(encoding="utf-8"))
+    manifest = bundle.apply_edit(path, changes)
+    progress.emit({"type": "done", "path": str(path), "manifest": manifest})
+
+
 def _retime(args) -> None:
     """Redo the lyrics of an existing song from its own vocal track.
 
@@ -244,6 +256,11 @@ def main() -> int:
     retime = commands.add_parser("retime")
     retime.add_argument("--song", required=True)
     retime.set_defaults(run=_retime)
+
+    edit = commands.add_parser("edit")
+    edit.add_argument("--song", required=True)
+    edit.add_argument("--changes", required=True, help="a JSON file with the edited lines, notes and span")
+    edit.set_defaults(run=_edit)
 
     process = commands.add_parser("process")
     origin = process.add_mutually_exclusive_group(required=True)

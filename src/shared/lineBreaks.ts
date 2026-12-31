@@ -68,7 +68,7 @@ function cutScore(line: LyricLine, index: number, widths: number[], total: numbe
 }
 
 /** The words `from`..`to` of `line` as a line of their own, with its furigana counted from its own start. */
-function piece(line: LyricLine, from: number, to: number): LyricLine {
+export function sliceLine(line: LyricLine, from: number, to: number): LyricLine {
   const words: LyricWord[] = line.words.slice(from, to).map((word) => ({ ...word }))
   const skipped = line.words.slice(0, from).reduce((sum, word) => sum + lengthOf(word.text), 0)
   // A space that separated two words would now open or close a line.
@@ -108,7 +108,7 @@ function breakLine(line: LyricLine): LyricLine[] {
   }
   // One enormous word, or nowhere it may be cut: it stays whole and is shrunk as before.
   if (best < 0) return [line]
-  return [...breakLine(piece(line, 0, best + 1)), ...breakLine(piece(line, best + 1, line.words.length))]
+  return [...breakLine(sliceLine(line, 0, best + 1)), ...breakLine(sliceLine(line, best + 1, line.words.length))]
 }
 
 /** Every line too long for a row cut into shorter ones; the rest are returned as they are. */

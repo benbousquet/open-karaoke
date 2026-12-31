@@ -6963,3 +6963,176 @@ button.icon.round {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- the song editor */
+.editor {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 34px 22px 18px;
+  background: linear-gradient(180deg, #17133a, #0b0920 60%);
+}
+.editor.loading {
+  align-items: center;
+  justify-content: center;
+}
+.editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: drag;
+}
+.editor-head > * {
+  -webkit-app-region: no-drag;
+}
+.editor-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-right: auto;
+}
+.editor-title h1 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 22px var(--display);
+}
+.editor-title .tag {
+  flex: none;
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.4);
+}
+/* Notes above, lyric lines below, time along the top. */
+.editor-timeline {
+  flex: none;
+  width: 100%;
+  height: 38%;
+  min-height: 200px;
+  border-radius: 12px;
+  background: rgba(4, 2, 18, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  touch-action: none;
+}
+.editor-transport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.editor-transport .clock {
+  font: 600 18px var(--digit-face, var(--display));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.editor-transport .spacer {
+  flex: 1;
+}
+.editor-transport .minus {
+  width: 10px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.editor-keys {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(320px, 1.25fr);
+  gap: 12px;
+}
+.editor-lines,
+.editor-panel {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(210, 205, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.editor h2 {
+  margin: 0 0 8px;
+  font: 600 12.5px var(--body);
+  color: var(--text-2);
+}
+.editor-lines ol {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.editor-lines li button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 6px 8px;
+  font: 500 13px var(--body);
+  text-align: left;
+  color: var(--text);
+}
+.editor-lines li button span {
+  flex: none;
+  width: 52px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.editor-lines li button[aria-pressed='true'] {
+  background: rgba(255, 207, 58, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.4);
+}
+.editor-group + .editor-group,
+.editor-hint + .editor-group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(210, 205, 255, 0.1);
+}
+.editor-group input[type='text'] {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font: 500 14px var(--body);
+}
+.editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.editor-row > span {
+  width: 52px;
+}
+.editor-row b {
+  min-width: 64px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.editor-row button {
+  padding: 6px 11px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.editor-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.editor-group .editor-hint {
+  margin-top: 7px;
+}

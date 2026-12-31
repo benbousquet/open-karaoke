@@ -565,3 +565,36 @@ def test_key_change_moves_pitch_and_restores_speed():
 def test_shifted_files_are_named_by_key():
     assert shifted_name("instrumental", 2) == "instrumental.key+2.m4a"
     assert shifted_name("vocals", -3) == "vocals.key-3.m4a"
+
+
+def test_an_edit_made_by_hand_is_saved_and_the_original_kept(tmp_path):
+    backing = tmp_path / "instrumental.m4a"
+    backing.write_bytes(b"fake audio")
+    path, _ = bundle.write_song(
+        tmp_path / "library", song_id="abc123", title="Paper Lanterns", artist="The Tide Pools", duration=200.0, source={"kind": "file", "name": "x"},
+        melody={"notes": [{"t": 1.0, "d": 0.5, "p": 60}, {"t": 2.0, "d": 0.5, "p": 30}], "low": 30, "high": 60},
+        lyrics={"source": "transcribed", "language": "en", "lines": [{"start": 1.0, "end": 2.0, "words": [{"t": 1.0, "d": 1.0, "text": "paper"}]}]},
+        files={"instrumental": backing},
+    )
+    changes = {
+        "lines": [{"start": 1.4, "end": 2.4, "words": [{"t": 1.4, "d": 1.0, "text": "paper"}]}],
+        "notes": [{"t": 1.0, "d": 0.5, "p": 60}],
+        "span": {"start": 0.5, "end": 190.0},
+    }
+    manifest = bundle.apply_edit(path, changes)
+    assert manifest["edited"] is True and manifest["noteCount"] == 1 and manifest["span"] == {"start": 0.5, "end": 190.0}
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist()[0] == "manifest.json"
+        assert json.loads(archive.read("lyrics.json"))["lines"][0]["start"] == 1.4
+        assert json.loads(archive.read("lyrics.json"))["source"] == "transcribed"
+        assert json.loads(archive.read("melody.json")) == {"notes": changes["notes"], "low": 60, "high": 60}
+        assert archive.read("instrumental.m4a") == b"fake audio"
+    # The original is kept the first time, and not overwritten by a second edit.
+    backup = path.with_suffix(".before-edit")
+    with zipfile.ZipFile(backup) as archive:
+        assert len(json.loads(archive.read("melody.json"))["notes"]) == 2
+    bundle.apply_edit(path, {**changes, "notes": [], "span": None})
+    with zipfile.ZipFile(backup) as archive:
+        assert len(json.loads(archive.read("melody.json"))["notes"]) == 2
+    with zipfile.ZipFile(path) as archive:
+        assert "span" not in json.loads(archive.read("manifest.json"))

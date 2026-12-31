@@ -25,6 +25,8 @@ export interface SongManifest {
    * the file; the player starts and stops here.
    */
   span?: { start: number; end: number }
+  /** Set once the song has been changed by hand in the editor: it is then shown exactly as saved. */
+  edited?: boolean
   noteCount: number
   lineCount: number
 }

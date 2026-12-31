@@ -5,6 +5,7 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
 import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteInfo, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
+import type { SongEdit } from '@shared/edit'
 import { breakLongLines } from '@shared/lineBreaks'
 import { dropStrayNotes } from '@shared/strayNotes'
 import { keyMemoryName } from '@shared/keyMemory'
@@ -283,8 +284,32 @@ async function load(songId: string): Promise<LoadedSong> {
   const span = opened.manifest.span
   const inSong = span ? opened.melody.notes.filter((note) => note.t >= span.start && note.t < span.end) : opened.melody.notes
   // Nor is a bass line left in the vocal track during an instrumental stretch.
-  const melody = { ...opened.melody, notes: dropStrayNotes(inSong, lyrics.lines) }
+  // (A song edited by hand has had its notes chosen by a person: none are dropped for them.)
+  const melody = { ...opened.melody, notes: opened.manifest.edited ? inSong : dropStrayNotes(inSong, lyrics.lines) }
   return { manifest: opened.manifest, melody, lyrics, media }
+}
+
+/** A song as the editor works on it: every note the file has, and the lines as they are sung. */
+async function loadForEditing(songId: string): Promise<LoadedSong> {
+  const loaded = await load(songId)
+  const opened = await library.open(songId)
+  return { ...loaded, melody: opened.melody }
+}
+
+/** Write an edit made by hand into the song's file. The song processor does the writing; the original is kept beside it. */
+async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
+  const file = library.fileOf(songId)
+  if (!file) throw new Error('That song is no longer in the library.')
+  const draft = path.join(app.getPath('userData'), 'cache', `edit-${songId}.json`)
+  await fs.mkdir(path.dirname(draft), { recursive: true })
+  await fs.writeFile(draft, JSON.stringify(changes))
+  try {
+    await pipeline.run(['edit', '--song', file, '--changes', draft], () => undefined).done
+    await library.register(file)
+    publish()
+  } finally {
+    await fs.rm(draft, { force: true })
+  }
 }
 
 function registerIpc(): void {
@@ -400,6 +425,8 @@ function registerIpc(): void {
     server.broadcast()
   })
 
+  ipcMain.handle('editor:open', (_event, songId: string) => loadForEditing(songId))
+  ipcMain.handle('editor:save', (_event, songId: string, changes: SongEdit) => saveEdit(songId, changes))
   ipcMain.handle('update:get', () => updateStatus)
   ipcMain.handle('update:check', () => checkNow())
 
