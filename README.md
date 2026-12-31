@@ -243,7 +243,14 @@ the foot of the Settings page.
   singer back in; **Mic delay** shifts scoring later for Bluetooth speakers
   or a TV.
 - **Furigana** above kanji in Japanese lyrics, coloured in step with the line.
-  Readings come from a dictionary, so unusual sung readings can be wrong.
+  Readings come from a dictionary, so unusual sung readings can be wrong;
+  correct them in the editor.
+- **Editor.** The pencil on a song opens it for final adjustments by hand:
+  drag lyric lines to re-time them, trim, split, join or reword them, delete
+  or move notes, and set where the song starts and ends. Furigana is typed in
+  brackets after the kanji, `今日(きょう)`, or over anything in braces for a
+  special reading, `{運命}(さだめ)`. The original is kept beside the song as
+  `.before-edit` the first time you save.
 - **Techniques** are spotted as you sing: vibrato, scoop (sliding up into a
   note), turn (a quick flick away and back), fall (dropping away at the end of
   a phrase) and long tone. Each pops a badge with its icon on the bar where it
@@ -551,8 +558,7 @@ MIT. See [LICENSE](LICENSE).
 ## Not built yet
 
 - Hearing your own voice through the speakers with echo.
-- Romanisation for Japanese lyrics, and correcting a furigana reading by hand.
-- Fixing lyric timing by hand.
+- Romanisation for Japanese lyrics.
 - Signed installers: the builds are unsigned for now (see [Download](#download)).
 
 ## More about installing
