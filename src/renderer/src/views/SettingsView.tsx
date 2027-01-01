@@ -9,6 +9,7 @@ import { playTestSound } from '../audio/output'
 import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
 import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, TapeIcon, TargetIcon } from '../icons'
+import { AccountSetting } from './AccountSetting'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 
@@ -137,6 +138,8 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
           </button>
         </div>
       </section>
+
+      <AccountSetting />
 
       <VersionLine />
 

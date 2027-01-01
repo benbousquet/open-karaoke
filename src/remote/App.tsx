@@ -6,6 +6,7 @@ import { BackIcon } from './components/Icon'
 import { KeySheet } from './components/KeySheet'
 import { NameSheet } from './components/NameSheet'
 import { Side } from './components/Side'
+import { loadAccount, partyOf, type PhoneAccount } from './lib/account'
 import { createSend, EMPTY_STATE, errorText, eventsPath, type Answers, type PhoneState } from './lib/api'
 import { CODE } from '@shared/relayProtocol'
 import { DirectLink } from './lib/directLink'
@@ -172,6 +173,24 @@ export function App({ setup }: { setup: Setup }) {
     run?.()
   }
 
+  // ---- signing in (only when the page came from the relay)
+  const party = partyOf(token)
+  const [account, setAccount] = useState<PhoneAccount | null>(null)
+  useEffect(() => {
+    if (!party) return
+    let current = true
+    void loadAccount().then((loaded) => {
+      if (!current) return
+      setAccount(loaded)
+      // Someone who has just signed in and never gave a name is known by their nickname.
+      if (loaded.account && !savedSinger()) giveName(loaded.account.nickname)
+    })
+    return () => {
+      current = false
+    }
+    // Once, as the page opens (`giveName` is remade on every render, so it is left out on purpose).
+  }, [party])
+
   // ---- choosing a key
   const [question, setQuestion] = useState<KeyQuestion | null>(null)
   const [keyOpen, setKeyOpen] = useState(false)
@@ -246,7 +265,7 @@ export function App({ setup }: { setup: Setup }) {
     else delete flags.removed
   }, [slid, nameOpen, keyOpen, removed])
 
-  const remote: Remote = { t, language, languages, setLanguage, state, heardAt, send, mine, picks, mic, direct, toast, control, add: (...args) => void add(...args), askKey, moveTo }
+  const remote: Remote = { t, language, languages, setLanguage, state, heardAt, send, party, account, setAccount, mine, picks, mic, direct, toast, control, add: (...args) => void add(...args), askKey, moveTo }
 
   return (
     <RemoteContext.Provider value={remote}>

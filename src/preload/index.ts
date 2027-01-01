@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { RemoteInfo, AppState, PhoneMicReading, RemoteCommand, UpdateStatus } from '@shared/types'
+import type { AccountState, RemoteInfo, AppState, PhoneMicReading, RemoteCommand, UpdateStatus } from '@shared/types'
 import type { UtabakoApi } from './api'
 
 const api: UtabakoApi = {
@@ -17,6 +17,18 @@ const api: UtabakoApi = {
     ipcRenderer.on('remote', handler)
     return () => ipcRenderer.off('remote', handler)
   },
+  getAccount: () => ipcRenderer.invoke('account:get'),
+  onAccount: (listener) => {
+    const handler = (_event: IpcRendererEvent, account: AccountState) => listener(account)
+    ipcRenderer.on('account', handler)
+    return () => ipcRenderer.off('account', handler)
+  },
+  signIn: (provider, landing) => ipcRenderer.invoke('account:signIn', provider, landing),
+  cancelSignIn: () => ipcRenderer.invoke('account:cancel'),
+  signOut: () => ipcRenderer.invoke('account:signOut'),
+  renameAccount: (nickname) => ipcRenderer.invoke('account:rename', nickname),
+  deleteAccount: () => ipcRenderer.invoke('account:delete'),
+  openPolicy: (page) => ipcRenderer.invoke('account:policy', page),
   bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),
   openFirewall: () => ipcRenderer.invoke('remote:openFirewall'),

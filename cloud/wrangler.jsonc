@@ -13,5 +13,12 @@
   "build": { "command": "bun run build:remote", "cwd": ".." },
   // The remote's page is bundled in as text, so the relay serves its own copy of it.
   "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  // Accounts live in a D1 database, and sign-in needs each provider's client id and
+  // secret, set as Worker secrets. cloud/README.md ("Accounts") has every step.
+  // Until this line is filled in and uncommented, no sign-in is offered and
+  // everything else works as before.
+  // "d1_databases": [{ "binding": "DB", "database_name": "open-karaoke", "database_id": "<id>" }],
+  // Once a day: remove sessions, sign-ins and rate-limit counts that have run out.
+  "triggers": { "crons": ["17 4 * * *"] },
   "observability": { "enabled": false }
 }

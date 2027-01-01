@@ -17,18 +17,16 @@ import { ANSWER_WITHIN, CODE, codeFromDigest, MAX_PHONES, MAX_REQUEST, MAX_RESPO
 import { assembleRemote } from '../../src/shared/remotePage'
 // The remote's page, as this version of the relay was deployed with it.
 import remoteHtml from '../../resources/remote/index.html'
+import { accounts, tidy, type AccountEnv } from './accounts'
+import { INERT, limited, text } from './http'
+import { privacy, terms, type PagesEnv } from './pages'
 
-interface Env {
+interface Env extends AccountEnv, PagesEnv {
   PARTY: DurableObjectNamespace<Party>
 }
 
-/** On anything that is not the page: nothing in it may run, load or be framed. */
-const INERT = "default-src 'none'; sandbox; frame-ancestors 'none'"
 /** On the page: its own inline script and style, pictures from here and from YouTube's thumbnails, and nothing else. */
 const PAGE = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; connect-src 'self'; media-src 'self' blob:; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
-const text = (status: number, message: string) =>
-  new Response(message, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': INERT } })
 
 /** The party a request belongs to: named in the address, or for pictures remembered in a cookie. */
 function partyOf(request: Request, url: URL): string | null {
@@ -47,39 +45,22 @@ export default {
     // No page here has a service worker, and none may be given one.
     if (request.headers.has('Service-Worker')) return text(403, 'Not allowed')
     if (url.pathname === '/') return text(200, 'Open Karaoke relay. Scan the code in the app to join a party.')
+    // Accounts and the relay's own pages. None of this is ever passed to a party's computer.
+    if (url.pathname === '/account' || url.pathname.startsWith('/auth/')) return accounts(request, url, env)
+    if (url.pathname === '/privacy' && request.method === 'GET') return privacy(env)
+    if (url.pathname === '/terms' && request.method === 'GET') return terms(env)
     const code = partyOf(request, url)
     if (!code) return text(404, 'Not found')
     return env.PARTY.get(env.PARTY.idFromName(code)).fetch(request)
   },
+
+  /** Once a day: remove sessions, sign-ins and rate-limit counts that have run out. */
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    await tidy(env)
+  },
 }
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
-
-/** A request's body as text, or false if it is bigger than a phone has any reason to send. Stops reading at the limit. */
-async function limited(request: Request): Promise<string | false> {
-  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_REQUEST) return false
-  if (!request.body) return ''
-  const reader = request.body.getReader()
-  const parts: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.length
-    if (size > MAX_REQUEST) {
-      await reader.cancel()
-      return false
-    }
-    parts.push(value)
-  }
-  const whole = new Uint8Array(size)
-  let at = 0
-  for (const part of parts) {
-    whole.set(part, at)
-    at += part.length
-  }
-  return new TextDecoder().decode(whole)
-}
 
 export class Party extends DurableObject<Env> {
   /** Phone requests waiting for the host's answer. */
@@ -159,7 +140,7 @@ export class Party extends DurableObject<Env> {
     }
 
     // Anything else: one question, one answer.
-    const body = request.method === 'POST' ? await limited(request) : null
+    const body = request.method === 'POST' ? await limited(request, MAX_REQUEST) : null
     if (body === false) return text(413, 'Request too large')
     const answer = await new Promise<Extract<ToRelay, { t: 'res' }> | null>((resolve) => {
       this.waiting.set(id, resolve)

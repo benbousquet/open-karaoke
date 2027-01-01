@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ScoringChoice } from '@shared/scoring'
+import { AccountLevel } from '../components/AccountLevel'
 import { errorText } from '../lib/api'
 import { useRemote } from '../remote'
 
@@ -76,6 +77,9 @@ export function Settings() {
           </>
         )}
       </div>
+
+      {/* Signing in: this phone's own, and only through the internet link. */}
+      <AccountLevel />
     </>
   )
 }

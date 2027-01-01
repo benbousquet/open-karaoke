@@ -217,6 +217,18 @@ export interface AppState {
   phones: ConnectedPhone[]
 }
 
+/** What the window is told about the app's own account. Never the session itself. */
+export interface AccountState {
+  /** Who is signed in, or null. */
+  account: { provider: import('./account').Provider; nickname: string } | null
+  /** The sign-ins the relay offers now. Empty if it offers none, or cannot be reached. */
+  providers: import('./account').Provider[]
+  /** True while the system browser is open on a sign-in the app is waiting for. */
+  signingIn: boolean
+  /** False where the computer has no secure store: the sign-in then lasts only until the app closes. */
+  remembered: boolean
+}
+
 export interface RemoteInfo {
   url: string
   qrDataUrl: string

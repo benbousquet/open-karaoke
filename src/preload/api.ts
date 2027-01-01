@@ -3,7 +3,7 @@ import type { CoverMusic, CoverSaved, Performance, PerformanceDraft } from '@sha
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
-import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
+import type { AccountState, AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
@@ -13,6 +13,24 @@ export interface UtabakoApi {
   /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
   onState(listener: (state: AppState) => void): () => void
   getRemote(): Promise<RemoteInfo>
+  /** The app's own account as last known. The relay is asked in the background; what it says arrives through `onAccount`. */
+  getAccount(): Promise<AccountState>
+  /** Calls back whenever the account changes. Returns an unsubscribe. */
+  onAccount(listener: (account: AccountState) => void): () => void
+  /**
+   * Sign in through the system browser. `landing` is what the browser's page says at the end.
+   * Resolves to whether the app ended up signed in.
+   */
+  signIn(provider: string, landing: string): Promise<boolean>
+  /** Give up on a sign-in that is waiting for the browser. */
+  cancelSignIn(): Promise<void>
+  signOut(): Promise<void>
+  /** Change the account's nickname. Resolves to whether it was taken. */
+  renameAccount(nickname: string): Promise<boolean>
+  /** Delete the account and everything under it. Resolves to whether it is gone. */
+  deleteAccount(): Promise<boolean>
+  /** Open the relay's privacy policy or terms in the system browser. */
+  openPolicy(page: 'privacy' | 'terms'): Promise<void>
   /** Remove a phone from the remote until the app is restarted. */
   bootPhone(id: string): Promise<void>
   /** Choose whether phones connect over the home network or through the internet relay. */
