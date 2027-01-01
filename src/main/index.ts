@@ -260,6 +260,19 @@ const server = new LocalServer({
   },
 })
 
+/**
+ * The waiting room's two switches, kept between runs: whether phones have to ask to join,
+ * and whether guests already in may answer. Who has been let in is not kept: each run of
+ * the app is a new party.
+ */
+const doorFile = path.join(app.getPath('userData'), 'door.json')
+try {
+  const saved = JSON.parse(readFileSync(doorFile, 'utf8')) as { ask?: unknown; guests?: unknown }
+  server.setDoor(saved.ask === true, saved.guests === true)
+} catch {
+  // never set: phones join without asking
+}
+
 // The line to the internet relay, for phones that are not on this network. Off unless chosen.
 const relay = new Relay(
   () => ({ origin: `http://127.0.0.1:${server.port}`, token: server.remoteToken, key: server.relayKey }),
@@ -307,6 +320,7 @@ function snapshot(): AppState {
     })),
     jobs: jobs.list(),
     stage: stageStatus,
+    door: server.door,
     ...micState,
     scoring: settings.scoring,
     cloud: settings.cloud,
@@ -487,7 +501,15 @@ function registerIpc(): void {
     answer?.(typeof sdp === 'string' && sdp.length <= MAX_DESCRIPTION ? sdp : null)
   })
   ipcMain.on('direct:mic', (_event, client: string, readings: unknown) => server.directMic(String(client).slice(0, 64), readings))
-  ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
+  // Remove a phone. Blocked, it stays out until the app is restarted; otherwise it may ask to come back in.
+  ipcMain.handle('phones:boot', (_event, id: string, block?: boolean) => server.boot(String(id).slice(0, 64), block !== false))
+  // The waiting room: whether phones have to ask, who may answer, and the answers themselves.
+  ipcMain.handle('door:set', (_event, ask: boolean, guests: boolean) => {
+    server.setDoor(ask === true, guests === true)
+    void fs.writeFile(doorFile, JSON.stringify({ ask: ask === true, guests: ask === true && guests === true })).catch(() => undefined)
+  })
+  ipcMain.handle('door:answer', (_event, key: string, letIn: boolean) => server.answerDoor(String(key).slice(0, 64), letIn === true))
+  ipcMain.handle('door:letAll', () => server.letEveryoneIn())
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
   ipcMain.handle('charts:use', (_event, on: boolean) => {

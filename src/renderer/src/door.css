@@ -1,0 +1,30 @@
+/* Someone at the door (the waiting room): a small card in the corner, over everything. */
+.door-card {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 200;
+  display: grid;
+  gap: 10px;
+  width: min(320px, calc(100vw - 36px));
+  padding: 14px 16px;
+  border-radius: 16px;
+  /* Solid, whatever is behind it: it has to be readable over lyrics and over a bright panel alike. */
+  background: #16283d;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.75);
+  -webkit-app-region: no-drag;
+}
+.door-card-name {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.door-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.door-card-all {
+  justify-self: stretch;
+}

@@ -18,7 +18,10 @@ const api: UtabakoApi = {
     return () => ipcRenderer.off('remote', handler)
   },
   useSharedCharts: (on) => ipcRenderer.invoke('charts:use', on),
-  bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
+  bootPhone: (id, block) => ipcRenderer.invoke('phones:boot', id, block),
+  setDoor: (ask, guests) => ipcRenderer.invoke('door:set', ask, guests),
+  answerDoor: (key, letIn) => ipcRenderer.invoke('door:answer', key, letIn),
+  letEveryoneIn: () => ipcRenderer.invoke('door:letAll'),
   setCloud: (on) => ipcRenderer.invoke('cloud:set', on),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),
   openFirewall: () => ipcRenderer.invoke('remote:openFirewall'),

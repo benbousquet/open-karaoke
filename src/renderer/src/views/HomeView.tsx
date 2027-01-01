@@ -169,17 +169,31 @@ export function HomeView({ state, singer, attempt, onSing, onNotice, onSongs }: 
               <li key={phone.id}>
                 <SingerBadge name={phone.name || '?'} />
                 {phone.name || t('home.phone')}
+                {/* With the waiting room on there are two things to do with a phone: put it back outside
+                    (it may ask again), or block it for the rest of the party. Without it, removing is blocking. */}
                 <button
                   className="icon quiet"
                   aria-label={t('home.boot', { name: phone.name || t('home.phone') })}
                   title={t('home.boot', { name: phone.name || t('home.phone') })}
                   onClick={() => {
-                    void window.utabako.bootPhone(phone.id)
-                    onNotice(t('home.booted', { name: phone.name || t('home.phone') }))
+                    const mayAsk = state.door?.ask === true
+                    void window.utabako.bootPhone(phone.id, !mayAsk)
+                    onNotice(t(mayAsk ? 'home.removedMayAsk' : 'home.booted', { name: phone.name || t('home.phone') }))
                   }}
                 >
                   <CloseIcon />
                 </button>
+                {state.door?.ask === true && (
+                  <button
+                    className="ghost home-block"
+                    onClick={() => {
+                      void window.utabako.bootPhone(phone.id, true)
+                      onNotice(t('home.booted', { name: phone.name || t('home.phone') }))
+                    }}
+                  >
+                    {t('home.block', { name: phone.name || t('home.phone') })}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

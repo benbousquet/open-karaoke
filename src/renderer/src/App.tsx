@@ -15,6 +15,7 @@ import { HistoryView } from './views/HistoryView'
 import { HomeView } from './views/HomeView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
+import { DoorCard } from './views/DoorCard'
 import { PracticeView } from './views/PracticeView'
 import { PracticeRoom } from './practice/PracticeRoom'
 import { QueuePanel } from './views/QueuePanel'
@@ -282,13 +283,15 @@ export function App() {
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>
-          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} sharedCharts={state.sharedCharts === true} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
+          <SettingsView door={state.door} scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} sharedCharts={state.sharedCharts === true} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
         </div>
       </main>
 
       <QueuePanel state={state} singer={singer} onSinger={setSinger} readyCount={readyCount} onStart={startNext} onMicSetup={() => setMicSetup(true)} />
 
       {micSetup && <MicSetup onClose={() => setMicSetup(false)} />}
+      {/* Someone asking to join (the waiting room): over everything, the singing screen included. */}
+      <DoorCard door={state.door} />
       {editing && !song && <EditorView songId={editing} attempt={attempt} onNotice={setNotice} onClose={closeEditor} />}
       {welcome && (
         <Welcome

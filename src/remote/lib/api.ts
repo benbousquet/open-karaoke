@@ -14,6 +14,8 @@ export type PhoneState = Pick<AppState, 'queue' | 'nowPlaying' | 'jobs' | 'stage
   secureUrl: string | null
   songCount: number
   scoreCount: number
+  /** Who is waiting to be let in, when the host lets guests answer the door. */
+  door?: import('./door').Knock[]
 }
 
 export const EMPTY_STATE: PhoneState = {

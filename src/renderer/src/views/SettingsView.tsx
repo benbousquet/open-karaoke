@@ -1,3 +1,4 @@
+import type { AppState } from '@shared/types'
 import { features } from '@shared/features'
 import { Mascot } from '../Mascot'
 import { useState, type ReactNode } from 'react'
@@ -8,7 +9,7 @@ import { loadMicDelay } from '../audio/calibrate'
 import { playTestSound } from '../audio/output'
 import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
-import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon } from '../icons'
+import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon, PhoneIcon } from '../icons'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 
@@ -28,7 +29,7 @@ function Head({ icon, title, children }: { icon: ReactNode; title: string; child
 }
 
 /** The app's settings: language, scoring, speakers and microphones. */
-export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; sharedCharts: boolean; onMicSetup(): void; onSetup(): void }) {
+export function SettingsView({ scoring, cloud, sharedCharts, door, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; sharedCharts: boolean; door: AppState['door']; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -93,6 +94,34 @@ export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup
           </div>
         </section>
       )}
+
+      <section className="setting stacked">
+        <div className="setting-row split">
+          <Head icon={<PhoneIcon />} title={t('settings.door')}>
+            {t('settings.doorHint')}
+          </Head>
+          <div className="language" role="group" aria-label={t('settings.door')}>
+            {[false, true].map((on) => (
+              <button key={String(on)} aria-pressed={(door?.ask === true) === on} onClick={() => void window.utabako.setDoor?.(on, door?.guests === true)}>
+                {t(on ? 'settings.on' : 'settings.off')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setting-row split">
+          <div className="setting-text">
+            <h2>{t('settings.doorGuests')}</h2>
+            <p>{t('settings.doorGuestsHint')}</p>
+          </div>
+          <div className="language" role="group" aria-label={t('settings.doorGuests')}>
+            {[false, true].map((on) => (
+              <button key={String(on)} aria-pressed={(door?.guests === true) === on} disabled={door?.ask !== true} onClick={() => void window.utabako.setDoor?.(true, on)}>
+                {t(on ? 'settings.on' : 'settings.off')}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className="setting stacked">
         <div className="setting-row split">
