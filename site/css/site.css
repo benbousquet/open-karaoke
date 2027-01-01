@@ -846,6 +846,165 @@ figcaption {
   }
 }
 
+/* ---------------------------------------------------------------- how it works */
+/* One drawing that changes with the step: sound, split in two, then notes, then words under them. */
+.how {
+  padding: clamp(10px, 2vw, 20px);
+  background:
+    radial-gradient(70% 90% at 50% 120%, rgba(96, 236, 208, 0.08), transparent 70%),
+    linear-gradient(180deg, #0c1a36, #10184a);
+}
+.how-scene {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  height: auto;
+}
+.how-scene * {
+  transition:
+    transform 0.7s var(--ease-out),
+    opacity 0.5s,
+    fill 0.5s;
+}
+.how-scene .video rect {
+  fill: rgba(150, 200, 250, 0.12);
+  stroke: rgba(170, 214, 250, 0.4);
+}
+.how-scene .video path {
+  fill: var(--gold);
+}
+.how-scene .music rect {
+  fill: #7f93b3;
+}
+.how-scene .voice rect {
+  fill: #7f93b3;
+}
+.how-scene .tag {
+  font: 600 15px var(--body);
+  fill: var(--text-2);
+  opacity: 0;
+}
+.how-scene .notes rect {
+  fill: #9fb8da;
+}
+.how-scene .notes,
+.how-scene .words {
+  opacity: 0;
+}
+.how-scene .words text {
+  font: 800 19px var(--round);
+  fill: #cfe0f5;
+  transform: translateX(var(--dx));
+}
+/* 2: the voice lifts away from the music. */
+.how-scene:not([data-step='1']) .video {
+  opacity: 0;
+}
+.how-scene:not([data-step='1']) .voice {
+  transform: translateY(-46px);
+}
+.how-scene:not([data-step='1']) .voice rect {
+  fill: #9fe9ff;
+}
+.how-scene:not([data-step='1']) .music {
+  transform: translateY(46px);
+}
+.how-scene:not([data-step='1']) .tag {
+  opacity: 1;
+}
+/* 3: the voice becomes notes; the music waits underneath. */
+.how-scene:is([data-step='3'], [data-step='4'], [data-step='5']) .voice {
+  opacity: 0;
+}
+.how-scene:is([data-step='3'], [data-step='4'], [data-step='5']) .notes {
+  opacity: 1;
+}
+.how-scene:is([data-step='3'], [data-step='4'], [data-step='5']) .music {
+  transform: translateY(78px) scaleY(0.5);
+  transform-origin: 0 110px;
+  opacity: 0.4;
+}
+.how-scene:is([data-step='3'], [data-step='4'], [data-step='5']) .tag-music {
+  transform: translateY(32px);
+  opacity: 0.5;
+}
+/* 4: the words arrive, not yet in time. */
+.how-scene:is([data-step='4'], [data-step='5']) .words {
+  opacity: 1;
+}
+/* 5: each word moves under its note. */
+.how-scene[data-step='5'] .words text {
+  transform: none;
+  fill: var(--lit);
+}
+.how-scene[data-step='5'] .notes rect {
+  fill: var(--gold);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: clamp(10px, 1.6vw, 16px);
+  margin: clamp(12px, 2vw, 18px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+}
+.step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: 6px 10px;
+  padding: 16px;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.25s var(--ease-out);
+}
+.step:hover {
+  transform: translateY(-2px);
+}
+.step[aria-pressed='true'] {
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    inset 0 0 0 1.5px var(--gold);
+}
+.step-n {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(150, 200, 250, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(170, 214, 250, 0.22);
+  font: 700 17px var(--round);
+  color: var(--text-2);
+}
+.step[aria-pressed='true'] .step-n {
+  background: linear-gradient(180deg, #ffd95c, var(--gold-deep));
+  box-shadow: none;
+  color: #1d1503;
+}
+.step-title {
+  font: 700 18px/1.2 var(--round);
+}
+.step-tool {
+  font: 600 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color: var(--aurora);
+}
+.step-text {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
 /* ---------------------------------------------------------------- phones */
 .room {
   display: grid;

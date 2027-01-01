@@ -24,6 +24,48 @@ attempt('sky', () => {
 attempt('stage', () => startStage($('stage')))
 attempt('remote', () => startRemote($('phones')))
 
+// ---- how it works: one drawing, five steps
+attempt('how', () => {
+  const scene = $('how-scene')
+  const steps = [...$('steps').querySelectorAll('.step')]
+  let timer = 0
+  const show = (step) => {
+    scene.dataset.step = step
+    for (const each of steps) each.setAttribute('aria-pressed', String(each.dataset.step === String(step)))
+  }
+  const stop = () => clearInterval(timer)
+  steps.forEach((button, index) => {
+    button.addEventListener('click', () => {
+      stop()
+      show(button.dataset.step)
+    })
+    button.addEventListener('keydown', (event) => {
+      const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+      if (!by) return
+      event.preventDefault()
+      stop()
+      const to = steps[(index + by + steps.length) % steps.length]
+      to.focus()
+      show(to.dataset.step)
+    })
+  })
+  // The first time it comes into view it plays through once by itself, unless stillness was asked for.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const watcher = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return
+      watcher.disconnect()
+      timer = setInterval(() => {
+        const next = Number(scene.dataset.step) + 1
+        if (next > steps.length) return stop()
+        show(next)
+      }, 2600)
+    },
+    { threshold: 0.6 },
+  )
+  watcher.observe(scene)
+})
+
 // ---- the results' pages: Score, Voice, Song Stars
 attempt('report', () => {
   const ALT = {

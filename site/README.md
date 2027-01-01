@@ -28,7 +28,7 @@ Then open <http://127.0.0.1:4173>.
 | `js/stage.js` | The singing screen to try: melody bars, the voice line, lyrics that fill in, Easy and Hard, the key, the score. Judged by the same rules as `src/shared/scoring.ts`. |
 | `js/pitch.js` | Works out a pitch from the microphone, inside the page, for the optional Microphone mode. |
 | `js/remote.js` | The pretend phone remote and big screen. |
-| `js/main.js` | Starts the parts, and the small things: result tabs, languages, furigana, the picture viewer. |
+| `js/main.js` | Starts the parts, and the small things: the How it works steps, result tabs, languages, furigana, the picture viewer. |
 | `media/` | Screenshots, the demo clip and the brand art, compressed for the web. |
 
 ## Keeping it true
@@ -49,6 +49,9 @@ Then open <http://127.0.0.1:4173>.
   are 360 wide.
 - **The words in eight languages** in `js/main.js` are copied from
   `src/shared/locales`. If those strings change, change them here too.
+- **How it works** names the tools each step uses (yt-dlp, Demucs, pYIN,
+  LRCLIB, Whisper), after the README's own "How it works". If the pipeline
+  changes, change the steps.
 - **The claims.** Everything the page says about the app should be true of the
   released app; the project's `README.md` is the reference. The page links to
   the latest release rather than naming a version, so a release needs no
@@ -56,10 +59,21 @@ Then open <http://127.0.0.1:4173>.
 
 ## Hosting it
 
-Nothing here publishes the page. Two ways it could be hosted:
+The page is on Cloudflare Pages, as the project `open-karaoke`:
+<https://open-karaoke.pages.dev>. It is uploaded by hand, not built from the
+repository, so a change here is not live until it is uploaded again. Run this
+from a folder that has no `wrangler` config of its own (not `cloud/`, whose
+config is the relay's):
 
-- **Cloudflare Pages:** connect the repository, leave the build command empty,
-  and set the build output directory to `site`.
+```bash
+bunx wrangler pages deploy path/to/site --project-name open-karaoke --branch main
+```
+
+Connecting the repository in the Cloudflare dashboard instead (no build
+command, output directory `site`) would publish every merge by itself.
+
+The other ways it could be hosted:
+
 - **GitHub Pages:** Pages serves a branch's root or `/docs` by itself, so a
   folder called `site` needs a short GitHub Actions workflow that uploads
   `site` with `actions/upload-pages-artifact` and deploys it with
