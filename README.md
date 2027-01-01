@@ -45,14 +45,16 @@ Not sure which Mac you have? Apple menu, **About This Mac**: "Chip: Apple M…"
 is Apple silicon, "Processor: … Intel" is Intel. The other files on the page
 (`.zip`, `.yml`, `.blockmap`) are for the app's own updates; ignore them.
 
-**1. Open it past the warning.** The installers are not signed yet, so each
-system checks with you the first time:
+**1. Open it.** What happens the first time depends on the system:
 
-- **macOS** says Apple could not verify the app, and offers only Done or Move
-  to Trash. Press Done, open **System Settings → Privacy & Security**, scroll to
-  the line about Open Karaoke and choose **Open Anyway**. Once is enough.
-- **Windows** shows "Windows protected your PC". Choose **More info**, then
-  **Run anyway**.
+- **macOS** opens it like any other downloaded app. From version 0.3.13 the
+  Mac build is signed and checked by Apple (notarised). Versions before that
+  were not: for those macOS says Apple could not verify the app, and offers
+  only Done or Move to Trash. Press Done, open **System Settings → Privacy &
+  Security**, scroll to the line about Open Karaoke and choose **Open Anyway**.
+- **Windows** shows "Windows protected your PC", because the Windows
+  installer is not signed yet. Choose **More info**, then **Run anyway**.
+  Once is enough.
 - **Linux** has no warning.
 
 **2. Give it a few minutes the first time.** There is nothing else to
@@ -811,7 +813,7 @@ MIT. See [LICENSE](LICENSE).
 
 - Hearing your own voice through the speakers with echo.
 - Romanisation for Japanese lyrics.
-- Signed installers: the builds are unsigned for now (see [Download](#download)).
+- A signed Windows installer: the Mac build is signed and notarised, the Windows one is not yet (see [Download](#download)).
 
 ## To do
 
@@ -881,8 +883,9 @@ a song is being made.
 
 How the installing is done depends on the system. On Windows and with the
 Linux AppImage it is the system's usual updater. A Mac app may only use
-macOS's own updater if it is signed with an Apple Developer ID, which these
-builds are not yet, so the Mac copy does the same thing itself: it downloads
+macOS's own updater if it is signed with an Apple Developer ID. The Mac build
+is signed from version 0.3.13, and a signed copy updates that way. A copy from
+before then is not signed, so it does the same thing itself: it downloads
 the new version from the release, checks it against the checksum the release
 publishes, and swaps itself for it (`src/main/macUpdate.ts`). That check proves
 the download is the file the release describes; only signing can prove who
@@ -930,8 +933,8 @@ Each release also carries `latest.yml`, `latest-mac.yml`, `latest-linux.yml`
 and some `.blockmap` files. Those are what installed copies read to find and
 download updates; leave them in place.
 
-**Signing.** With these repository secrets the Mac build is signed and
-notarised, the warning above goes away, and Mac copies update themselves:
+**Signing.** The Mac build is signed and notarised, using these repository
+secrets. Without them (in a fork, say) the build still works, unsigned:
 
 | Secret | What it is |
 | --- | --- |
