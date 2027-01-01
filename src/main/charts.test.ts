@@ -3,10 +3,15 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { toChart } from '@shared/chart'
 import type { SongEdit } from '@shared/edit'
+import { features } from '@shared/features'
 import { setCloudAllowed } from './cloud'
 
 vi.mock('./relay', () => ({ RELAY: 'http://127.0.0.1:1' }))
 const { findChart, withChart } = await import('./charts')
+
+// These tests are of the feature itself, which is not switched on for users yet.
+beforeAll(() => void (features.sharedCharts = true))
+afterAll(() => void (features.sharedCharts = false))
 
 const ID = 'yKNxeF4KMsY'
 const tuned: SongEdit = {
@@ -81,6 +86,19 @@ describe('looking for a shared chart', () => {
       expect(asked).toEqual([])
     } finally {
       setCloudAllowed(true)
+    }
+  })
+
+  it('asks nothing at all while the feature is not switched on', async () => {
+    const chart = JSON.stringify(await toChart(tuned, ID, 240, true))
+    reply = () => ({ status: 200, body: chart })
+    asked = []
+    features.sharedCharts = false
+    try {
+      expect(await findChart(ID, 240, base)).toBeNull()
+      expect(asked).toEqual([])
+    } finally {
+      features.sharedCharts = true
     }
   })
 

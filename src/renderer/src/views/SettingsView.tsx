@@ -1,3 +1,4 @@
+import { features } from '@shared/features'
 import { Mascot } from '../Mascot'
 import { useState, type ReactNode } from 'react'
 import { AUTO_DELAY_KEY } from '@shared/autoDelay'
@@ -78,18 +79,20 @@ export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup
         </div>
       </section>
 
-      <section className="setting">
-        <Head icon={<StarIcon />} title={t('settings.charts')}>
-          {t('settings.charts.hint')}
-        </Head>
-        <div className="language" role="group" aria-label={t('settings.charts')}>
-          {[false, true].map((on) => (
-            <button key={String(on)} aria-pressed={sharedCharts === on} disabled={!cloud} onClick={() => void window.utabako.useSharedCharts?.(on)}>
-              {t(on ? 'settings.charts.on' : 'settings.charts.off')}
-            </button>
-          ))}
-        </div>
-      </section>
+      {features.sharedCharts && (
+        <section className="setting">
+          <Head icon={<StarIcon />} title={t('settings.charts')}>
+            {t('settings.charts.hint')}
+          </Head>
+          <div className="language" role="group" aria-label={t('settings.charts')}>
+            {[false, true].map((on) => (
+              <button key={String(on)} aria-pressed={sharedCharts === on} disabled={!cloud} onClick={() => void window.utabako.useSharedCharts?.(on)}>
+                {t(on ? 'settings.charts.on' : 'settings.charts.off')}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="setting stacked">
         <div className="setting-row split">
@@ -106,7 +109,7 @@ export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup
         </div>
         <ul className="cloud-list" data-off={!cloud || undefined}>
           <li>{t('settings.cloud.relay')}</li>
-          <li>{t('settings.cloud.charts')}</li>
+          {features.sharedCharts && <li>{t('settings.cloud.charts')}</li>}
           <li>{t('settings.cloud.scores')}</li>
         </ul>
         <p className="setting-reading">{t(cloud ? 'settings.cloud.keeps' : 'settings.cloud.offNow')}</p>

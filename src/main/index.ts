@@ -23,6 +23,7 @@ import { Library } from './library'
 import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
+import { features } from '@shared/features'
 import { withChart } from './charts'
 import { cloudAllowed, readCloudSetting, setCloudAllowed } from './cloud'
 import { firewallState, openFirewall } from './firewall'
@@ -198,7 +199,7 @@ const jobs = new JobRunner(
     await library.register(file)
     findGenres()
     // A chart someone has already tuned for this video replaces what was just worked out.
-    if (settings.sharedCharts && cloudAllowed()) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
+    if (features.sharedCharts && settings.sharedCharts && cloudAllowed()) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
   },
 )
 
@@ -309,7 +310,7 @@ function snapshot(): AppState {
     ...micState,
     scoring: settings.scoring,
     cloud: settings.cloud,
-    sharedCharts: settings.sharedCharts,
+    sharedCharts: features.sharedCharts && settings.sharedCharts,
     phones: server.connected,
   }
 }
@@ -490,7 +491,7 @@ function registerIpc(): void {
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
   ipcMain.handle('charts:use', (_event, on: boolean) => {
-    settings.sharedCharts = on === true
+    settings.sharedCharts = features.sharedCharts && on === true
     void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
     publish()
   })

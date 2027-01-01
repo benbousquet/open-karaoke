@@ -8,13 +8,14 @@
 import { applyChart, parseChart, type SharedChart } from '@shared/chart'
 import { chartPath } from '@shared/chartQuery'
 import type { SongEdit } from '@shared/edit'
+import { features } from '@shared/features'
 import { cloudAllowed } from './cloud'
 import { RELAY } from './relay'
 
 /** The shared chart for a video, or null if there is none (or the relay cannot be reached). */
 export async function findChart(videoId: string, seconds: number, base = RELAY): Promise<SharedChart | null> {
-  // With Open Karaoke cloud switched off, nothing is asked of its servers.
-  if (!cloudAllowed()) return null
+  // Not released yet (see features.ts); and with Open Karaoke cloud switched off, nothing is asked of its servers.
+  if (!features.sharedCharts || !cloudAllowed()) return null
   try {
     const response = await fetch(base + chartPath(videoId, seconds), { signal: AbortSignal.timeout(8000) })
     if (!response.ok) return null
