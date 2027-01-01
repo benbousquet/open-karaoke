@@ -283,9 +283,15 @@ export class LocalServer {
     const route = parts.slice(2).join('/')
     const owner = String(request.headers['x-client'] ?? '').slice(0, 64)
 
+    // Every request says which phone it is from: the live connection in its address
+    // (a browser cannot put headers on one), everything else in a header. A request
+    // that names no phone is refused, so none can be open without the host seeing
+    // it on the list, and none can slip past a removal by leaving its name off.
+    const named = (url.searchParams.get('client') ?? '').slice(0, 64)
+    const asking = route === 'events' ? named : owner
+    if (!asking) return sendJson(response, 400, { error: 'Missing client id' })
     // A phone the host removed is told so, and gets nothing else.
-    const asking = owner || (url.searchParams.get('client') ?? '').slice(0, 64)
-    if (asking && this.removed.has(asking)) {
+    if (this.removed.has(asking) || (named && this.removed.has(named)) || (owner && this.removed.has(owner))) {
       if (route === 'events' && method === 'GET') {
         response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
         response.end('event: removed\ndata: {}\n\n')
@@ -298,12 +304,8 @@ export class LocalServer {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
       response.write(`event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`)
       this.listeners.add(response)
-      // A phone cannot put its own headers on this kind of connection, so it says who it is in the address.
-      const phone = (url.searchParams.get('client') ?? '').slice(0, 64)
-      if (phone) {
-        this.phones.set(response, { id: phone, name: phoneName(url.searchParams.get('name')) })
-        this.hooks.phonesChanged()
-      }
+      this.phones.set(response, { id: asking, name: phoneName(url.searchParams.get('name')) })
+      this.hooks.phonesChanged()
       request.on('close', () => {
         this.listeners.delete(response)
         if (this.phones.delete(response)) this.hooks.phonesChanged()
