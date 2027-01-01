@@ -185,6 +185,15 @@ export const HistoryIcon = () => (
     <path d="M3 3.6v3.6h3.6M10 6.4V10l2.6 1.7" />
   </Icon>
 )
+/** Round again: a part of a song, looped. */
+export const PracticeIcon = () => (
+  <Icon>
+    <path d="M4 9V8a2.5 2.5 0 0 1 2.5-2.5H16" />
+    <path d="m13.6 3 2.5 2.5L13.6 8" />
+    <path d="M16 11v1a2.5 2.5 0 0 1-2.5 2.5H4" />
+    <path d="m6.4 17-2.5-2.5L6.4 12" />
+  </Icon>
+)
 export const PlayIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
     <path d="M4.5 2.4v11.2a.6.6 0 0 0 .92.5l8.6-5.6a.6.6 0 0 0 0-1l-8.6-5.6a.6.6 0 0 0-.92.5z" />

@@ -22,8 +22,14 @@ const RENDER_TIMEOUT_MS = 60_000
 type Role = 'instrumental' | 'vocals'
 const BITRATE: Record<Role, string> = { instrumental: '192k', vocals: '128k' }
 
-/** The file a song's audio is kept in for a key other than its own. */
-export const keyedName = (role: Role, shift: number): string => `${role}.key${shift > 0 ? '+' : ''}${shift}.m4a`
+/**
+ * The file a song's audio is kept in for a key other than its own, or slowed
+ * down for practice (`tempo` is the speed as a percentage; 100 is as recorded).
+ */
+export const keyedName = (role: Role, shift: number, tempo = 100): string => `${role}${shift === 0 ? '' : `.key${shift > 0 ? '+' : ''}${shift}`}${tempo === 100 ? '' : `.t${tempo}`}.m4a`
+
+/** Whether `name` is a file `keyedName` could have named: the only made-up names the app window may ask the local server for. */
+export const isKeyedName = (name: string): boolean => /^(instrumental|vocals)(\.key[+-]\d{1,2})?(\.t\d{2})?\.m4a$/.test(name) && /\.(key|t)/.test(name)
 
 /**
  * The ffmpeg filter that moves audio up or down by `semitones` at the same speed.
@@ -35,11 +41,19 @@ function shiftFilter(semitones: number): string {
   return `asetrate=${(RATE * factor).toFixed(3)},aresample=${RATE},atempo=${(1 / factor).toFixed(6)}`
 }
 
-function render(source: string, target: string, shift: number, bitrate: string, gentle: boolean): Promise<void> {
+/**
+ * The whole filter for one render: the key change, if any, then the slowing,
+ * if any. `atempo` stretches time and leaves the pitch where it is.
+ */
+export function renderFilter(semitones: number, tempo = 100): string {
+  return [semitones === 0 ? null : shiftFilter(semitones), tempo === 100 ? null : `atempo=${(tempo / 100).toFixed(6)}`].filter(Boolean).join(',')
+}
+
+function render(source: string, target: string, shift: number, bitrate: string, gentle: boolean, tempo = 100): Promise<void> {
   // Written under another name first, so a half-made file is never mistaken for a finished one.
   const partial = target.replace(/\.m4a$/, `.partial-${process.pid}.m4a`)
   // The quick encoder: a whole song in about a second, where the thorough one takes four.
-  const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-af', shiftFilter(shift), '-c:a', 'aac', '-aac_coder', 'fast', '-b:a', bitrate, partial]
+  const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-af', renderFilter(shift, tempo), '-c:a', 'aac', '-aac_coder', 'fast', '-b:a', bitrate, partial]
   const child = spawn(FFMPEG, args, { stdio: ['ignore', 'ignore', 'pipe'] })
   // A render nobody is waiting for steps aside for the singing. (Lowering the
   // priority this way works on every system; `nice` exists only on some.)
@@ -96,13 +110,13 @@ export class KeyShifter {
     private readonly limit: number,
   ) {}
 
-  /** Resolves once the song in `dir` exists in this key. */
-  ensure(dir: string, files: Partial<Record<Role, string>>, shift: number, gentle = false): Promise<void> {
-    if (shift === 0) return Promise.resolve()
-    const id = `${dir}|${shift}`
+  /** Resolves once the song in `dir` exists in this key, at this speed (a percentage; 100 is as recorded). */
+  ensure(dir: string, files: Partial<Record<Role, string>>, shift: number, gentle = false, tempo = 100): Promise<void> {
+    if (shift === 0 && tempo === 100) return Promise.resolve()
+    const id = `${dir}|${shift}|${tempo}`
     const running = this.inFlight.get(id)
     if (running) return running
-    const work = this.make(dir, files, shift, gentle).finally(() => this.inFlight.delete(id))
+    const work = this.make(dir, files, shift, gentle, tempo).finally(() => this.inFlight.delete(id))
     this.inFlight.set(id, work)
     return work
   }
@@ -115,12 +129,16 @@ export class KeyShifter {
     }
   }
 
-  private async make(dir: string, files: Partial<Record<Role, string>>, shift: number, gentle: boolean): Promise<void> {
+  private async make(dir: string, files: Partial<Record<Role, string>>, shift: number, gentle: boolean, tempo: number): Promise<void> {
     const jobs = (['instrumental', 'vocals'] as const)
-      .map((role) => ({ role, source: files[role] && path.join(dir, files[role]), target: path.join(dir, keyedName(role, shift)) }))
+      .map((role) => ({ role, source: files[role] && path.join(dir, files[role]), target: path.join(dir, keyedName(role, shift, tempo)) }))
       .filter((job): job is { role: Role; source: string; target: string } => job.source != null && existsSync(job.source) && !existsSync(job.target))
     if (jobs.length === 0) return
-    if (!existsSync(FFMPEG)) return this.fallback(dir, shift)
-    await Promise.all(jobs.map((job) => render(job.source, job.target, shift, BITRATE[job.role], gentle)))
+    if (!existsSync(FFMPEG)) {
+      // The song processor changes key, but does not slow music down.
+      if (tempo !== 100) throw new Error('The music cannot be slowed down until a song has been made on this computer.')
+      return this.fallback(dir, shift)
+    }
+    await Promise.all(jobs.map((job) => render(job.source, job.target, shift, BITRATE[job.role], gentle, tempo)))
   }
 }

@@ -36,8 +36,13 @@ export interface UtabakoApi {
   startNext(): Promise<LoadedSong | null>
   singNow(songId: string, singer: string): Promise<LoadedSong>
   finishSong(): Promise<void>
-  /** The song's audio moved up or down by `semitones`. Takes a couple of seconds the first time. */
-  songInKey(songId: string, semitones: number): Promise<KeyedMedia>
+  /**
+   * The song's audio moved up or down by `semitones`, and (for practice) slowed to `tempo`
+   * percent of its speed without changing its pitch. Takes a couple of seconds the first time.
+   */
+  songInKey(songId: string, semitones: number, tempo?: number): Promise<KeyedMedia>
+  /** Open a song for practice. The queue is not touched. */
+  openPractice(songId: string): Promise<LoadedSong>
   /** Put a finished run on the song's board. Resolves with what it achieved. */
   recordScore(songId: string, singer: string, score: number, key: number, mode: ScoringMode): Promise<Standing>
   /** A song's board and latest runs, or null if nobody has a score on it. */

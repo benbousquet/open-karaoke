@@ -16,7 +16,8 @@ import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
 import { DEFAULT_SCORING, SCORING_CHOICES, type ScoringChoice, type ScoringMode } from '@shared/scoring'
 import { readWavHeader } from '@shared/wav'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
-import { FFMPEG, KeyShifter, keyedName } from './keyshift'
+import { FFMPEG, isKeyedName, KeyShifter, keyedName } from './keyshift'
+import { isTempoPercent } from '@shared/tempo'
 import { Genres } from './genres'
 import { Library } from './library'
 import { PerformanceStore } from './performances'
@@ -239,8 +240,8 @@ const server = new LocalServer({
     }),
   mediaFile: (songId, name) => {
     const manifest = library.get(songId)
-    // A song's own files, or a copy of its audio rendered in another key.
-    const known = manifest && (Object.values(manifest.files).includes(name) || /^(instrumental|vocals)\.key[+-]\d{1,2}\.m4a$/.test(name))
+    // A song's own files, or a copy of its audio rendered in another key or slowed for practice.
+    const known = manifest && (Object.values(manifest.files).includes(name) || isKeyedName(name))
     if (!known) return null
     const file = path.join(library.unpackedDir(songId), name)
     return existsSync(file) ? file : null
@@ -366,8 +367,11 @@ async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
   }
 }
 
-/** The song's audio moved up or down by `semitones`: made once per song and key, then reused. */
-async function keyedMedia(songId: string, semitones: number): Promise<KeyedMedia> {
+/**
+ * The song's audio moved up or down by `semitones`, and for practice slowed
+ * to `tempo` percent of its speed: made once per song, key and speed, then reused.
+ */
+async function keyedMedia(songId: string, semitones: number, tempo: number = 100): Promise<KeyedMedia> {
   const manifest = library.get(songId)
   if (!manifest) throw new Error('That song is not in the library.')
   const shift = Math.round(semitones)
@@ -375,12 +379,13 @@ async function keyedMedia(songId: string, semitones: number): Promise<KeyedMedia
   const { instrumental, vocals } = manifest.files
   if (!instrumental) throw new Error('This song file has no backing track.')
   const dir = library.unpackedDir(songId)
-  if (shift !== 0) {
-    await keyShifter.ensure(dir, { instrumental, vocals }, shift)
+  if (!isTempoPercent(tempo)) throw new Error('That speed is not on offer.')
+  if (shift !== 0 || tempo !== 100) {
+    await keyShifter.ensure(dir, { instrumental, vocals }, shift, false, tempo)
     // Someone adjusting the key usually presses again: have the next step ready.
-    keyShifter.warm(dir, { instrumental, vocals }, shift)
+    if (tempo === 100) keyShifter.warm(dir, { instrumental, vocals }, shift)
   }
-  const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 ? original : keyedName(role, shift))
+  const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 && tempo === 100 ? original : keyedName(role, shift, tempo))
   return { instrumental: server.mediaUrl(songId, name('instrumental', instrumental)), ...(vocals ? { vocals: server.mediaUrl(songId, name('vocals', vocals)) } : {}) }
 }
 
@@ -544,7 +549,9 @@ function registerIpc(): void {
   ipcMain.handle('score:get', (_event, songId: string): SongScores | null => scores[songId] ?? null)
 
   // The song's audio in another key. Rendered once per song and key, then reused.
-  ipcMain.handle('song:key', (_event, songId: string, semitones: number): Promise<KeyedMedia> => keyedMedia(songId, semitones))
+  ipcMain.handle('song:key', (_event, songId: string, semitones: number, tempo?: number): Promise<KeyedMedia> => keyedMedia(songId, semitones, tempo ?? 100))
+  // A song opened for practice: the same as for singing, but the queue and what is "now playing" are left alone.
+  ipcMain.handle('practice:open', (_event, songId: string): Promise<LoadedSong> => load(String(songId)))
 
   // The singing screen reports what it is doing; phones show controls to match.
   ipcMain.on('stage:status', (_event, status: StageStatus) => {
