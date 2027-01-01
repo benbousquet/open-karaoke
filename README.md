@@ -404,6 +404,29 @@ at the top of `src/shared/autoDelay.ts`.
 Use headphones or keep the speakers away from the microphone: the pitch
 detector hears whatever the microphone hears.
 
+### Covers and history
+
+Every song sung through to its results is listed on the **History** page,
+newest first: the song, who sang, when, the score, the key and the scoring
+mode.
+
+While a song is sung into the computer's own microphone, the singer's voice is
+also recorded, by itself and without the music: a *cover*. Covers are kept on
+this computer only, in a `covers` folder in the app's data folder (Settings,
+Record covers, Show in folder); they are never uploaded, never sent to phones,
+and never put inside a `.uta` song file. Recording can be switched off in
+Settings, and any cover can be deleted from History. A song sung into a phone
+has no cover, because a phone sends pitch readings and no sound.
+
+From History a cover can be played back or saved to a file: the voice alone,
+or the voice over the song's backing music in the key it was sung in. The two
+volumes start where the cover sounds most like the original recording. That is
+measured from the song itself: the loudness of the original singer's separated
+vocal against the backing, and the loudness of the cover
+(`src/shared/loudness.ts`). The voice is moved earlier by the microphone delay
+that was in use, so it sits on the beat (`src/shared/coverMix.ts`). Files are
+saved as M4A (AAC), or as WAV.
+
 ## How it works
 
 ```

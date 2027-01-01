@@ -177,3 +177,30 @@ export const TargetIcon = () => (
     <circle cx="10" cy="10" r="0.6" fill="currentColor" />
   </Icon>
 )
+
+/** A clock wound back: everything sung before. */
+export const HistoryIcon = () => (
+  <Icon>
+    <path d="M3.2 10a6.8 6.8 0 1 0 2.1-4.9L3 7.2" />
+    <path d="M3 3.6v3.6h3.6M10 6.4V10l2.6 1.7" />
+  </Icon>
+)
+export const PlayIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <path d="M4.5 2.4v11.2a.6.6 0 0 0 .92.5l8.6-5.6a.6.6 0 0 0 0-1l-8.6-5.6a.6.6 0 0 0-.92.5z" />
+  </svg>
+)
+export const PauseIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />
+  </svg>
+)
+/** A reel of tape: the singer's voice, kept. */
+export const TapeIcon = () => (
+  <Icon>
+    <rect x="2.5" y="5" width="15" height="10" rx="2" />
+    <circle cx="7" cy="10" r="1.8" />
+    <circle cx="13" cy="10" r="1.8" />
+    <path d="M7 11.8h6" />
+  </Icon>
+)

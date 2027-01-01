@@ -9,7 +9,7 @@ import path from 'node:path'
  * The folder is chosen the same way as `cache_bin()` in pipeline/utabako_pipeline/download.py;
  * the two must agree.
  */
-const FFMPEG =
+export const FFMPEG =
   process.platform === 'darwin'
     ? path.join(os.homedir(), 'Library', 'Caches', 'Utabako', 'bin', 'ffmpeg')
     : process.platform === 'win32'

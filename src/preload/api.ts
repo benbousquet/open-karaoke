@@ -1,4 +1,5 @@
 import type { SongEdit } from '@shared/edit'
+import type { CoverMusic, CoverSaved, Performance, PerformanceDraft } from '@shared/performance'
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
@@ -41,6 +42,22 @@ export interface UtabakoApi {
   recordScore(songId: string, singer: string, score: number, key: number, mode: ScoringMode): Promise<Standing>
   /** A song's board and latest runs, or null if nobody has a score on it. */
   songScores(songId: string): Promise<SongScores | null>
+  /** Every past performance, newest first. */
+  performances(): Promise<Performance[]>
+  /** Keep a finished performance, with the singer's voice as a WAV file when it was recorded. Both stay on this computer. */
+  savePerformance(draft: PerformanceDraft, wav?: ArrayBuffer | null): Promise<Performance>
+  /** The recording of a performance, as the bytes of its sound file; null if it has none. */
+  coverAudio(id: string): Promise<Uint8Array | null>
+  /** The music a cover was sung to, in the key it was sung in; null once the song has left the library. */
+  coverMusic(id: string): Promise<CoverMusic | null>
+  /** Delete a performance's recording for good. Resolves with the history afterwards. */
+  deleteCover(id: string): Promise<Performance[]>
+  /** Take a performance, and its recording, out of the history. */
+  removePerformance(id: string): Promise<Performance[]>
+  /** Show a recording in its folder, or the folder itself when no performance is named. */
+  revealCover(id?: string): Promise<void>
+  /** Ask where to save a finished cover (handed over as a WAV file) and write it there, as M4A or WAV. */
+  exportCover(wav: ArrayBuffer, name: string, title: string): Promise<CoverSaved>
   /** Choose easy or hard scoring for everyone, or none. */
   setScoring(mode: ScoringChoice): Promise<boolean>
   /** Look for new songs on YouTube. Takes a few seconds. */

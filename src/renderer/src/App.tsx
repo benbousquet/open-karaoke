@@ -4,12 +4,13 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
+import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { EditorView } from './views/EditorView'
 import { FindSongs, type FindSongsHandle } from './views/FindSongs'
 import { GalaxyView } from './views/GalaxyView'
+import { HistoryView } from './views/HistoryView'
 import { HomeView } from './views/HomeView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
@@ -18,7 +19,7 @@ import { SettingsView } from './views/SettingsView'
 import { WarmupView } from './views/WarmupView'
 import { needsSetup, Welcome } from './views/Welcome'
 
-type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'settings'
+type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'history' | 'settings'
 
 const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, phones: [] }
 
@@ -149,6 +150,10 @@ export function App() {
           <WaveIcon />
           {t('nav.warmup')}
         </button>
+        <button className="rail-link" aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}>
+          <HistoryIcon />
+          {t('nav.history')}
+        </button>
         <div className="rail-space" />
         {state.jobs.length > 0 && (
           <div className="rail-jobs">
@@ -232,6 +237,12 @@ export function App() {
                 setBrowsing(false)
               }}
             />
+          </div>
+        )}
+        {/* Drawn only while it is open and no song is on: it reads the list afresh each time, so a song just sung is in it. */}
+        {view === 'history' && !song && (
+          <div className="view">
+            <HistoryView library={state.library} attempt={attempt} onNotice={setNotice} />
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>
