@@ -70,6 +70,8 @@ class WatchParty {
   /** The sound being sent: the app's own, or that with the microphones mixed in. */
   private sound: MediaStreamTrack | null = null
   private mixer: { context: AudioContext; mics: MediaStream[] } | null = null
+  /** Counts changes to the microphones' place in the sound, and every ending, so a slow one that was overtaken stops. */
+  private voiceTurn = 0
   private readonly links = new Map<string, Link>()
   /** Viewers the host removed: they stay out for the rest of this party. */
   private readonly removed = new Set<string>()
@@ -156,13 +158,21 @@ class WatchParty {
   async setVoice(on: boolean): Promise<void> {
     if (this.state.phase !== 'on' || !this.capture) return
     const plain = this.capture.getAudioTracks()[0] ?? null
+    const turn = ++this.voiceTurn
     this.closeMixer()
     let sending = plain
     let failed = false
     if (on) {
       try {
         const chosen = loadMicDevices()
-        const mics = await Promise.all((chosen.length ? chosen : ['']).map((id) => openMicStream(id)))
+        const opened = await Promise.allSettled((chosen.length ? chosen : ['']).map((id) => openMicStream(id)))
+        const mics = opened.flatMap((each) => (each.status === 'fulfilled' ? [each.value] : []))
+        // Switched off again, or the party ended, while the microphones were opening: they are let go, unheard.
+        if (turn !== this.voiceTurn || mics.length < opened.length) {
+          for (const mic of mics) mic.getTracks().forEach((track) => track.stop())
+          if (turn !== this.voiceTurn) return
+          throw new Error('A microphone could not be opened')
+        }
         // Mixed here, and sent; never played through this computer's speakers.
         const context = new AudioContext()
         const out = context.createMediaStreamDestination()
@@ -176,8 +186,6 @@ class WatchParty {
         failed = true
       }
     }
-    // The party may have ended while the microphones were being opened.
-    if (this.state.phase !== 'on') return this.closeMixer()
     this.sound = sending
     for (const { peer } of this.links.values()) {
       for (const sender of peer.getSenders()) if (sender.track?.kind === 'audio' && sending) void sender.replaceTrack(sending).catch(() => undefined)
@@ -196,6 +204,7 @@ class WatchParty {
   /** Stop sending to everyone and let the capture go. */
   private tearDown(why: Goodbye['why']): void {
     for (const id of [...this.links.keys()]) this.drop(id, why)
+    this.voiceTurn++
     this.closeMixer()
     this.capture?.getTracks().forEach((track) => track.stop())
     this.capture = this.sound = null
