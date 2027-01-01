@@ -218,6 +218,8 @@ export interface Viewer {
   delayMs: number | null
   /** True when the page could only estimate the delay. */
   approximate: boolean
+  /** True for a viewer who is sent the sound and the singing screen's numbers, and draws the screen itself (src/shared/stageFeed.ts). */
+  drawn?: boolean
 }
 
 /**

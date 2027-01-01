@@ -686,6 +686,7 @@ export const zhHans: Locale = {
     'watch.voiceFailed': '无法打开麦克风。',
     'watch.end': '结束派对',
     'watch.full': '一个派对最多 {max} 位观众：这台电脑要给每个人单独发送一份画面。',
+    'watch.drawn': '在对方设备上绘制',
   },
   remote: {
     name: '你的名字',
@@ -818,6 +819,12 @@ export const zhHans: Locale = {
     watchUnsupported: '此浏览器无法显示观看派对。',
     watchNoSinging: '暂不支持在另一处演唱：你的声音传到主持人那里太晚，无法公平计分。你可以观看、点歌和使用控制按钮。',
     watchSound: '轻点以开启声音',
+    watchJoinDrawn: '用更少流量观看',
+    watchDrawnHint: '主持人只发送声音，歌词和音符由这台设备自己绘制。没有视频。实验功能。',
+    watchDrawnWaiting: '正在等待下一首歌。你仍然能听到主持人的声音。',
+    watchCombo: '连击',
+    watchNoLyrics: '没有找到这首歌的歌词，音高条仍然可用。',
+    watchInterlude: '间奏',
   },
   progress: {
     'Reading video details': '正在读取视频信息',

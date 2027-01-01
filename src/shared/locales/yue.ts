@@ -686,6 +686,7 @@ export const yue: Locale = {
     'watch.voiceFailed': '開唔到個咪。',
     'watch.end': '結束派對',
     'watch.full': '一個派對最多 {max} 位觀眾：呢部電腦要逐位傳送一份畫面。',
+    'watch.drawn': '喺對方部機度畫',
   },
   remote: {
     name: '你個名',
@@ -818,6 +819,12 @@ export const yue: Locale = {
     watchUnsupported: '呢個瀏覽器顯示唔到睇片派對。',
     watchNoSinging: '暫時未支援喺另一間屋唱歌：你把聲去到主持人嗰度會太遲，冇辦法公平計分。你可以睇、點歌同用控制掣。',
     watchSound: '㩒一下開聲',
+    watchJoinDrawn: '用少啲數據睇',
+    watchDrawnHint: '主持人只會傳送聲音，歌詞同音符由呢部機自己畫。冇影片。試驗功能。',
+    watchDrawnWaiting: '等緊下一首歌。你仲聽到主持人嘅聲。',
+    watchCombo: '連擊',
+    watchNoLyrics: '呢首歌搵唔到歌詞，不過音準條照樣用得。',
+    watchInterlude: '間奏',
   },
   progress: {
     'Reading video details': '讀緊影片資料',

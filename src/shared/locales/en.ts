@@ -687,6 +687,7 @@ const text = {
   'watch.voiceFailed': 'The microphone could not be opened.',
   'watch.end': 'End party',
   'watch.full': 'A party takes up to {max} viewers: this computer sends each of them their own copy of the picture.',
+  'watch.drawn': 'drawn on their device',
 }
 
 /** The phone and tablet remote's text. */
@@ -821,6 +822,12 @@ const remote = {
   watchUnsupported: 'This browser cannot show a watch party.',
   watchNoSinging: 'Singing from another home is not supported yet: your voice would reach the host too late to be scored fairly. You can watch, queue songs and use the controls.',
   watchSound: 'Tap for sound',
+  watchJoinDrawn: 'Watch with less data',
+  watchDrawnHint: 'The host sends only the sound, and this device draws the lyrics and notes itself. No video. Experimental.',
+  watchDrawnWaiting: 'Waiting for the next song. You can still hear the host.',
+  watchCombo: 'Combo',
+  watchNoLyrics: 'No lyrics were found for this song. The pitch bars still work.',
+  watchInterlude: 'Interlude',
 }
 
 /** What the song processor reports while it works. The keys are the messages as it sends them. */

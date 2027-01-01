@@ -686,6 +686,7 @@ export const zhHant: Locale = {
     'watch.voiceFailed': '無法開啟麥克風。',
     'watch.end': '結束派對',
     'watch.full': '一個派對最多 {max} 位觀眾：這台電腦要給每個人單獨傳送一份畫面。',
+    'watch.drawn': '在對方裝置上繪製',
   },
   remote: {
     name: '你的名字',
@@ -818,6 +819,12 @@ export const zhHant: Locale = {
     watchUnsupported: '此瀏覽器無法顯示觀看派對。',
     watchNoSinging: '暫不支援在另一處演唱：你的聲音傳到主持人那裡太晚，無法公平計分。你可以觀看、點歌和使用控制按鈕。',
     watchSound: '點一下以開啟聲音',
+    watchJoinDrawn: '用較少流量觀看',
+    watchDrawnHint: '主持人只傳送聲音，歌詞和音符由這台裝置自己繪製。沒有影片。實驗功能。',
+    watchDrawnWaiting: '正在等待下一首歌。你仍然聽得到主持人的聲音。',
+    watchCombo: '連擊',
+    watchNoLyrics: '找不到這首歌的歌詞，音高條仍可使用。',
+    watchInterlude: '間奏',
   },
   progress: {
     'Reading video details': '正在讀取影片資訊',

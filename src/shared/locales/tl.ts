@@ -686,6 +686,7 @@ export const tl: Locale = {
     'watch.voiceFailed': 'Hindi mabuksan ang mikropono.',
     'watch.end': 'Tapusin ang party',
     'watch.full': 'Hanggang {max} manonood ang kaya ng isang party: nagpapadala ang computer na ito ng sariling kopya ng larawan sa bawat isa.',
+    'watch.drawn': 'iginuguhit sa device nila',
   },
   remote: {
     name: 'Pangalan mo',
@@ -818,6 +819,12 @@ export const tl: Locale = {
     watchUnsupported: 'Hindi kayang ipakita ng browser na ito ang watch party.',
     watchNoSinging: 'Hindi pa sinusuportahan ang pagkanta mula sa ibang bahay: huli nang aabot sa host ang boses mo para mabigyan ng patas na score. Makakapanood ka, makakapagpila ng kanta at makakagamit ng mga kontrol.',
     watchSound: 'I-tap para sa tunog',
+    watchJoinDrawn: 'Manood nang mas kaunting data',
+    watchDrawnHint: 'Tunog lang ang ipinapadala ng host, at ang device na ito ang gumuguhit ng lyrics at mga nota. Walang video. Eksperimental.',
+    watchDrawnWaiting: 'Naghihintay ng susunod na kanta. Naririnig mo pa rin ang host.',
+    watchCombo: 'Combo',
+    watchNoLyrics: 'Walang nahanap na lyrics para sa kantang ito. Gumagana pa rin ang mga pitch bar.',
+    watchInterlude: 'Interlude',
   },
   progress: {
     'Reading video details': 'Binabasa ang detalye ng video',

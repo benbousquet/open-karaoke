@@ -25,7 +25,9 @@ import {
   type Refusal,
   type WatchRequest,
 } from '@shared/watchParty'
+import { STAGE_CHANNEL } from '@shared/stageFeed'
 import { apiPath } from './api'
+import { DrawnFeed } from './drawn'
 
 /**
  * `idle`: not asked for yet. `connecting`: being set up. `live`: watching.
@@ -35,8 +37,18 @@ import { apiPath } from './api'
  */
 export type WatchState = 'idle' | 'connecting' | 'live' | 'lost' | 'blocked' | 'over' | 'full' | 'removed' | 'unsupported'
 
+/**
+ * `picture`: the host's window, sent as video. `drawn`: only the sound is
+ * sent, with the singing screen's numbers beside it, and this page draws the
+ * screen itself (an experiment; see src/shared/stageFeed.ts).
+ */
+export type WatchKind = 'picture' | 'drawn'
+
 export interface WatchView {
   state: WatchState
+  kind: WatchKind
+  /** For `drawn`: what the host's singing screen is showing, as numbers. */
+  feed: DrawnFeed | null
   /** The picture and sound, once they arrive. */
   stream: MediaStream | null
   /** How far behind the host this viewer is, in ms; null until measured. */
@@ -83,6 +95,9 @@ const BLOCKED_AFTER = 2
 const GONE_AFTER = 12
 /** How often the delay is worked out and sent to the host, in ms. */
 const REPORT_EVERY = 2000
+/** For a viewer drawing the screen: how often the browser is asked what it is hearing, and the host what time it is, in ms. */
+const HEARING_EVERY = 500
+const PING_EVERY = 3000
 
 type FrameInfo = { captureTime?: number; expectedDisplayTime?: number }
 type FrameVideo = HTMLVideoElement & {
@@ -91,7 +106,7 @@ type FrameVideo = HTMLVideoElement & {
 }
 
 export class Watcher {
-  private view: WatchView = { state: 'idle', stream: null, delayMs: null, approximate: false }
+  private view: WatchView = { state: 'idle', kind: 'picture', feed: null, stream: null, delayMs: null, approximate: false }
   private readonly watchers = new Set<() => void>()
   private peer: RTCPeerConnection | null = null
   private channel: RTCDataChannel | null = null
@@ -129,9 +144,10 @@ export class Watcher {
   }
 
   /** Start watching. Call from a tap, so the browser lets the sound play. */
-  join(): void {
+  join(kind: WatchKind = this.view.kind): void {
     if (!Watcher.possible || this.view.state === 'connecting' || this.view.state === 'live') return
     this.unanswered = this.unconnected = 0
+    this.set({ kind })
     void this.connect('connecting')
   }
 
@@ -141,7 +157,7 @@ export class Watcher {
     this.turn++
     this.drop()
     if (was === 'connecting' || was === 'live' || was === 'lost') void this.ask({ t: 'bye' }, last).catch(() => undefined)
-    if (Watcher.possible) this.set({ state: 'idle', stream: null, delayMs: null })
+    if (Watcher.possible) this.set({ state: 'idle', stream: null, feed: null, delayMs: null })
   }
 
   /** The element showing the picture, so frames can be timed as they are drawn. */
@@ -212,10 +228,13 @@ export class Watcher {
       const peer = new RTCPeerConnection({ iceServers: cleanIceServers(hello.data.servers) })
       this.peer = peer
       // This end only ever receives.
+      const drawn = this.view.kind === 'drawn'
       peer.addTransceiver('audio', { direction: 'recvonly' })
-      peer.addTransceiver('video', { direction: 'recvonly' })
+      // Asking for no picture is how the host knows to send the singing screen's numbers instead.
+      if (!drawn) peer.addTransceiver('video', { direction: 'recvonly' })
       const channel = peer.createDataChannel(WATCH_CHANNEL)
       this.channel = channel
+      if (drawn) this.follow(turn, peer)
       channel.addEventListener('message', (event) => {
         const goodbye = fromHost(event.data)
         if (!goodbye || turn !== this.turn) return
@@ -263,6 +282,38 @@ export class Watcher {
     }
   }
 
+  /** Take the singing screen's numbers from the host, and keep finding out which moment of the host's clock is being heard. */
+  private follow(turn: number, peer: RTCPeerConnection): void {
+    const feed = new DrawnFeed()
+    const stage = peer.createDataChannel(STAGE_CHANNEL)
+    stage.addEventListener('message', (event) => turn === this.turn && feed.receive(event.data))
+    const ask = (): void => {
+      if (turn !== this.turn) return
+      if (stage.readyState === 'open') {
+        try {
+          stage.send(feed.ping())
+        } catch {
+          // the link is going; the next try will say
+        }
+      }
+      this.later(ask, PING_EVERY)
+    }
+    // A few questions straight away, so the two clocks are compared before the first words are due.
+    stage.addEventListener('open', () => {
+      for (const wait of [0, 150, 400, 900]) this.later(() => turn === this.turn && stage.readyState === 'open' && stage.send(feed.ping()), wait)
+      this.later(ask, PING_EVERY)
+    })
+    const hear = (): void => {
+      if (turn !== this.turn) return
+      void feed
+        .measure(peer)
+        .catch(() => undefined)
+        .then(() => turn === this.turn && this.later(hear, HEARING_EVERY))
+    }
+    this.later(hear, HEARING_EVERY)
+    this.set({ feed })
+  }
+
   /** The name this viewer goes by, as the host will see it. Set by whoever made the watcher. */
   name: () => string = () => ''
 
@@ -271,9 +322,10 @@ export class Watcher {
     const tick = async (): Promise<void> => {
       if (turn !== this.turn) return
       if (peer.connectionState === 'connected') {
-        let ms = this.exact.value
-        const approximate = ms == null
-        if (ms == null) ms = await this.roughDelay(peer)
+        const feed = this.view.feed
+        let ms = feed ? feed.clock.delay : this.exact.value
+        const approximate = feed ? !feed.clock.isExact : ms == null
+        if (ms == null && !feed) ms = await this.roughDelay(peer)
         if (turn !== this.turn) return
         if (ms != null) {
           this.set({ delayMs: ms, approximate })

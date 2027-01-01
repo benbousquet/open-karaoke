@@ -338,7 +338,7 @@ export class PitchLane {
     }
   }
 
-  draw(now: number, keeper: ScoreKeeper, trail: TrailPoint[], voices: (number | null)[], vibrato: boolean, events: TechniqueEvent[] = [], extra: LaneExtra = {}): void {
+  draw(now: number, keeper: Pick<ScoreKeeper, 'share' | 'mode'>, trail: TrailPoint[], voices: (number | null)[], vibrato: boolean, events: TechniqueEvent[] = [], extra: LaneExtra = {}): void {
     const { context: c, width, height } = this
     const frameNow = performance.now()
     const dt = Math.min((frameNow - this.lastFrame) / 1000, 0.1)

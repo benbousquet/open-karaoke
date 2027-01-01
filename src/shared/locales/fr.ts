@@ -686,6 +686,7 @@ export const fr: Locale = {
     'watch.voiceFailed': 'Le micro n’a pas pu être ouvert.',
     'watch.end': 'Terminer la soirée',
     'watch.full': 'Une soirée accepte jusqu’à {max} spectateurs : cet ordinateur envoie à chacun sa propre copie de l’image.',
+    'watch.drawn': 'dessiné sur son appareil',
   },
   remote: {
     name: 'Ton nom',
@@ -818,6 +819,12 @@ export const fr: Locale = {
     watchUnsupported: 'Ce navigateur ne peut pas afficher une soirée à regarder.',
     watchNoSinging: 'Chanter depuis un autre foyer n’est pas encore possible : votre voix arriverait chez l’hôte trop tard pour être notée équitablement. Vous pouvez regarder, ajouter des chansons à la file et utiliser les commandes.',
     watchSound: 'Touchez pour le son',
+    watchJoinDrawn: 'Regarder avec moins de données',
+    watchDrawnHint: 'L’hôte n’envoie que le son, et cet appareil dessine lui-même les paroles et les notes. Sans vidéo. Expérimental.',
+    watchDrawnWaiting: 'En attente de la prochaine chanson. Vous entendez toujours l’hôte.',
+    watchCombo: 'Combo',
+    watchNoLyrics: 'Pas de paroles trouvées pour cette chanson. Les barres de notes fonctionnent quand même.',
+    watchInterlude: 'Interlude',
   },
   progress: {
     'Reading video details': 'Lecture des infos de la vidéo',

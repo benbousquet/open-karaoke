@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { RemoteKey } from '../lib/words'
 import type { Watcher, WatchState } from '../lib/watch'
 import { useRemote } from '../remote'
+import { DrawnStage } from './DrawnStage'
 
 /** What to say where there is no picture, for each state that has none. */
 const MESSAGE: Partial<Record<WatchState, RemoteKey>> = {
@@ -29,6 +30,7 @@ export function WatchDock({ watcher }: { watcher: Watcher }) {
   const { t } = useRemote()
   const view = useSyncExternalStore(watcher.subscribe, watcher.read)
   const video = useRef<FullscreenVideo>(null)
+  const screen = useRef<HTMLDivElement>(null)
   /** The browser would only start the picture without its sound: one more tap turns the sound on. */
   const [silenced, setSilenced] = useState(false)
 
@@ -65,6 +67,8 @@ export function WatchDock({ watcher }: { watcher: Watcher }) {
     setSilenced(false)
   }
   const fullscreen = (): void => {
+    // A screen drawn here is the page's own: the box it is drawn in fills the screen, not the (unseen) player of the sound.
+    if (view.kind === 'drawn') return void screen.current?.requestFullscreen?.().catch(() => undefined)
     const element = video.current
     if (!element) return
     if (element.requestFullscreen) void element.requestFullscreen().catch(() => undefined)
@@ -72,19 +76,26 @@ export function WatchDock({ watcher }: { watcher: Watcher }) {
   }
 
   const showing = view.state === 'live' || view.state === 'lost'
+  const drawn = view.kind === 'drawn'
   const message = MESSAGE[view.state]
   const delay = view.delayMs == null ? '' : t(view.approximate ? 'watchDelayAbout' : 'watchDelay', { ms: view.delayMs })
 
   return (
-    <section className="watch-dock" data-state={view.state} aria-label={t('watchJoin')}>
-      <div className="watch-screen">
-        <video ref={video} playsInline autoPlay hidden={!showing || !view.stream} />
+    <section className="watch-dock" data-state={view.state} data-kind={view.kind} aria-label={t('watchJoin')}>
+      <div className="watch-screen" ref={screen}>
+        {/* For a screen drawn here this element is only the sound's player, and is never seen. */}
+        <video ref={video} playsInline autoPlay hidden={!showing || !view.stream || drawn} />
+        {showing && drawn && view.feed && <DrawnStage feed={view.feed} />}
         {view.state === 'idle' && (
           <div className="watch-card">
             <p>{t('watchJoinHint')}</p>
-            <button className="go" id="watch-join" onClick={() => watcher.join()}>
+            <button className="go" id="watch-join" onClick={() => watcher.join('picture')}>
               {t('watchJoin')}
             </button>
+            <button className="watch-drawn" id="watch-join-drawn" onClick={() => watcher.join('drawn')}>
+              {t('watchJoinDrawn')}
+            </button>
+            <p className="watch-small">{t('watchDrawnHint')}</p>
           </div>
         )}
         {message && (
@@ -109,7 +120,7 @@ export function WatchDock({ watcher }: { watcher: Watcher }) {
             <i aria-hidden="true" />
             {view.state === 'lost' ? t('watchLost') : delay ? `${t('watchLive')} · ${delay}` : t('watchLive')}
           </span>
-          <button onClick={fullscreen}>{t('watchFullscreen')}</button>
+          {(!drawn || typeof document.documentElement.requestFullscreen === 'function') && <button onClick={fullscreen}>{t('watchFullscreen')}</button>}
           <button onClick={() => watcher.leave()}>{t('watchLeave')}</button>
         </div>
       )}

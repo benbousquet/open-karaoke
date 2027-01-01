@@ -30,7 +30,9 @@ import {
   type WatchInfo,
   type WatchReply,
 } from '@shared/watchParty'
+import { fromFeedViewer, STAGE_CHANNEL, type FeedPong } from '@shared/stageFeed'
 import { loadMicDevices, MIC_CHANGED, openMicStream } from './audio/micDevice'
+import { hostClock, stageFeed } from './stageFeed'
 
 /** How long this end looks for its own addresses before answering, in ms. */
 const GATHER_WITHIN = 2500
@@ -38,6 +40,8 @@ const GATHER_WITHIN = 2500
 const GIVE_UP_AFTER = 30_000
 /** After saying goodbye, how long the link is left open so the word gets through. */
 const GOODBYE_MS = 250
+/** A viewer drawing the screen itself who has this much waiting to be sent is behind: frames are left out until it catches up. */
+const FEED_BACKLOG = 64_000
 
 export interface PartyState {
   /** `off`: no party. `starting`: being set up. `on`: the window is being shared. */
@@ -59,6 +63,8 @@ interface Link {
   peer: RTCPeerConnection
   channel: RTCDataChannel | null
   giveUp: number
+  /** For a viewer who draws the screen: stops the singing screen's readings going to them. */
+  unfeed: (() => void) | null
 }
 
 class WatchParty {
@@ -103,6 +109,11 @@ class WatchParty {
   private set(change: Partial<PartyState>): void {
     this.state = { ...this.state, ...change }
     for (const listener of this.listeners) listener()
+  }
+
+  /** The app's sound as picked up for the party (before any microphones are mixed in), while one is on. */
+  get captured(): MediaStreamTrack | null {
+    return this.capture?.getAudioTracks()[0] ?? null
   }
 
   /** Open or close the party's dialog. */
@@ -220,6 +231,8 @@ class WatchParty {
     if (this.state.viewers.some((viewer) => viewer.id === id)) this.set({ viewers: withoutViewer(this.state.viewers, id) })
     if (!link) return
     clearTimeout(link.giveUp)
+    link.unfeed?.()
+    link.unfeed = null
     if (why && link.channel?.readyState === 'open') {
       try {
         link.channel.send(JSON.stringify({ t: 'bye', why } satisfies Goodbye))
@@ -228,6 +241,32 @@ class WatchParty {
       }
       window.setTimeout(() => link.peer.close(), GOODBYE_MS)
     } else link.peer.close()
+  }
+
+  /** Send the singing screen's readings down a viewer's channel, and tell them the time when they ask. */
+  private feed(client: string, link: Link, channel: RTCDataChannel): void {
+    const send = (parts: string[], light: boolean): void => {
+      if (channel.readyState !== 'open' || (light && channel.bufferedAmount > FEED_BACKLOG)) return
+      try {
+        for (const part of parts) channel.send(part)
+      } catch {
+        // the link is going; the viewer's page asks again by itself
+      }
+    }
+    const start = (): void => {
+      if (this.links.get(client) !== link || link.unfeed) return
+      link.unfeed = stageFeed.join(send)
+    }
+    if (channel.readyState === 'open') start()
+    else channel.addEventListener('open', start)
+    channel.addEventListener('close', () => {
+      link.unfeed?.()
+      link.unfeed = null
+    })
+    channel.addEventListener('message', (event) => {
+      const ping = fromFeedViewer(event.data)
+      if (ping) send([JSON.stringify({ t: 'pong', c: ping.c, h: hostClock() } satisfies FeedPong)], false)
+    })
   }
 
   /** Answer a viewer's offer with this end of a link, or with why not. */
@@ -239,14 +278,17 @@ class WatchParty {
     // A viewer asking again (their network changed, or the link dropped) starts afresh.
     this.drop(client)
 
+    // A viewer who asks for sound and no picture draws the singing screen itself, from what it is told (see ./stageFeed).
+    const drawn = !/^m=video /m.test(offer)
     const peer = new RTCPeerConnection({ iceServers: this.servers })
     const link: Link = {
       peer,
       channel: null,
+      unfeed: null,
       giveUp: window.setTimeout(() => peer.connectionState !== 'connected' && this.links.get(client) === link && this.drop(client), GIVE_UP_AFTER),
     }
     this.links.set(client, link)
-    this.set({ viewers: withViewer(this.state.viewers, { id: client, name, state: 'connecting', delayMs: null, approximate: false }) })
+    this.set({ viewers: withViewer(this.state.viewers, { id: client, name, state: 'connecting', delayMs: null, approximate: false, drawn }) })
 
     peer.addEventListener('connectionstatechange', () => {
       if (this.links.get(client) !== link) return
@@ -259,6 +301,7 @@ class WatchParty {
       else if (state === 'failed' || state === 'closed') this.drop(client)
     })
     peer.addEventListener('datachannel', ({ channel }) => {
+      if (channel.label === STAGE_CHANNEL && drawn) return this.feed(client, link, channel)
       if (channel.label !== WATCH_CHANNEL) return channel.close()
       link.channel = channel
       channel.addEventListener('message', (event) => {
@@ -271,7 +314,7 @@ class WatchParty {
     try {
       await peer.setRemoteDescription({ type: 'offer', sdp: offer })
       // The picture and the sound go out as one stream, which is what keeps the two in step at the far end.
-      const sending = new MediaStream([...capture.getVideoTracks(), ...(this.sound ? [this.sound] : [])])
+      const sending = new MediaStream([...(drawn ? [] : capture.getVideoTracks()), ...(this.sound ? [this.sound] : [])])
       for (const track of sending.getTracks()) peer.addTrack(track, sending)
       // This end only ever sends: nothing a viewer's browser offered is taken in.
       for (const transceiver of peer.getTransceivers()) transceiver.direction = transceiver.sender.track ? 'sendonly' : 'inactive'
