@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { LOCALES, matchLocale } from '@shared/locales'
+import { LOCALES } from '@shared/locales'
+import { assembleRemote } from '@shared/remotePage'
 import { inlineIntoPage } from './onePage'
 
 describe('writing the built files into the page', () => {
@@ -40,13 +41,8 @@ describe('writing the built files into the page', () => {
 describe('the remote’s page before it is built', () => {
   const template = readFileSync(resolve(__dirname, '../index.html'), 'utf8')
 
-  // The same three replacements as `remotePage()` in src/main/server.ts, which
-  // is how every language's words get into the page as it is served.
-  const inScript = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c')
-  const served = template
-    .replace(/\/\*__WORDS__\*\/.*$/m, () => inScript(Object.fromEntries(LOCALES.map((locale) => [locale.code, locale.remote]))))
-    .replace(/\/\*__LANGUAGES__\*\/.*$/m, () => inScript(LOCALES.map(({ code, name, tag }) => ({ code, name, tag }))))
-    .replace(/\/\*__DEFAULT__\*\/'en'/, () => inScript(matchLocale(['ja-JP'])))
+  // As the app's server and the relay both serve it: every language's words written in.
+  const served = assembleRemote(template, 'ja-JP,ja;q=0.9,en;q=0.8')
 
   it('has a place for the words, the languages and the starting language', () => {
     expect(served).not.toContain('__WORDS__*/')

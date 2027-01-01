@@ -2,11 +2,12 @@
  * Builds the phone remote (src/remote/) into ONE file: resources/remote/index.html.
  *
  * The app's own server reads that file, writes the words of every language
- * into it and serves it at /r/<token> (see `remotePage()` in
- * src/main/server.ts). Through the cloud relay the same page is served from
- * another address that carries only the page, its API and song covers. So the
- * page may not ask for anything else: its script and styles are written into
- * the document itself.
+ * into it and serves it at /r/<token> (see `assembleRemote()` in
+ * src/shared/remotePage.ts). The cloud relay (cloud/) bundles the same file
+ * and serves it from its own address, which carries only the page, its API
+ * and song covers, under a policy that allows scripts and styles written in
+ * the page and nothing fetched. So the page may not ask for anything else:
+ * its script and styles are written into the document itself.
  *
  * Run by `electron-vite build` and `electron-vite dev` (see
  * electron.vite.config.ts), or on its own with `bun run build:remote`.
