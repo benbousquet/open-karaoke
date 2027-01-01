@@ -5,6 +5,14 @@ can sing along to: vocals removed, lyrics that light up in time, and a scrolling
 melody you are scored against. Guests add songs from their phones by scanning a
 QR code.
 
+**Everything is processed on your own computer.** Taking the vocals out, timing
+the lyrics, mapping the melody, scoring your singing and recording your covers
+all happen locally; your songs, your voice and your scores are never uploaded.
+The internet is used only to fetch what a song needs (the video from YouTube,
+its lyrics from a public lyrics database, its genre from a public catalogue),
+to check for updates, and, if you switch it on, to let phones on other
+networks reach the remote.
+
 <p align="center">
   <img src="docs/media/demo.gif" width="820" alt="A song being sung in Open Karaoke: the lyrics light up word by word, the singer's pitch is drawn over the melody, and the results screen spins up the score and announces a new Song Star.">
 </p>
