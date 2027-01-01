@@ -15,11 +15,15 @@
 import { DurableObject } from 'cloudflare:workers'
 import { ANSWER_WITHIN, CODE, codeFromDigest, MAX_PHONES, MAX_REQUEST, MAX_RESPONSE, METHODS, SECRET, type Method, type ToHost, type ToRelay } from '../../src/shared/relayProtocol'
 import { assembleRemote } from '../../src/shared/remotePage'
+import { chartQuery } from '../../src/shared/chartQuery'
+import { SAME_LENGTH } from '../../src/shared/chart'
 // The remote's page, as this version of the relay was deployed with it.
 import remoteHtml from '../../resources/remote/index.html'
 
 interface Env {
   PARTY: DurableObjectNamespace<Party>
+  /** Shared charts. Absent until the database has been made (see cloud/README.md): lookups then find nothing. */
+  CHARTS?: D1Database
 }
 
 /** On anything that is not the page: nothing in it may run, load or be framed. */
@@ -47,10 +51,28 @@ export default {
     // No page here has a service worker, and none may be given one.
     if (request.headers.has('Service-Worker')) return text(403, 'Not allowed')
     if (url.pathname === '/') return text(200, 'Open Karaoke relay. Scan the code in the app to join a party.')
+    if (url.pathname.startsWith('/charts/')) return chart(request, url, env)
     const code = partyOf(request, url)
     if (!code) return text(404, 'Not found')
     return env.PARTY.get(env.PARTY.idFromName(code)).fetch(request)
   },
+}
+
+/**
+ * The best shared chart for a video, for a recording of the given length.
+ * Anyone may ask; nothing about who asked is kept.
+ */
+async function chart(request: Request, url: URL, env: Env): Promise<Response> {
+  if (request.method !== 'GET') return text(405, 'Method not allowed')
+  const asked = chartQuery(url.pathname, url.search)
+  if (!asked) return text(400, 'Bad request')
+  const found = await env.CHARTS?.prepare(
+    'select body from chart where video_id = ?1 and removed_at is null and abs(audio_seconds - ?2) <= ?3 order by (good - bad) desc, version desc, created_at desc limit 1',
+  )
+    .bind(asked.videoId, asked.seconds, SAME_LENGTH)
+    .first<{ body: string }>()
+  if (!found) return new Response('{"error":"No chart"}', { status: 404, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': INERT } })
+  return new Response(found.body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': INERT } })
 }
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))

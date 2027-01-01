@@ -6,7 +6,7 @@ import { SCORING_CHOICES, type ScoringChoice } from '@shared/scoring'
 import { loadMicDelay } from '../audio/calibrate'
 import { playTestSound } from '../audio/output'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
-import { GlobeIcon, MicIcon, SpeakerIcon, TargetIcon } from '../icons'
+import { GlobeIcon, MicIcon, SpeakerIcon, TargetIcon, StarIcon } from '../icons'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 
@@ -26,7 +26,7 @@ function Head({ icon, title, children }: { icon: ReactNode; title: string; child
 }
 
 /** The app's settings: language, scoring, speakers and microphones. */
-export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: ScoringChoice; onMicSetup(): void; onSetup(): void }) {
+export function SettingsView({ scoring, sharedCharts, onMicSetup, onSetup }: { scoring: ScoringChoice; sharedCharts: boolean; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -65,6 +65,19 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
           {SCORING_CHOICES.map((mode) => (
             <button key={mode} aria-pressed={scoring === mode} onClick={() => void window.utabako.setScoring?.(mode)}>
               {t(`settings.scoring.${mode}`)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="setting">
+        <Head icon={<StarIcon />} title={t('settings.charts')}>
+          {t('settings.charts.hint')}
+        </Head>
+        <div className="language" role="group" aria-label={t('settings.charts')}>
+          {[false, true].map((on) => (
+            <button key={String(on)} aria-pressed={sharedCharts === on} onClick={() => void window.utabako.useSharedCharts?.(on)}>
+              {t(on ? 'settings.charts.on' : 'settings.charts.off')}
             </button>
           ))}
         </div>

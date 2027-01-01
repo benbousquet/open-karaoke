@@ -12,6 +12,8 @@ export interface UtabakoApi {
   /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
   onState(listener: (state: AppState) => void): () => void
   getRemote(): Promise<RemoteInfo>
+  /** Switch looking for shared charts on or off. */
+  useSharedCharts(on: boolean): Promise<void>
   /** Remove a phone from the remote until the app is restarted. */
   bootPhone(id: string): Promise<void>
   /** Choose whether phones connect over the home network or through the internet relay. */

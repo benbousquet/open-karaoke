@@ -18,6 +18,7 @@ import { Genres } from './genres'
 import { Library } from './library'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
+import { withChart } from './charts'
 import { firewallState, openFirewall } from './firewall'
 import { lanAddress, learnRoute, otherAddresses } from './network'
 import { Relay } from './relay'
@@ -101,11 +102,12 @@ try {
 }
 /** Choices that apply to the whole room, kept between runs. */
 const settingsFile = path.join(app.getPath('userData'), 'settings.json')
-const settings: { scoring: ScoringChoice; remoteVia: RemoteVia } = { scoring: DEFAULT_SCORING, remoteVia: 'local' }
+const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; sharedCharts: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', sharedCharts: false }
 try {
-  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown }
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; sharedCharts?: unknown }
   settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
   settings.remoteVia = saved.remoteVia === 'internet' ? 'internet' : 'local'
+  settings.sharedCharts = saved.sharedCharts === true
 } catch {
   // first run: the relaxed game
 }
@@ -169,9 +171,11 @@ const jobs = new JobRunner(
   pipeline,
   library.dir,
   () => publish(),
-  async (_manifest, file) => {
+  async (manifest, file) => {
     await library.register(file)
     findGenres()
+    // A chart someone has already tuned for this video replaces what was just worked out.
+    if (settings.sharedCharts) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
   },
 )
 
@@ -268,6 +272,7 @@ function snapshot(): AppState {
     stage: stageStatus,
     ...micState,
     scoring: settings.scoring,
+    sharedCharts: settings.sharedCharts,
     phones: server.connected,
   }
 }
@@ -319,6 +324,20 @@ async function loadForEditing(songId: string): Promise<LoadedSong> {
   return { ...loaded, melody: opened.melody }
 }
 
+/**
+ * Look for a shared chart for a song and, if one fits, save the song with it.
+ * Saved the way a hand edit is: the song as it was is kept beside it.
+ */
+async function useSharedChart(songId: string): Promise<void> {
+  const opened = await library.open(songId)
+  const source = opened.manifest.source
+  if (source.kind !== 'youtube') return
+  const song: SongEdit = { lines: opened.lyrics.lines, notes: opened.melody.notes, span: opened.manifest.span ?? null }
+  const found = await withChart(source.videoId, opened.manifest.duration, song)
+  console.log(`Shared chart for ${songId}: ${found.outcome}`)
+  if (found.song) await saveEdit(songId, found.song)
+}
+
 /** Write an edit made by hand into the song's file. The song processor does the writing; the original is kept beside it. */
 async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
   const file = library.fileOf(songId)
@@ -347,6 +366,11 @@ function registerIpc(): void {
   ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
+  ipcMain.handle('charts:use', (_event, on: boolean) => {
+    settings.sharedCharts = on === true
+    void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+    publish()
+  })
   ipcMain.handle('remote:setVia', (_event, via: RemoteVia) => {
     settings.remoteVia = via === 'internet' ? 'internet' : 'local'
     void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)

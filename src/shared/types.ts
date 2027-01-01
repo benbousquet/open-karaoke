@@ -213,6 +213,8 @@ export interface AppState {
   micIds: string[]
   /** How strictly pitch is judged. */
   scoring: ScoringChoice
+  /** Whether new songs look for a chart someone has shared. Off unless switched on: asking names the video. */
+  sharedCharts: boolean
   /** The phones with the remote open. Shown on this computer only; phones are not told about each other. */
   phones: ConnectedPhone[]
 }
