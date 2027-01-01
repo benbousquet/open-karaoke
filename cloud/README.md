@@ -38,21 +38,59 @@ that names your Cloudflare account; it is ignored by git and must stay so.
 
 ## Shared charts
 
-The relay also answers `GET /charts/<video id>?seconds=<length>` with the best
-shared chart for that YouTube video, for a recording of that length: someone's
-fine-tuned lyric timings and pitch map (`../src/shared/chart.ts`). A chart
-holds no lyric text, audio or video. The app asks only when **Shared charts**
-is switched on in Settings.
+A chart is someone's fine-tuned lyric timings and pitch map for a YouTube
+video (`../src/shared/chart.ts`). It holds no lyric text, audio or video: for
+the words it has only numbers and a fingerprint, and for readings only kana.
+What the relay stores is never what was sent but what it rebuilt from it,
+piece by checked piece (`acceptChart` in `../src/shared/chartShare.ts`).
 
-Charts live in the same D1 database as accounts ("Switching it on", below),
-which is not made yet; until it is, every lookup answers "no chart".
-Charts cannot be uploaded from the app yet. To add one by hand:
+| | Who | |
+|---|---|---|
+| `GET /charts/<video id>?seconds=<length>` | anyone | The best chart for a recording of that length, with its `id`, `version` and the sharer's nickname |
+| `POST /charts` | signed in | Share a chart. It becomes the next version for its video |
+| `POST /charts/<id>/report` | signed in | `{ "good": true }` or `false`: one opinion per account, changeable |
+| `DELETE /charts/<id>` | its sharer | Withdraw it |
+
+The chart handed out is the one with the best balance of good over bad
+reports, then the newest. One with three more "bad" than "good" is no longer
+handed out. The app asks for a chart only when **Shared charts** is on, and
+shares one only when its owner presses Share in the song editor and agrees to
+what the sheet there says will be sent. Songs whose words were transcribed
+(not found in the public lyrics database) share only their pitch map.
+
+Charts live in the same D1 database as accounts ("Switching it on", below);
+until it exists every lookup answers "no chart" and nothing can be shared.
+
+```bash
+bun cloud/test/charts.e2e.ts
+```
+
+runs the checks for all of this on this machine.
+
+### Taking a video's charts down
+
+One step removes every chart for a video and stops new ones being accepted
+for it:
+
+```bash
+bun scripts/chart/takedown.ts <video id or YouTube address> --note "why"
+```
+
+It runs on the live database through `wrangler`, so wrangler must be signed
+in to the account the relay runs under. `--print` shows the SQL instead of
+running it; `--undo` lifts the ban (it does not bring the charts back). A
+chart the relay has just handed out may be served from cache for up to five
+minutes more. The privacy and terms pages tell people where to write; set
+`CONTACT_URL` to the address you want takedown requests sent to.
+
+To add a chart by hand, without an account:
 
 ```bash
 bun scripts/chart/export.ts "<song>.uta" --sql > chart.sql
 ```
 
 then, in this folder, `bunx wrangler d1 execute open-karaoke --remote --file chart.sql`.
+
 ## Accounts
 
 An account is only needed to publish something. It is a sign-in with GitHub,
@@ -100,6 +138,10 @@ the `workers.dev` address `wrangler deploy` prints.
 
    ```bash
    bunx wrangler d1 execute open-karaoke --remote --file migrations/0002_accounts.sql
+   ```
+
+   ```bash
+   bunx wrangler d1 execute open-karaoke --remote --file migrations/0003_chart_sharing.sql
    ```
 
    Put the id the first command prints into the `d1_databases` line in
@@ -172,7 +214,8 @@ sessions, unfinished sign-ins and counts that have run out.
 
 `DELETE /account` removes the account and everything under it in one batch
 (`deleteAccount` in `src/accounts.ts`). Anything added later that belongs to an
-account must be added there too. To remove an account by hand:
+account must be added there too. Charts the account shared are the one thing
+that stays, as the terms say: they keep being handed out, with no name on them. To remove an account by hand:
 
 ```bash
 bunx wrangler d1 execute open-karaoke --remote --command "delete from account where id = '<id>'"

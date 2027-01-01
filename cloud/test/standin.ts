@@ -89,3 +89,23 @@ export async function startStandIn(): Promise<StandIn> {
     },
   }
 }
+
+/**
+ * Sign the desktop app in through the stand-in, as `user`: follows the
+ * redirects a browser would and swaps the one-time code for a session.
+ */
+export async function appSession(relay: string, standIn: StandIn, provider: string, user: string): Promise<{ token: string; account: { id: string; nickname: string } }> {
+  standIn.signInAs(user)
+  const verifier = randomToken()
+  let address = `${relay}/auth/${provider}/start?port=51234&challenge=${await pkceChallenge(verifier)}&state=${randomToken()}`
+  let cookie = ''
+  for (let hop = 0; hop < 6 && !address.startsWith('http://127.0.0.1:51234/'); hop++) {
+    const response = await fetch(address, { redirect: 'manual', headers: address.startsWith(relay) && cookie ? { Cookie: cookie } : {} })
+    const set = response.headers.getSetCookie().map((line) => line.split(';')[0]).filter((pair) => !pair.endsWith('='))
+    if (set.length) cookie = set.join('; ')
+    address = new URL(response.headers.get('Location') ?? '', address).href
+  }
+  const response = await fetch(`${relay}/auth/exchange`, { method: 'POST', body: JSON.stringify({ code: new URL(address).searchParams.get('code'), verifier }) })
+  if (!response.ok) throw new Error(`Could not sign in as ${user}: ${response.status}`)
+  return (await response.json()) as Awaited<ReturnType<typeof appSession>>
+}

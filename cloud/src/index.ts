@@ -15,11 +15,10 @@
 import { DurableObject } from 'cloudflare:workers'
 import { ANSWER_WITHIN, CODE, codeFromDigest, MAX_PHONES, MAX_REQUEST, MAX_RESPONSE, METHODS, SECRET, type Method, type ToHost, type ToRelay } from '../../src/shared/relayProtocol'
 import { assembleRemote } from '../../src/shared/remotePage'
-import { chartQuery } from '../../src/shared/chartQuery'
-import { SAME_LENGTH } from '../../src/shared/chart'
 // The remote's page, as this version of the relay was deployed with it.
 import remoteHtml from '../../resources/remote/index.html'
 import { accounts, tidy, type AccountEnv } from './accounts'
+import { charts } from './charts'
 import { INERT, limited, text } from './http'
 import { privacy, terms, type PagesEnv } from './pages'
 
@@ -51,7 +50,7 @@ export default {
     if (url.pathname === '/account' || url.pathname.startsWith('/auth/')) return accounts(request, url, env)
     if (url.pathname === '/privacy' && request.method === 'GET') return privacy(env)
     if (url.pathname === '/terms' && request.method === 'GET') return terms(env)
-    if (url.pathname.startsWith('/charts/')) return chart(request, url, env)
+    if (url.pathname === '/charts' || url.pathname.startsWith('/charts/')) return charts(request, url, env)
     const code = partyOf(request, url)
     if (!code) return text(404, 'Not found')
     return env.PARTY.get(env.PARTY.idFromName(code)).fetch(request)
@@ -61,24 +60,6 @@ export default {
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     await tidy(env)
   },
-}
-
-/**
- * The best shared chart for a video, for a recording of the given length.
- * Anyone may ask; nothing about who asked is kept.
- */
-async function chart(request: Request, url: URL, env: Env): Promise<Response> {
-  if (request.method !== 'GET') return text(405, 'Method not allowed')
-  const asked = chartQuery(url.pathname, url.search)
-  if (!asked) return text(400, 'Bad request')
-  // No database yet (see cloud/README.md): no chart.
-  const found = await env.DB?.prepare(
-    'select body from chart where video_id = ?1 and removed_at is null and abs(audio_seconds - ?2) <= ?3 order by (good - bad) desc, version desc, created_at desc limit 1',
-  )
-    .bind(asked.videoId, asked.seconds, SAME_LENGTH)
-    .first<{ body: string }>()
-  if (!found) return new Response('{"error":"No chart"}', { status: 404, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': INERT } })
-  return new Response(found.body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': INERT } })
 }
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))

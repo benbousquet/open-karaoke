@@ -4,6 +4,7 @@ import { midiName } from '@shared/pitch'
 import { annotate } from '@shared/readings'
 import { formatDuration, type LoadedSong, type LyricLine } from '@shared/types'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ShareChart } from './ShareChart'
 import type { Attempt } from '../App'
 import { followOutput } from '../audio/output'
 import { SongPlayer } from '../audio/player'
@@ -40,6 +41,8 @@ export function EditorView({ songId, attempt, onNotice, onClose }: Props) {
   const [zoom, setZoom] = useState(90) // pixels per second
   const [saving, setSaving] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const stopSharing = useCallback(() => setSharing(false), [])
   const [, setTick] = useState(0)
 
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -461,6 +464,9 @@ export function EditorView({ songId, attempt, onNotice, onClose }: Props) {
         <button className="ghost" disabled={future.current.length === 0} onClick={redo}>
           {t('editor.redo')}
         </button>
+        <button className="ghost" onClick={() => setSharing(true)}>
+          {t('editor.share')}
+        </button>
         <button className="primary" disabled={!changed || saving} onClick={() => void save()}>
           {t(saving ? 'editor.saving' : 'editor.save')}
         </button>
@@ -625,6 +631,8 @@ export function EditorView({ songId, attempt, onNotice, onClose }: Props) {
           </div>
         </section>
       </div>
+
+      {sharing && <ShareChart songId={songId} unsaved={changed} onNotice={onNotice} onClose={stopSharing} />}
 
       {closing && (
         <div className="scrim" onClick={() => setClosing(false)}>

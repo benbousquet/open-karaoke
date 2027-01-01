@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } fr
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
-import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type RemoteVia, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
+import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type CloudResult, type ShareInfo, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type RemoteVia, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
 import type { SongEdit } from '@shared/edit'
+import type { SharedChart } from '@shared/chart'
 import { breakLongLines } from '@shared/lineBreaks'
 import { dropStrayNotes } from '@shared/strayNotes'
 import { keyMemoryName } from '@shared/keyMemory'
@@ -23,7 +24,9 @@ import { Library } from './library'
 import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
-import { withChart } from './charts'
+import { ChartLinks, reportChart, shareChart, withChart } from './charts'
+import { toChart } from '@shared/chart'
+import { shareBar, sharesLyrics, summarize } from '@shared/chartShare'
 import { cloudAllowed, readCloudSetting, setCloudAllowed } from './cloud'
 import { firewallState, openFirewall } from './firewall'
 import { lanAddress, learnRoute, otherAddresses } from './network'
@@ -392,7 +395,27 @@ async function useSharedChart(songId: string): Promise<void> {
   const song: SongEdit = { lines: opened.lyrics.lines, notes: opened.melody.notes, span: opened.manifest.span ?? null }
   const found = await withChart(source.videoId, opened.manifest.duration, song)
   console.log(`Shared chart for ${songId}: ${found.outcome}`)
-  if (found.song) await saveEdit(songId, found.song)
+  if (!found.song) return
+  await saveEdit(songId, found.song)
+  // Which chart it was, so it can be rated (and, later, so scores go on that chart's board).
+  chartLinks.set(songId, found.from ? { ...found.from, mine: false } : null)
+}
+
+/** Which shared chart each song is using. */
+const chartLinks = new ChartLinks(path.join(app.getPath('userData'), 'chart-links.json'))
+
+/** A song's chart as it would be shared, with what the editor needs to say about it first. */
+async function chartToShare(songId: string): Promise<{ info: ShareInfo; chart: SharedChart | null }> {
+  const opened = await library.open(songId)
+  const source = opened.manifest.source
+  const videoId = source.kind === 'youtube' ? source.videoId : null
+  const link = chartLinks.of(songId)
+  const signedIn = (await account.known()).account
+  const chart = videoId ? await toChart({ lines: opened.lyrics.lines, notes: opened.melody.notes, span: opened.manifest.span ?? null }, videoId, opened.manifest.duration, sharesLyrics(opened.lyrics.source)) : null
+  // A chart the song was given, untouched since, is somebody else's work: it can be rated, not shared again.
+  const bar = shareBar(videoId, opened.manifest.edited === true) ?? (link && !link.mine ? 'someone else’s' : !cloudAllowed() ? 'cloud off' : !signedIn ? 'signed out' : null)
+  const counts = chart ? summarize(chart) : { notes: 0, lines: 0 }
+  return { info: { bar, nickname: signedIn?.nickname ?? '', ...counts, link: link ? { version: link.version, author: link.author, mine: link.mine, said: link.said } : null }, chart }
 }
 
 /** Write an edit made by hand into the song's file. The song processor does the writing; the original is kept beside it. */
@@ -636,7 +659,29 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('editor:open', (_event, songId: string) => loadForEditing(songId))
-  ipcMain.handle('editor:save', (_event, songId: string, changes: SongEdit) => saveEdit(songId, changes))
+  ipcMain.handle('editor:save', async (_event, songId: string, changes: SongEdit) => {
+    await saveEdit(songId, changes)
+    // Edited by hand, the song is no longer the shared chart it was given or became: it is its owner's own again.
+    chartLinks.set(songId, null)
+  })
+  ipcMain.handle('charts:shareInfo', async (_event, songId: string): Promise<ShareInfo> => (await chartToShare(String(songId))).info)
+  ipcMain.handle('charts:share', async (_event, songId: string): Promise<CloudResult> => {
+    const { info, chart } = await chartToShare(String(songId))
+    if (info.bar === 'cloud off' || info.bar === 'signed out') return { ok: false, why: info.bar }
+    if (info.bar || !chart) return { ok: false, why: 'not allowed' }
+    const shared = await shareChart(chart, await account.authorization())
+    if (!shared.ok) return shared
+    chartLinks.set(String(songId), { ...shared.meta, author: info.nickname, mine: true })
+    return { ok: true, version: shared.meta.version }
+  })
+  ipcMain.handle('charts:rate', async (_event, songId: string, good: boolean): Promise<CloudResult> => {
+    const link = chartLinks.of(String(songId))
+    if (!link || link.mine) return { ok: false, why: 'not allowed' }
+    const refused = await reportChart(link.id, good === true, await account.authorization())
+    if (refused) return { ok: false, why: refused }
+    chartLinks.set(String(songId), { ...link, said: good === true ? 'good' : 'bad' })
+    return { ok: true }
+  })
   ipcMain.handle('update:get', () => updateStatus)
   ipcMain.handle('update:check', () => checkNow())
   ipcMain.handle('app:version', () => app.getVersion())
