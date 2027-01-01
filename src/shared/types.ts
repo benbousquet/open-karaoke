@@ -221,6 +221,22 @@ export interface AppState {
   phones: ConnectedPhone[]
 }
 
+/** What the editor is told about sharing a song's chart, before anything is sent. */
+export interface ShareInfo {
+  /** Why it cannot be shared, or null if it can. */
+  bar: 'not from YouTube' | 'not edited' | 'someone else’s' | 'cloud off' | 'signed out' | null
+  /** The nickname it would be shared under; empty when signed out. */
+  nickname: string
+  /** How much would be sent: counts only. `lines` is 0 when only the pitch map is shared. */
+  notes: number
+  lines: number
+  /** The shared chart this song is using now, if any: one it was given, or one shared from it. */
+  link: { version: number; author: string | null; mine: boolean; said?: 'good' | 'bad' } | null
+}
+
+/** How sharing or rating a chart went: done, or why not. */
+export type CloudResult = { ok: true; version?: number } | { ok: false; why: 'cloud off' | 'signed out' | 'too many' | 'not accepted' | 'taken down' | 'unreachable' | 'not allowed' }
+
 /** What the window is told about the app's own account. Never the session itself. */
 export interface AccountState {
   /** Who is signed in, or null. */

@@ -3,7 +3,7 @@ import type { CoverMusic, CoverSaved, Performance, PerformanceDraft } from '@sha
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
-import type { AccountState, AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
+import type { AccountState, AddUrlRequest, AppState, CloudResult, ShareInfo, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
@@ -31,6 +31,12 @@ export interface UtabakoApi {
   deleteAccount(): Promise<boolean>
   /** Open the relay's privacy policy or terms in the system browser. */
   openPolicy(page: 'privacy' | 'terms'): Promise<void>
+  /** Whether a song's chart can be shared, and what sharing it would send. Sends nothing. */
+  shareInfo(songId: string): Promise<ShareInfo>
+  /** Share a song's chart: its timings and pitch map, never its words or sound. */
+  shareChart(songId: string): Promise<CloudResult>
+  /** Say whether the shared chart a song was given is good. */
+  rateChart(songId: string, good: boolean): Promise<CloudResult>
   /** Switch looking for shared charts on or off. */
   useSharedCharts(on: boolean): Promise<void>
   /** Remove a phone from the remote until the app is restarted. */

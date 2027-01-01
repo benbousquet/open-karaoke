@@ -246,9 +246,22 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
 /**
  * Everything kept for an account, removed together. Later tables that hang
  * off an account (scores, their traces) add their own line here.
+ *
+ * Charts the account shared are the exception, as the terms say: they were
+ * given to everyone, so they stay, with nobody's name on them. Opinions the
+ * account gave about other people's charts go, and those charts are counted again.
+ * (On a database that has no charts yet, those statements are left out.)
  */
 export async function deleteAccount(db: D1Database, id: string): Promise<void> {
+  const sharing = (await db.prepare("select 1 from sqlite_master where type = 'table' and name = 'chart_report'").first()) != null
   await db.batch([
+    ...(sharing
+      ? [
+          db.prepare('update chart set author_id = null where author_id = ?1').bind(id),
+          db.prepare('update chart set good = good - (select count(*) from chart_report r where r.chart_id = chart.id and r.account_id = ?1 and r.good = 1), bad = bad - (select count(*) from chart_report r where r.chart_id = chart.id and r.account_id = ?1 and r.good = 0) where id in (select chart_id from chart_report where account_id = ?1)').bind(id),
+          db.prepare('delete from chart_report where account_id = ?1').bind(id),
+        ]
+      : []),
     db.prepare('delete from session where account_id = ?1').bind(id),
     db.prepare('delete from handoff where account_id = ?1').bind(id),
     db.prepare('delete from rate where key like ?1').bind(`%:${id}`),

@@ -1,4 +1,4 @@
 {
   "compilerOptions": { "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true, "skipLibCheck": true, "lib": ["ES2022"], "types": ["@cloudflare/workers-types"] },
-  "include": ["src", "../src/shared/relayProtocol.ts", "../src/shared/remotePage.ts", "../src/shared/account.ts", "../src/shared/chart.ts", "../src/shared/chartQuery.ts"]
+  "include": ["src", "../src/shared/relayProtocol.ts", "../src/shared/remotePage.ts", "../src/shared/account.ts", "../src/shared/chart.ts", "../src/shared/chartQuery.ts", "../src/shared/chartShare.ts"]
 }
