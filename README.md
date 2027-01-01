@@ -661,6 +661,28 @@ MIT. See [LICENSE](LICENSE).
 - Romanisation for Japanese lyrics.
 - Signed installers: the builds are unsigned for now (see [Download](#download)).
 
+## To do
+
+- [ ] macOS signing
+- [ ] Information page
+- [ ] Improved lyrics syncing
+- [ ] Improved pitch map page fill out (filling pitch map pages with lines of lyrics more intelligently)
+- [ ] Improve the pitch map so that higher notes always appear higher, rather than overflowing to the bottom
+- [ ] Move all components to a unified UI library
+- [ ] Improve test coverage (it also needs measuring)
+- [ ] Improve the results screen UI
+- [ ] Create a feature map
+- [ ] Add `AGENTS.md`
+- [ ] Create a contribution guide
+- [ ] Improve the background (remove excess effects)
+- [ ] Stop song processing from slowing down the singing screen
+- [ ] Add AI grading (using the original as a reference: measuring similarity in addition to pitch)
+- [ ] Create AI skills for polishing `.uta` files
+- [ ] Add a theatre mode (an interface built to be controlled from the mobile client)
+- [ ] Improve the stability of the app
+- [ ] Improve the connection stability of the mobile client
+- [ ] Add a page transition for lyrics, in place of each line being replaced by the next (today it does not behave quite like a standard karaoke system)
+
 ## More about installing
 
 The short version is under [Download](#download). This is the rest.
