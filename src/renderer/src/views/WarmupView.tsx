@@ -130,13 +130,13 @@ function RangeTest({ onDone, onCancel }: { onDone(range: VocalRange): void; onCa
 
       // The keyboard as a line, with a tick and a name at every C.
       c.globalAlpha = 1
-      c.fillStyle = 'rgba(210,205,255,0.16)'
+      c.fillStyle = 'rgba(208,230,252,0.16)'
       c.fillRect(x(KEYS_LOW), middle - 1, x(KEYS_HIGH) - x(KEYS_LOW), 2)
       c.font = '500 11px system-ui'
       c.textAlign = 'center'
       for (let pitch = KEYS_LOW; pitch <= KEYS_HIGH; pitch++) {
         const isC = pitch % 12 === 0
-        c.fillStyle = `rgba(210,205,255,${isC ? 0.5 : 0.16})`
+        c.fillStyle = `rgba(208,230,252,${isC ? 0.5 : 0.16})`
         c.fillRect(x(pitch) - 0.5, middle - (isC ? 7 : 3), 1, isC ? 14 : 6)
         if (isC) c.fillText(midiName(pitch), x(pitch), middle + 28)
       }
@@ -333,9 +333,9 @@ function Practice({ range, list, onDone, onStop }: { range: VocalRange; list: Ex
       c.textAlign = 'right'
       c.textBaseline = 'middle'
       for (const pitch of [...new Set(pitches)]) {
-        c.fillStyle = 'rgba(210,205,255,0.09)'
+        c.fillStyle = 'rgba(208,230,252,0.09)'
         c.fillRect(46, y(pitch) - 0.5, width - 62, 1)
-        c.fillStyle = 'rgba(210,205,255,0.5)'
+        c.fillStyle = 'rgba(208,230,252,0.5)'
         c.fillText(midiName(pitch), 38, y(pitch))
       }
       // The cue: stars where the guide notes sounded.
@@ -346,7 +346,7 @@ function Practice({ range, list, onDone, onStop }: { range: VocalRange; list: Ex
       for (const note of now.notes) {
         const during = sung.filter((reading) => reading.t >= note.t && reading.t <= note.t + note.d)
         const done = during.length > 0 && during.filter((reading) => onTarget(note, reading.t, reading.midi)).length / during.length >= 0.4
-        c.strokeStyle = done ? 'rgba(255,207,58,0.95)' : time > note.t + note.d ? 'rgba(200,190,255,0.22)' : 'rgba(200,190,255,0.5)'
+        c.strokeStyle = done ? 'rgba(255,207,58,0.95)' : time > note.t + note.d ? 'rgba(193,222,252,0.22)' : 'rgba(193,222,252,0.5)'
         c.lineWidth = note.to == null ? 10 : 7
         c.beginPath()
         c.moveTo(x(note.t) + 6, y(note.p))

@@ -4,12 +4,13 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { ConstellationIcon, GalaxyIcon, GearIcon, LibraryIcon, WaveIcon } from './icons'
+import { BrandIcon, ConstellationIcon, GearIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { EditorView } from './views/EditorView'
 import { FindSongs, type FindSongsHandle } from './views/FindSongs'
 import { GalaxyView } from './views/GalaxyView'
+import { HomeView } from './views/HomeView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
 import { QueuePanel } from './views/QueuePanel'
@@ -17,13 +18,13 @@ import { SettingsView } from './views/SettingsView'
 import { WarmupView } from './views/WarmupView'
 import { needsSetup, Welcome } from './views/Welcome'
 
-type View = 'songs' | 'galaxy' | 'warmup' | 'settings'
+type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'settings'
 
 const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
 
 export function App() {
   const [state, setState] = useState<AppState>(EMPTY)
-  const [view, setView] = useState<View>('songs')
+  const [view, setView] = useState<View>('home')
   const [singer, setSinger] = useState(() => localStorage.getItem('singer') ?? '')
   const [song, setSong] = useState<LoadedSong | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -121,10 +122,14 @@ export function App() {
       <nav className="rail">
         <div className="brand">
           <span className="brand-mark">
-            <GalaxyIcon />
+            <BrandIcon />
           </span>
-          <span className="brand-name">Songverse</span>
+          <span className="brand-name">Open Karaoke</span>
         </div>
+        <button className="rail-link" aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}>
+          <HomeIcon />
+          {t('nav.home')}
+        </button>
         <button
           className="rail-link"
           aria-current={view === 'songs' ? 'page' : undefined}
@@ -165,7 +170,23 @@ export function App() {
         </button>
       </nav>
 
-      <main className="main">
+      <main className="main" data-view={view}>
+        {/* Drawn only while it is open: it turns over by itself. */}
+        {view === 'home' && (
+          <div className="view">
+            <HomeView
+              state={state}
+              singer={singer}
+              attempt={attempt}
+              onSing={singNow}
+              onNotice={setNotice}
+              onSongs={() => {
+                setView('songs')
+                setBrowsing(false)
+              }}
+            />
+          </div>
+        )}
         <div className="view" hidden={view !== 'songs' || browsing}>
           <LibraryView
             state={state}

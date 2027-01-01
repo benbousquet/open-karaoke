@@ -211,7 +211,7 @@ export function GalaxyView({ state, singer, attempt, onSing, onNotice, onSongs }
         dustFor = reach
       }
       c.globalAlpha = 1
-      c.fillStyle = 'rgb(222,226,255)'
+      c.fillStyle = 'rgb(224,239,253)'
       for (const speck of dust) {
         c.globalAlpha = speck.alpha
         const side = speck.size * Math.min(1.6, Math.max(0.7, scale / 30))
@@ -222,8 +222,8 @@ export function GalaxyView({ state, singer, attempt, onSing, onNotice, onSongs }
         const light = c.createRadialGradient(sx(0), sy(0), 0, sx(0), sy(0), glowRadius)
         light.addColorStop(0, 'rgba(255,240,214,0.5)')
         light.addColorStop(0.18, 'rgba(255,214,190,0.2)')
-        light.addColorStop(0.55, 'rgba(190,170,255,0.06)')
-        light.addColorStop(1, 'rgba(190,170,255,0)')
+        light.addColorStop(0.55, 'rgba(174,210,251,0.06)')
+        light.addColorStop(1, 'rgba(174,210,251,0)')
         c.globalAlpha = 1
         c.fillStyle = light
         c.fillRect(sx(0) - glowRadius, sy(0) - glowRadius, glowRadius * 2, glowRadius * 2)

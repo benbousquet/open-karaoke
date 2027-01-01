@@ -28,7 +28,7 @@ import { app, net } from 'electron'
 
 const run = promisify(execFile)
 const BUNDLE_ID = 'com.benbousquet.songstar'
-const DOWNLOADS = 'https://github.com/benbousquet/song-star/releases/download'
+const DOWNLOADS = 'https://github.com/benbousquet/open-karaoke/releases/download'
 
 /** One file of a release, as the release's own description lists it. */
 export interface UpdateFile {
@@ -37,7 +37,7 @@ export interface UpdateFile {
   size?: number
 }
 
-/** The app this copy is running from (`…/Songverse.app`), or null if it is not running from one. */
+/** The app this copy is running from (`…/Open Karaoke.app`), or null if it is not running from one. */
 export function runningBundle(exe: string = app.getPath('exe')): string | null {
   const bundle = path.resolve(exe, '..', '..', '..')
   return bundle.endsWith('.app') ? bundle : null

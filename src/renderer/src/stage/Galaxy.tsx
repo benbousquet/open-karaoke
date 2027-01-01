@@ -10,7 +10,7 @@ function seeded(seed: number): () => number {
   }
 }
 
-const NEBULA = ['rgba(118, 62, 230, 0.34)', 'rgba(40, 112, 255, 0.28)', 'rgba(255, 64, 150, 0.22)', 'rgba(32, 200, 224, 0.16)']
+const NEBULA = ['rgba(62, 139, 230, 0.34)', 'rgba(40, 112, 255, 0.28)', 'rgba(255, 64, 150, 0.22)', 'rgba(32, 200, 224, 0.16)']
 
 /** Space itself: a dark gradient with soft clouds of colour. Drawn once. */
 function paintNebula(width: number, height: number, seed = 41, clear = false): HTMLCanvasElement {
@@ -21,9 +21,9 @@ function paintNebula(width: number, height: number, seed = 41, clear = false): H
   // `clear` leaves out the dark of space: only the clouds, to drift over the first layer.
   if (!clear) {
     const sky = c.createLinearGradient(0, 0, width, height)
-    sky.addColorStop(0, '#04030d')
-    sky.addColorStop(0.55, '#0a0722')
-    sky.addColorStop(1, '#05030f')
+    sky.addColorStop(0, '#03070b')
+    sky.addColorStop(0.55, '#06111d')
+    sky.addColorStop(1, '#03080d')
     c.fillStyle = sky
     c.fillRect(0, 0, width, height)
   }
@@ -59,7 +59,7 @@ function paintSpiral(size: number): HTMLCanvasElement {
   const core = c.createRadialGradient(centre, centre, 0, centre, centre, reach * 0.42)
   core.addColorStop(0, 'rgba(255, 244, 214, 0.95)')
   core.addColorStop(0.12, 'rgba(255, 214, 150, 0.5)')
-  core.addColorStop(0.45, 'rgba(160, 110, 255, 0.16)')
+  core.addColorStop(0.45, 'rgba(117, 177, 248, 0.16)')
   core.addColorStop(1, 'rgba(0, 0, 0, 0)')
   c.fillStyle = core
   c.fillRect(0, 0, size, size)

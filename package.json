@@ -4,8 +4,8 @@
   "license": "MIT",
   "private": true,
   "description": "Home karaoke: turn any video into a scored sing-along.",
-  "homepage": "https://github.com/benbousquet/song-star",
-  "repository": "github:benbousquet/song-star",
+  "homepage": "https://github.com/benbousquet/open-karaoke",
+  "repository": "github:benbousquet/open-karaoke",
   "main": "./out/main/index.js",
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",

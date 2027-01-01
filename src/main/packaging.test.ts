@@ -52,7 +52,7 @@ describe('packaging', () => {
     // settings out from under them. The display name belongs in electron-builder.js.
     expect(packageJson.productName).toBeUndefined()
     expect(packageJson.name).toBe('utabako')
-    expect(loadConfig().productName).toBe('Songverse')
+    expect(loadConfig().productName).toBe('Open Karaoke')
     // The identity outlives the name: Windows finds the copy to upgrade by it, and macOS ties the microphone permission to it.
     expect(loadConfig().appId).toBe('com.benbousquet.songstar')
   })
@@ -128,7 +128,7 @@ describe('packaging', () => {
 
   it('looks for updates in the same place the releases are published', () => {
     const { publish } = loadConfig()
-    expect(publish).toEqual({ provider: 'github', owner: 'benbousquet', repo: 'song-star' })
+    expect(publish).toEqual({ provider: 'github', owner: 'benbousquet', repo: 'open-karaoke' })
     expect(read('src/main/updater.ts')).toContain(`https://github.com/${publish.owner}/${publish.repo}/releases/latest`)
     expect(packageJson.repository).toBe(`github:${publish.owner}/${publish.repo}`)
   })

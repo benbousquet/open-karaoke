@@ -114,7 +114,7 @@ def installed(monkeypatch):
 
 
 def test_downloader_uses_the_engine_the_app_lends_it(installed, monkeypatch, tmp_path):
-    electron = tmp_path / "Songverse Helper"
+    electron = tmp_path / "Open Karaoke Helper"
     electron.write_bytes(b"")
     monkeypatch.setenv("UTABAKO_NODE", str(electron))
     assert download.js_runtime_args() == ["--no-js-runtimes", "--js-runtimes", f"node:{electron}"]
@@ -124,7 +124,7 @@ def test_downloader_uses_the_engine_the_app_lends_it(installed, monkeypatch, tmp
 
 
 def test_what_is_installed_does_not_change_which_engine_the_app_uses(installed, monkeypatch, tmp_path):
-    electron = tmp_path / "Songverse.exe"
+    electron = tmp_path / "Open Karaoke.exe"
     electron.write_bytes(b"")
     monkeypatch.setenv("UTABAKO_NODE", str(electron))
     installed("deno", "node", "bun")

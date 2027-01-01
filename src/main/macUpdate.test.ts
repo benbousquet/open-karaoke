@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // files. The download itself and the swap are tried for real against a
 // release (see the README); these cover the decisions around them.
 const electron = vi.hoisted(() => ({
-  app: { getPath: vi.fn((name: string) => (name === 'exe' ? '/Applications/Songverse.app/Contents/MacOS/Songverse' : '/tmp')) },
+  app: { getPath: vi.fn((name: string) => (name === 'exe' ? '/Applications/Open Karaoke.app/Contents/MacOS/Open Karaoke' : '/tmp')) },
   net: { fetch: vi.fn() },
 }))
 const spawn = vi.hoisted(() => vi.fn(() => ({ unref: vi.fn() })))
@@ -30,7 +30,7 @@ describe('updating an unsigned Mac app', () => {
 
   describe('which copy is running', () => {
     it('finds the app from the program inside it', () => {
-      expect(runningBundle('/Applications/Songverse.app/Contents/MacOS/Songverse')).toBe(path.resolve('/Applications/Songverse.app'))
+      expect(runningBundle('/Applications/Open Karaoke.app/Contents/MacOS/Open Karaoke')).toBe(path.resolve('/Applications/Open Karaoke.app'))
     })
 
     it('knows when it is not running from an app at all', () => {
@@ -40,18 +40,18 @@ describe('updating an unsigned Mac app', () => {
 
   describe('whether the app can be replaced where it stands', () => {
     it('can, in a folder it is allowed to change', () => {
-      const bundle = path.join(folder, 'Songverse.app')
+      const bundle = path.join(folder, 'Open Karaoke.app')
       fs.mkdirSync(bundle)
       expect(canReplace(bundle)).toBe(true)
     })
 
     it('cannot when it was opened straight from the Downloads folder', () => {
       // macOS then runs a hidden, read-only copy somewhere else.
-      expect(canReplace('/private/var/folders/xy/T/AppTranslocation/1234-ABCD/d/Songverse.app')).toBe(false)
+      expect(canReplace('/private/var/folders/xy/T/AppTranslocation/1234-ABCD/d/Open Karaoke.app')).toBe(false)
     })
 
     it('cannot when it was opened from the disk image', () => {
-      expect(canReplace('/Volumes/Songverse 1.0.0/Songverse.app')).toBe(false)
+      expect(canReplace('/Volumes/Open Karaoke 1.0.0/Open Karaoke.app')).toBe(false)
     })
 
     it('cannot when the app is not there, or there is no app', () => {
@@ -62,15 +62,15 @@ describe('updating an unsigned Mac app', () => {
 
   describe('which file of the release to install', () => {
     const files = [
-      { url: 'Songverse-1.1.0-mac-x64.zip', sha512: 'x' },
-      { url: 'Songverse-1.1.0-mac-arm64.zip', sha512: 'a' },
-      { url: 'Songverse-1.1.0-mac-x64.dmg', sha512: 'x' },
-      { url: 'Songverse-1.1.0-mac-arm64.dmg', sha512: 'a' },
+      { url: 'Open-Karaoke-1.1.0-mac-x64.zip', sha512: 'x' },
+      { url: 'Open-Karaoke-1.1.0-mac-arm64.zip', sha512: 'a' },
+      { url: 'Open-Karaoke-1.1.0-mac-x64.dmg', sha512: 'x' },
+      { url: 'Open-Karaoke-1.1.0-mac-arm64.dmg', sha512: 'a' },
     ]
 
     it('takes the zip built for this Mac’s processor', () => {
-      expect(pickZip(files, 'arm64')?.url).toBe('Songverse-1.1.0-mac-arm64.zip')
-      expect(pickZip(files, 'x64')?.url).toBe('Songverse-1.1.0-mac-x64.zip')
+      expect(pickZip(files, 'arm64')?.url).toBe('Open-Karaoke-1.1.0-mac-arm64.zip')
+      expect(pickZip(files, 'x64')?.url).toBe('Open-Karaoke-1.1.0-mac-x64.zip')
     })
 
     it('finds nothing when the release has none for it', () => {
@@ -110,7 +110,7 @@ describe('updating an unsigned Mac app', () => {
   })
 
   describe('swapping the new copy in', () => {
-    const update = { bundle: '/Applications/Songverse.app', staged: '/Applications/.Songverse update/Songverse.app', program: 'Songverse' }
+    const update = { bundle: '/Applications/Open Karaoke.app', staged: '/Applications/.Open Karaoke update/Open Karaoke.app', program: 'Open Karaoke' }
     type Call = [string, string[], { detached: boolean; stdio: string }]
 
     it('hands over to a script that outlives the app', () => {
@@ -119,7 +119,7 @@ describe('updating an unsigned Mac app', () => {
       expect(program).toBe('/bin/sh')
       expect(options).toEqual({ detached: true, stdio: 'ignore' })
       // -c, the script, a name for it, then: this app's process, old copy, new copy, reopen, program name
-      expect(args.slice(3, 8)).toEqual([String(process.pid), update.bundle, update.staged, '1', 'Songverse'])
+      expect(args.slice(3, 8)).toEqual([String(process.pid), update.bundle, update.staged, '1', 'Open Karaoke'])
     })
 
     it('does not start the app again when installing on quit', () => {
@@ -130,7 +130,7 @@ describe('updating an unsigned Mac app', () => {
 
     it('never writes a path into the script itself', () => {
       // Paths can hold spaces and quotes. They are passed as arguments, which the shell does not interpret.
-      install({ bundle: `/Applications/Song's "Star".app`, staged: '/Applications/.x update/$(rm -rf ~).app', program: 'Songverse' }, true)
+      install({ bundle: `/Applications/Song's "Star".app`, staged: '/Applications/.x update/$(rm -rf ~).app', program: 'Open Karaoke' }, true)
       const [, args] = spawn.mock.calls[0] as unknown as Call
       const script = args[1]
       expect(script).not.toContain('Applications')

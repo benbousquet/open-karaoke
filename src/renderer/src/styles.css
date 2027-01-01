@@ -1,14 +1,14 @@
-/* Songverse's menus: the sidebar, library, queue and dialogs.
+/* Open Karaoke's menus: the sidebar, library, queue and dialogs.
    The singing screen has its own section further down. */
 
 :root {
-  --bg: #161618;
-  --sidebar: rgba(30, 30, 32, 0.8);
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --surface-3: #3a3a3c;
+  --bg: #111519;
+  --sidebar: rgba(23, 28, 34, 0.8);
+  --surface: #151a20;
+  --surface-2: #212832;
+  --surface-3: #2b3541;
   --hairline: rgba(255, 255, 255, 0.08);
-  --text: #f5f5f7;
+  --text: #f5f6f7;
   --text-2: #a1a1a6;
   --text-3: #75757a;
   --accent: #ff375f;
@@ -16,8 +16,8 @@
   --gold: #ffcf3a;
   --ok: #45e3c5;
   /* Older names still used by the singing screen. */
-  --ink: #161618;
-  --paper: #f5f5f7;
+  --ink: #111519;
+  --paper: #f5f6f7;
   --muted: #a1a1a6;
   --line: rgba(255, 255, 255, 0.08);
 
@@ -347,7 +347,7 @@ label {
 }
 .browser {
   flex: 1;
-  background: #0f0f0f;
+  background: #0b0d11;
 }
 
 /* ---------------------------------------------------------------- dialogs */
@@ -806,7 +806,7 @@ label {
   left: 50%;
   bottom: 22px;
   translate: -50% 0;
-  background: rgba(245, 245, 247, 0.96);
+  background: rgba(245, 246, 247, 0.96);
   color: var(--bg);
   font-weight: 600;
   padding: 9px 16px;
@@ -838,7 +838,7 @@ label {
 @media (prefers-reduced-transparency: reduce) {
   .rail,
   .panel {
-    background: #1e1e20;
+    background: #171c22;
     backdrop-filter: none;
   }
   .scrim {
@@ -886,7 +886,7 @@ label {
 .app::after {
   right: -22vmax;
   bottom: -30vmax;
-  background: radial-gradient(circle, #5a45ff, #1fb6ff 45%, transparent 66%);
+  background: radial-gradient(circle, #4ea1f6, #1fb6ff 45%, transparent 66%);
   animation-duration: 58s;
   animation-direction: alternate-reverse;
 }
@@ -897,18 +897,18 @@ label {
 }
 /* The content area becomes smoked glass so the light shows through it. */
 .main {
-  background: rgba(22, 22, 26, 0.74);
+  background: rgba(19, 21, 22, 0.74);
   box-shadow:
     inset 1px 0 0 rgba(255, 255, 255, 0.06),
     inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
 .rail,
 .panel {
-  background: linear-gradient(180deg, rgba(40, 38, 52, 0.62), rgba(22, 22, 28, 0.74));
+  background: linear-gradient(180deg, rgba(33, 39, 45, 0.62), rgba(19, 22, 24, 0.74));
 }
 
 .brand-mark {
-  background: linear-gradient(140deg, #ff5c7c, #ff2d6f 45%, #8a4bff);
+  background: linear-gradient(140deg, #ff5c7c, #ff2d6f 45%, #549ef6);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 6px 18px -4px rgba(255, 45, 111, 0.75);
@@ -937,7 +937,7 @@ label {
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .language button[aria-pressed='true'] {
-  background: linear-gradient(180deg, #54545c, #3a3a40);
+  background: linear-gradient(180deg, #414f61, #2d3743);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 1px 3px rgba(0, 0, 0, 0.5);
@@ -954,7 +954,7 @@ button.primary {
 }
 button.secondary,
 button.icon.tool {
-  background: linear-gradient(180deg, #46464e, #303036);
+  background: linear-gradient(180deg, #364252, #262e38);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 2px 6px rgba(0, 0, 0, 0.35);
@@ -965,7 +965,7 @@ button.icon.tool {
   }
   button.secondary:hover:not(:disabled),
   button.icon.tool:hover:not(:disabled) {
-    background: linear-gradient(180deg, #56565f, #3a3a41);
+    background: linear-gradient(180deg, #56565f, #2d3744);
   }
 }
 /* The big "Start singing" button has a slow glint crossing it. */
@@ -1041,7 +1041,7 @@ input:not([type='range']) {
     0 6px 14px -6px rgba(0, 0, 0, 0.9);
 }
 .cover.blank {
-  background: linear-gradient(140deg, #4b3fa8, #b03a7c);
+  background: linear-gradient(140deg, #3f73a8, #b03a7c);
   color: rgba(255, 255, 255, 0.85);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -1092,16 +1092,16 @@ input:not([type='range']) {
 .qr-card {
   border: 1px solid transparent;
   background:
-    linear-gradient(rgba(26, 26, 32, 0.92), rgba(26, 26, 32, 0.92)) padding-box,
-    linear-gradient(135deg, #ff2d6f, #8a4bff, #1fb6ff) border-box;
-  box-shadow: 0 10px 26px -14px rgba(138, 75, 255, 0.9);
+    linear-gradient(rgba(22, 25, 28, 0.92), rgba(22, 25, 28, 0.92)) padding-box,
+    linear-gradient(135deg, #ff2d6f, #549ef6, #1fb6ff) border-box;
+  box-shadow: 0 10px 26px -14px rgba(84, 158, 246, 0.9);
 }
 .qr-card img {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .dialog {
-  background: linear-gradient(180deg, #3a3a42, #2a2a30);
+  background: linear-gradient(180deg, #2e3844, #212832);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 0 0 1px rgba(255, 55, 95, 0.18),
@@ -1122,17 +1122,17 @@ input:not([type='range']) {
    brightest thing on screen. These rules come last and settle the final look. */
 
 :root {
-  --bg: #07051a;
+  --bg: #040d16;
   --surface: rgba(255, 255, 255, 0.06);
   --surface-2: rgba(255, 255, 255, 0.1);
   --surface-3: rgba(255, 255, 255, 0.16);
-  --hairline: rgba(210, 205, 255, 0.14);
-  --text: #f5f2ff;
-  --text-2: #b4aee0;
-  --text-3: #837db3;
+  --hairline: rgba(208, 230, 252, 0.14);
+  --text: #f3f8fe;
+  --text-2: #b0c7de;
+  --text-3: #7d98b3;
   --accent: #ffb81f;
   --accent-strong: #ffd66b;
-  --violet: #8f6bff;
+  --violet: #72b1f8;
   --body: -apple-system, 'SF Pro Text', 'Hiragino Sans', system-ui, sans-serif;
   --display: 'SF Pro Rounded', ui-rounded, 'Hiragino Maru Gothic ProN', -apple-system, system-ui, sans-serif;
 }
@@ -1143,17 +1143,19 @@ body {
 /* The sky: three clouds of colour, slowly breathing, and the star canvas over them. */
 .app {
   background:
-    radial-gradient(58% 52% at 82% 14%, rgba(124, 70, 235, 0.55) 0%, rgba(124, 70, 235, 0.26) 34%, rgba(124, 70, 235, 0.08) 60%, transparent 78%),
+    radial-gradient(58% 52% at 82% 14%, rgba(70, 146, 235, 0.55) 0%, rgba(70, 146, 235, 0.26) 34%, rgba(70, 146, 235, 0.08) 60%, transparent 78%),
     radial-gradient(52% 50% at 8% 92%, rgba(40, 118, 255, 0.42) 0%, rgba(40, 118, 255, 0.18) 38%, rgba(40, 118, 255, 0.05) 62%, transparent 80%),
-    radial-gradient(44% 40% at 58% 106%, rgba(255, 70, 150, 0.3) 0%, rgba(255, 70, 150, 0.1) 46%, transparent 76%),
-    linear-gradient(160deg, #0a0726, #05030f 70%);
+    radial-gradient(44% 40% at 58% 106%, rgba(80, 210, 225, 0.2) 0%, rgba(80, 210, 225, 0.07) 46%, transparent 76%),
+    /* The solstice sun, just under the horizon. */
+    radial-gradient(26% 20% at 74% 104%, rgba(255, 206, 110, 0.26) 0%, rgba(255, 190, 90, 0.08) 55%, transparent 100%),
+    linear-gradient(160deg, #061321, #03080d 70%);
 }
 .app::before {
   left: 46%;
   top: -34vmax;
   width: 80vmax;
   height: 80vmax;
-  background: radial-gradient(circle, rgba(150, 100, 255, 0.5), transparent 60%);
+  background: radial-gradient(circle, rgba(108, 172, 247, 0.5), transparent 60%);
   filter: blur(60px);
   opacity: 0.55;
   animation: breathe-sky 22s ease-in-out infinite alternate;
@@ -1179,32 +1181,32 @@ body {
 /* Glass: see-through, blurred, with a lit upper edge and a hairline all round. */
 .rail,
 .panel {
-  background: linear-gradient(180deg, rgba(44, 34, 96, 0.5), rgba(14, 10, 40, 0.58));
+  background: linear-gradient(180deg, rgba(29, 55, 83, 0.5), rgba(9, 21, 34, 0.58));
   backdrop-filter: blur(26px) saturate(170%);
   border-color: var(--hairline);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .main {
-  background: rgba(8, 6, 26, 0.34);
+  background: rgba(5, 14, 22, 0.34);
   box-shadow: none;
 }
 
 /* The mark is a gold galaxy on a tile of night sky, as on the app icon. */
 .brand-mark {
-  background: linear-gradient(140deg, #3a2390, #1a0f4a 55%, #0b0626);
-  color: #ffd45c;
+  background: linear-gradient(140deg, #235790, #0d2540 55%, #051321);
+  color: #eaf6ff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 0 0 1px rgba(190, 170, 255, 0.22),
-    0 6px 20px -4px rgba(143, 107, 255, 0.75);
+    inset 0 0 0 1px rgba(174, 210, 251, 0.22),
+    0 6px 20px -4px rgba(114, 177, 248, 0.75);
   animation-name: breathe-gold;
 }
 @keyframes breathe-gold {
   50% {
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      inset 0 0 0 1px rgba(190, 170, 255, 0.22),
-      0 8px 30px -2px rgba(143, 107, 255, 1);
+      inset 0 0 0 1px rgba(174, 210, 251, 0.22),
+      0 8px 30px -2px rgba(114, 177, 248, 1);
   }
 }
 .brand-name {
@@ -1220,7 +1222,7 @@ body {
   color: var(--accent-strong);
 }
 .rail-link[aria-current='page'] {
-  background: linear-gradient(90deg, rgba(255, 184, 31, 0.24), rgba(143, 107, 255, 0.16));
+  background: linear-gradient(90deg, rgba(255, 184, 31, 0.24), rgba(114, 177, 248, 0.16));
   box-shadow:
     inset 3px 0 0 var(--accent),
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
@@ -1251,7 +1253,7 @@ button.icon.tool {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
   backdrop-filter: blur(10px);
 }
 button.danger {
@@ -1271,7 +1273,7 @@ button.danger {
   outline-color: var(--accent-strong);
 }
 input:not([type='range']) {
-  background: rgba(4, 2, 18, 0.5);
+  background: rgba(2, 8, 15, 0.5);
   border-color: var(--hairline);
 }
 input:not([type='range']):focus {
@@ -1292,7 +1294,7 @@ input[type='range'] {
 }
 .library-head h1 {
   font-size: 30px;
-  background: linear-gradient(95deg, #fff 20%, #d9ccff 60%, #ffe7a8);
+  background: linear-gradient(95deg, #fff 20%, #cfe4fc 60%, #ffe7a8);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -1308,7 +1310,7 @@ input[type='range'] {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.1),
+    inset 0 0 0 1px rgba(208, 230, 252, 0.1),
     0 10px 24px -16px rgba(0, 0, 0, 0.9);
   backdrop-filter: blur(14px);
 }
@@ -1326,7 +1328,7 @@ input[type='range'] {
   border-radius: 9px;
 }
 .cover.blank {
-  background: linear-gradient(140deg, #3b2fa0, #8f6bff 55%, #ff7ab0);
+  background: linear-gradient(140deg, #2f67a0, #72b1f8 55%, #ff7ab0);
 }
 @media (hover: hover) and (pointer: fine) {
   .song:hover {
@@ -1334,27 +1336,27 @@ input[type='range'] {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 0 0 1px rgba(190, 170, 255, 0.5),
-      0 16px 34px -16px rgba(143, 107, 255, 0.95);
+      inset 0 0 0 1px rgba(174, 210, 251, 0.5),
+      0 16px 34px -16px rgba(114, 177, 248, 0.95);
   }
   .song:hover + .song {
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      inset 0 0 0 1px rgba(210, 205, 255, 0.1),
+      inset 0 0 0 1px rgba(208, 230, 252, 0.1),
       0 10px 24px -16px rgba(0, 0, 0, 0.9);
   }
 }
 .bar {
-  background: rgba(4, 2, 18, 0.55);
+  background: rgba(2, 8, 15, 0.55);
 }
 .bar-fill {
-  background: linear-gradient(90deg, #8f6bff, #ffb81f, #8f6bff);
+  background: linear-gradient(90deg, #72b1f8, #ffb81f, #72b1f8);
   background-size: 200% 100%;
   box-shadow: 0 0 10px rgba(255, 184, 31, 0.7);
 }
 .empty-mark {
   opacity: 0.35;
-  background: linear-gradient(180deg, #ffe7a8, #8f6bff);
+  background: linear-gradient(180deg, #ffe7a8, #72b1f8);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1364,7 +1366,7 @@ input[type='range'] {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.08);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.08);
   border-radius: 12px;
 }
 .queue-title {
@@ -1377,24 +1379,24 @@ input[type='range'] {
 .qr-card {
   border-radius: 14px;
   background:
-    linear-gradient(rgba(12, 8, 36, 0.86), rgba(12, 8, 36, 0.86)) padding-box,
-    linear-gradient(135deg, #ffd66b, #8f6bff 55%, #3aa0ff) border-box;
-  box-shadow: 0 12px 30px -16px rgba(143, 107, 255, 0.95);
+    linear-gradient(rgba(7, 19, 31, 0.86), rgba(7, 19, 31, 0.86)) padding-box,
+    linear-gradient(135deg, #ffd66b, #72b1f8 55%, #3aa0ff) border-box;
+  box-shadow: 0 12px 30px -16px rgba(114, 177, 248, 0.95);
 }
 
 .scrim {
-  background: rgba(4, 2, 16, 0.55);
+  background: rgba(2, 8, 14, 0.55);
   backdrop-filter: blur(10px);
 }
 .dialog {
-  background: linear-gradient(180deg, rgba(58, 46, 120, 0.82), rgba(20, 14, 54, 0.88));
+  background: linear-gradient(180deg, rgba(46, 82, 120, 0.82), rgba(12, 29, 46, 0.88));
   backdrop-filter: blur(30px) saturate(160%);
-  border: 1px solid rgba(210, 205, 255, 0.2);
+  border: 1px solid rgba(208, 230, 252, 0.2);
   border-radius: 18px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 30px 90px rgba(0, 0, 0, 0.65),
-    0 0 90px -24px rgba(143, 107, 255, 0.8);
+    0 0 90px -24px rgba(114, 177, 248, 0.8);
 }
 .dialog-section {
   border-top-color: var(--hairline);
@@ -1413,7 +1415,7 @@ input[type='range'] {
   border-bottom-color: var(--hairline);
 }
 .address {
-  background: rgba(4, 2, 18, 0.5);
+  background: rgba(2, 8, 15, 0.5);
 }
 
 /* ---- no shadows
@@ -1458,12 +1460,12 @@ button.secondary,
 button.icon.tool {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.14);
 }
 .rail-link[aria-current='page'] {
   box-shadow:
     inset 3px 0 0 var(--accent),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
 }
 .song,
 .job,
@@ -1472,7 +1474,7 @@ button.icon.tool {
 .queue-item {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
 }
 @media (hover: hover) and (pointer: fine) {
   .song:hover {
@@ -1484,7 +1486,7 @@ button.icon.tool {
   .song:hover + .song {
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.16),
-      inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+      inset 0 0 0 1px rgba(208, 230, 252, 0.12);
   }
 }
 .dialog {
@@ -1504,7 +1506,7 @@ button.icon.tool {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
   backdrop-filter: blur(14px);
 }
 .setting-text {
@@ -1614,7 +1616,7 @@ button.icon.tool {
 .empty-mark svg {
   width: 56px;
   height: 56px;
-  color: #c9b8ff;
+  color: #bcdafb;
 }
 @media (prefers-reduced-motion: reduce) {
   .brand-mark svg {
@@ -1743,7 +1745,7 @@ button.icon.tool {
   font-size: 11px;
   line-height: 18px;
   color: var(--text-2);
-  background: rgba(210, 205, 255, 0.1);
+  background: rgba(208, 230, 252, 0.1);
 }
 
 /* A gold button that cannot be pressed yet becomes plain glass, not dull gold. */
@@ -1751,7 +1753,7 @@ button.primary:disabled {
   opacity: 1;
   color: var(--text-3);
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.12);
 }
 button.big.primary:disabled::after {
   display: none;
@@ -1781,11 +1783,11 @@ button.big.primary:disabled::after {
 .queue::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 99px;
-  background: rgba(210, 205, 255, 0.22) padding-box;
+  background: rgba(208, 230, 252, 0.22) padding-box;
 }
 .library::-webkit-scrollbar-thumb:hover,
 .queue::-webkit-scrollbar-thumb:hover {
-  background: rgba(210, 205, 255, 0.4) padding-box;
+  background: rgba(208, 230, 252, 0.4) padding-box;
 }
 ::selection {
   background: rgba(255, 184, 31, 0.35);
@@ -1810,8 +1812,8 @@ button.big.primary:disabled::after {
 /* ---------------------------------------------------------------- stage */
 
 .stage {
-  --panel: rgba(24, 24, 26, 0.8);
-  --outline: #0c0c0e;
+  --panel: rgba(18, 22, 28, 0.8);
+  --outline: #0a0c0e;
   --dim: #a1a1a6;
   --wipe: #ff375f;
   --gold: #ffcf3a;
@@ -1821,7 +1823,7 @@ button.big.primary:disabled::after {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: #050506;
+  background: #040505;
   overflow: hidden;
 }
 .stage.controls-hidden {
@@ -1836,10 +1838,10 @@ button.big.primary:disabled::after {
 }
 .backdrop.plain {
   background:
-    radial-gradient(58% 52% at 82% 14%, rgba(124, 70, 235, 0.6) 0%, rgba(124, 70, 235, 0.24) 38%, transparent 76%),
+    radial-gradient(58% 52% at 82% 14%, rgba(70, 146, 235, 0.6) 0%, rgba(70, 146, 235, 0.24) 38%, transparent 76%),
     radial-gradient(52% 50% at 8% 92%, rgba(40, 118, 255, 0.45) 0%, rgba(40, 118, 255, 0.16) 42%, transparent 78%),
     radial-gradient(44% 40% at 58% 106%, rgba(255, 70, 150, 0.3) 0%, transparent 74%),
-    linear-gradient(160deg, #0a0726, #05030f 70%);
+    linear-gradient(160deg, #061321, #03080d 70%);
   background-size: cover;
   background-position: center;
 }
@@ -1867,12 +1869,12 @@ button.big.primary:disabled::after {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(44, 34, 110, 0.84), rgba(10, 7, 34, 0.86));
+  background: linear-gradient(180deg, rgba(29, 61, 95, 0.84), rgba(6, 17, 29, 0.86));
   border-bottom: 2px solid transparent;
-  border-image: linear-gradient(90deg, #8f6bff, #ffd66b 50%, #8f6bff) 1;
+  border-image: linear-gradient(90deg, #72b1f8, #ffd66b 50%, #72b1f8) 1;
   box-shadow:
     0 10px 40px rgba(0, 0, 0, 0.5),
-    0 4px 30px -8px rgba(138, 75, 255, 0.55);
+    0 4px 30px -8px rgba(84, 158, 246, 0.55);
   backdrop-filter: blur(10px) saturate(150%);
 }
 .panel-strip {
@@ -1913,7 +1915,7 @@ button.big.primary:disabled::after {
   font-weight: 600;
 }
 .strip-singer {
-  color: #1c1c1e;
+  color: #151a20;
   background: linear-gradient(180deg, #ffe680, #ffb81f);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.6),
@@ -2075,7 +2077,7 @@ button.big.primary:disabled::after {
   margin-top: 14px;
   font-size: 17px;
   font-weight: 700;
-  color: #1c1c1e;
+  color: #151a20;
   background: linear-gradient(180deg, #ffe680, #ffb81f);
   box-shadow: 0 6px 20px -6px rgba(255, 190, 40, 0.9);
   border-radius: 4px;
@@ -2382,7 +2384,7 @@ button.big.primary:disabled::after {
   padding: 6px 6px 4px;
   border-radius: 10px;
   background: #fff;
-  color: #1c1c1e;
+  color: #151a20;
   font: 700 10px var(--lyric-face);
   transition: translate 300ms var(--ease-out);
 }
@@ -2426,7 +2428,7 @@ button.big.primary:disabled::after {
 .progress-fill {
   height: 100%;
   width: 0;
-  background: linear-gradient(90deg, #8a4bff, #ff2d6f, #ffcf3a);
+  background: linear-gradient(90deg, #549ef6, #ff2d6f, #ffcf3a);
   box-shadow: 0 0 10px rgba(255, 60, 110, 0.9);
 }
 .controls {
@@ -2487,7 +2489,7 @@ button.icon.round {
   padding: 10px 20px;
   border-radius: 99px;
   background: var(--panel);
-  border: 1px solid rgba(210, 205, 255, 0.2);
+  border: 1px solid rgba(208, 230, 252, 0.2);
   font: 700 18px var(--lyric-face);
 }
 .mic-meter {
@@ -2531,7 +2533,7 @@ button.icon.round {
   padding: 44px 6% 26px;
   cursor: default;
   overflow: hidden;
-  background: #04030d;
+  background: #03070b;
   font-family: var(--lyric-face);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
 }
@@ -2590,7 +2592,7 @@ button.icon.round {
 .report-singer {
   font-size: 18px;
   font-weight: 800;
-  color: #1c1c1e;
+  color: #151a20;
   background: var(--gold);
   border-radius: 4px;
   padding: 1px 12px;
@@ -2657,7 +2659,7 @@ button.icon.round {
 .backdrop-spot {
   background:
     radial-gradient(90% 40% at 50% 104%, rgba(255, 170, 80, 0.35), transparent 70%),
-    linear-gradient(180deg, #07060b, #17121c 60%, #241a1f);
+    linear-gradient(180deg, #050709, #0f1318 60%, #241a1f);
 }
 .backdrop-spot i {
   position: absolute;
@@ -2701,7 +2703,7 @@ button.icon.round {
 
 /* Neon: a glowing grid rushing toward you under a striped sun. */
 .backdrop-neon {
-  background: linear-gradient(180deg, #0b0320 0%, #2a0a52 46%, #ff3d8b 58%, #12042b 58.2%, #05010f 100%);
+  background: linear-gradient(180deg, #030e1c 0%, #092447 46%, #ff3d8b 58%, #031325 58.2%, #01060d 100%);
 }
 .backdrop-neon .sun {
   position: absolute;
@@ -2750,7 +2752,7 @@ button.icon.round {
     radial-gradient(1.5px 1.5px at 52% 31%, #fff, transparent), radial-gradient(1px 1px at 71% 14%, #fff, transparent),
     radial-gradient(1px 1px at 86% 37%, #fff, transparent), radial-gradient(1.5px 1.5px at 93% 8%, #fff, transparent),
     radial-gradient(1px 1px at 22% 44%, #fff, transparent), radial-gradient(1px 1px at 64% 48%, #fff, transparent),
-    linear-gradient(180deg, #03061a, #0a1238 55%, #241743);
+    linear-gradient(180deg, #030d16, #091e30 55%, #14253a);
 }
 .style-spotlight .report-rays,
 .style-neon .report-rays,
@@ -2787,7 +2789,7 @@ button.icon.round {
   border-radius: 50%;
 }
 .swatch-galaxy::before {
-  background: radial-gradient(circle, #fff4d6, #7a3ee6 60%, #0a0722);
+  background: radial-gradient(circle, #fff4d6, #3e8ae6 60%, #06111d);
 }
 .swatch-spotlight::before {
   background: conic-gradient(from 150deg at 50% 0, #fff4d6 0 60deg, #241a1f 60deg);
@@ -2796,7 +2798,7 @@ button.icon.round {
   background: linear-gradient(180deg, #ffe45c, #ff2d9a 55%, #19e6ff 55%);
 }
 .swatch-fireworks::before {
-  background: radial-gradient(circle, #fff 0 18%, #ffcf3a 18% 42%, #ff3b4e 42% 70%, #0a1238 70%);
+  background: radial-gradient(circle, #fff 0 18%, #ffcf3a 18% 42%, #ff3b4e 42% 70%, #091e30 70%);
 }
 .swatch[aria-pressed='true'] {
   background-color: rgba(255, 255, 255, 0.28);
@@ -2969,10 +2971,10 @@ button.icon.round {
   transform-style: preserve-3d;
   transform-origin: 50% 52%;
   /* Unlocked digits are brushed steel; they turn gold as they lock. */
-  --top: #f4f4f7;
+  --top: #f4f6f7;
   --mid: #b4b4be;
   --low: #74747f;
-  --side: #34343b;
+  --side: #29323d;
 }
 .digit.small {
   font-size: 0.46em;
@@ -3147,7 +3149,7 @@ button.icon.round {
   stroke-width: 1;
 }
 .radar-edge {
-  fill: rgba(18, 14, 44, 0.55);
+  fill: rgba(12, 25, 38, 0.55);
   stroke: rgba(255, 255, 255, 0.55);
   stroke-width: 1.5;
 }
@@ -3220,7 +3222,7 @@ button.icon.round {
   backdrop-filter: blur(14px) saturate(160%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.14),
+    inset 0 0 0 1px rgba(208, 230, 252, 0.14),
     inset 0 -3px 0 var(--tone);
   color: var(--tone);
 }
@@ -3265,7 +3267,7 @@ button.icon.round {
   background: var(--gold);
 }
 .sections-bars i.weak {
-  background: #48484a;
+  background: #364151;
 }
 /* The "next up" button doubles as the countdown: a lighter band sweeps across it. */
 .next-up {
@@ -3416,9 +3418,9 @@ button.icon.round {
   background: currentColor;
 }
 .tag.new {
-  background: rgba(143, 107, 255, 0.2);
-  color: #cdbdff;
-  box-shadow: inset 0 0 0 1px rgba(170, 145, 255, 0.4);
+  background: rgba(114, 177, 248, 0.2);
+  color: #c0dcfc;
+  box-shadow: inset 0 0 0 1px rgba(150, 197, 250, 0.4);
 }
 .song-meta {
   align-items: center;
@@ -3434,7 +3436,7 @@ button.icon.round {
   text-overflow: ellipsis;
 }
 .song.new {
-  background: linear-gradient(180deg, rgba(160, 135, 255, 0.1), rgba(255, 255, 255, 0.025));
+  background: linear-gradient(180deg, rgba(141, 192, 249, 0.1), rgba(255, 255, 255, 0.025));
 }
 .cover.wide {
   width: 88px;
@@ -3495,7 +3497,7 @@ button.icon.round {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   backdrop-filter: blur(14px);
   transition:
     transform 160ms var(--ease-out),
@@ -3506,7 +3508,7 @@ button.icon.round {
   aspect-ratio: 16 / 9;
   border-radius: 9px;
   overflow: hidden;
-  background: linear-gradient(140deg, #3b2fa0, #8f6bff 55%, #ff7ab0);
+  background: linear-gradient(140deg, #2f67a0, #72b1f8 55%, #ff7ab0);
 }
 .card-art img {
   width: 100%;
@@ -3520,7 +3522,7 @@ button.icon.round {
   bottom: 6px;
   padding: 1px 6px;
   border-radius: 6px;
-  background: rgba(6, 4, 20, 0.78);
+  background: rgba(3, 10, 17, 0.78);
   font: 600 11px var(--body);
   font-variant-numeric: tabular-nums;
 }
@@ -3547,7 +3549,7 @@ button.icon.round {
     transform: translateY(-2px);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 0 0 1px rgba(190, 170, 255, 0.5);
+      inset 0 0 0 1px rgba(174, 210, 251, 0.5);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3589,8 +3591,8 @@ button.icon.round {
   display: flex;
   padding: 3px;
   border-radius: 99px;
-  background: rgba(6, 4, 22, 0.55);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.18);
+  background: rgba(3, 11, 19, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.18);
   position: relative;
   z-index: 4;
 }
@@ -3666,8 +3668,8 @@ button.icon.round {
 .mic-list {
   display: grid;
   border-radius: 11px;
-  background: rgba(4, 2, 18, 0.42);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  background: rgba(2, 8, 15, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   overflow: hidden;
 }
 .mic-list:empty {
@@ -3680,7 +3682,7 @@ button.icon.round {
   font-size: 13.5px;
 }
 .mic-picker .mic-list label + label {
-  box-shadow: inset 0 1px 0 rgba(210, 205, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(208, 230, 252, 0.09);
 }
 .mic-picker .mic-list label:has(input:checked) {
   background: linear-gradient(90deg, rgba(255, 184, 31, 0.13), rgba(255, 184, 31, 0.02) 70%);
@@ -3696,7 +3698,7 @@ button.icon.round {
   height: 18px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.4);
+  box-shadow: inset 0 0 0 1.5px rgba(208, 230, 252, 0.4);
   display: grid;
   place-items: center;
   transition:
@@ -3748,7 +3750,7 @@ button.icon.round {
   padding: 11px 10px;
   border-bottom: 0;
   border-radius: 12px;
-  background: linear-gradient(90deg, rgba(255, 184, 31, 0.22), rgba(143, 107, 255, 0.14));
+  background: linear-gradient(90deg, rgba(255, 184, 31, 0.22), rgba(114, 177, 248, 0.14));
   box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.36);
 }
 .board-list li.top b {
@@ -3837,10 +3839,10 @@ button.icon.round {
   gap: 12px;
   padding: 16px 22px 18px;
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(42, 36, 96, 0.95), rgba(22, 18, 58, 0.96));
+  background: linear-gradient(180deg, rgba(31, 56, 83, 0.95), rgba(15, 32, 50, 0.96));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.11);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.11);
   animation: arrive 460ms var(--ease-out) both;
 }
 .voice > :nth-child(2) {
@@ -4053,7 +4055,7 @@ button.icon.round {
   justify-content: flex-start;
   gap: 2px;
   padding-left: 16px;
-  box-shadow: inset 1px 0 0 rgba(210, 205, 255, 0.14);
+  box-shadow: inset 1px 0 0 rgba(208, 230, 252, 0.14);
 }
 .voice-facts.across div:first-child {
   padding-left: 0;
@@ -4071,7 +4073,7 @@ button.icon.round {
   height: 6px;
   border-radius: 3px;
   background:
-    linear-gradient(90deg, #8f6bff, #ffcf3a) left / calc(var(--at) * 100%) 100% no-repeat,
+    linear-gradient(90deg, #72b1f8, #ffcf3a) left / calc(var(--at) * 100%) 100% no-repeat,
     rgba(255, 255, 255, 0.14);
 }
 .signal.good {
@@ -4118,7 +4120,7 @@ button.icon.round {
   position: relative;
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, rgba(143, 107, 255, 0.55), rgba(255, 255, 255, 0.16) 50%, rgba(255, 207, 58, 0.6));
+  background: linear-gradient(90deg, rgba(114, 177, 248, 0.55), rgba(255, 255, 255, 0.16) 50%, rgba(255, 207, 58, 0.6));
 }
 /* A notch at the middle, where a voice is neither one nor the other. */
 .tone-track::before {
@@ -4189,12 +4191,12 @@ button.icon.round {
 .pitch-spread i {
   flex: 1;
   border-radius: 5px 5px 0 0;
-  background: rgba(143, 107, 255, 0.5);
+  background: rgba(114, 177, 248, 0.5);
   transform-origin: bottom;
   animation: bar-grow 500ms calc(200ms + var(--bar) * 40ms) var(--ease-out) both;
 }
 .pitch-spread i.near {
-  background: rgba(190, 170, 255, 0.78);
+  background: rgba(174, 210, 251, 0.78);
 }
 .pitch-spread i.on {
   background: linear-gradient(180deg, #ffe58a, #ffb01f);
@@ -4217,7 +4219,7 @@ button.icon.round {
   padding: 0 7px;
   border-radius: 99px;
   font: 700 11px/16px var(--body);
-  color: #1b1640;
+  color: #132537;
   background: #fff;
   white-space: nowrap;
 }
@@ -4225,7 +4227,7 @@ button.icon.round {
 /* ---- what to take away */
 .voice-notes {
   gap: 14px;
-  background: linear-gradient(180deg, rgba(74, 56, 104, 0.95), rgba(34, 24, 66, 0.96));
+  background: linear-gradient(180deg, rgba(56, 78, 104, 0.95), rgba(21, 38, 57, 0.96));
   box-shadow:
     inset 0 1px 0 rgba(255, 226, 150, 0.3),
     inset 0 0 0 1px rgba(255, 207, 58, 0.24);
@@ -4267,8 +4269,8 @@ button.icon.round {
   place-items: center;
   font-weight: 800;
   font-size: 14px;
-  color: #cfc2ff;
-  background: rgba(160, 135, 255, 0.2);
+  color: #c5dffc;
+  background: rgba(141, 192, 249, 0.2);
 }
 .voice-notes li.good > span {
   color: #ffd766;
@@ -4404,8 +4406,8 @@ button.icon.round {
   display: flex;
   padding: 3px;
   border-radius: 99px;
-  background: rgba(6, 4, 22, 0.55);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.18);
+  background: rgba(3, 11, 19, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.18);
 }
 .pitch-hint span {
   min-width: 4.6em;
@@ -4448,7 +4450,7 @@ button.icon.round {
     linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.04));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 0 1px color-mix(in srgb, var(--tone) 42%, rgba(210, 205, 255, 0.14));
+    inset 0 0 0 1px color-mix(in srgb, var(--tone) 42%, rgba(208, 230, 252, 0.14));
 }
 .technique-tiles li svg {
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--tone) 85%, transparent));
@@ -4459,14 +4461,14 @@ button.icon.round {
 }
 .technique-tiles li span {
   font-size: 12.5px;
-  color: color-mix(in srgb, var(--tone) 30%, #dcd9f5);
+  color: color-mix(in srgb, var(--tone) 30%, #dae7f4);
 }
 .technique-tiles li.none {
-  color: #77738f;
+  color: #73818f;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.1);
 }
 .technique-tiles li.none svg {
   filter: none;
@@ -4476,7 +4478,7 @@ button.icon.round {
   text-shadow: none;
 }
 .technique-tiles li.none span {
-  color: #8d89a6;
+  color: #8997a6;
 }
 /* A glint crosses each lit tile once, after its number has counted up. */
 .report.revealed .technique-tiles li.earned::after {
@@ -4502,7 +4504,7 @@ button.icon.round {
 /* A second row inside a settings card, set off from what is above it by a hairline. */
 .setting-row.split {
   padding-top: 14px;
-  box-shadow: inset 0 1px 0 rgba(210, 205, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(208, 230, 252, 0.1);
 }
 .setting-row.split .setting-text {
   flex: 1;
@@ -4531,7 +4533,7 @@ button.icon.round {
   overflow: hidden;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
 }
 .strip-stats {
   gap: 8px;
@@ -4548,7 +4550,7 @@ button.icon.round {
   font-size: 13px;
   font-weight: 600;
   line-height: 1;
-  color: #a9a5c6;
+  color: #a7b5c4;
   text-box: trim-both cap alphabetic;
 }
 .stat-name {
@@ -4566,16 +4568,16 @@ button.icon.round {
   font-variant-numeric: tabular-nums;
   text-box: trim-both cap alphabetic;
   color: #fff;
-  background: rgba(4, 2, 18, 0.42);
+  background: rgba(2, 8, 15, 0.42);
 }
 .chip[data-lit='false'] {
-  color: #77738f;
+  color: #73818f;
 }
 .chip[data-lit='false'] .chip-name {
-  color: #8d89a6;
+  color: #8997a6;
 }
 .chip[data-lit='false'] b {
-  color: #77738f;
+  color: #73818f;
 }
 .chip[data-lit='true'] {
   background: color-mix(in srgb, var(--tone) 15%, rgba(255, 255, 255, 0.05));
@@ -4584,10 +4586,10 @@ button.icon.round {
     0 0 16px -5px var(--tone);
 }
 .chip[data-lit='true'] .chip-name {
-  color: #f1eeff;
+  color: #eff6fe;
 }
 .chip[data-lit='true'] b {
-  background: color-mix(in srgb, var(--tone) 30%, rgba(4, 2, 18, 0.5));
+  background: color-mix(in srgb, var(--tone) 30%, rgba(2, 8, 15, 0.5));
 }
 /* With the names hidden on narrow windows, the icon sits closer to its count. */
 @media (max-width: 1250px) {
@@ -4619,13 +4621,13 @@ button.icon.round {
 }
 .sections-bars i {
   border-radius: 4px 4px 0 0;
-  background: rgba(170, 150, 255, 0.62);
+  background: rgba(155, 201, 250, 0.62);
 }
 .sections-bars i.strong {
   background: linear-gradient(180deg, #ffe58a, #ffb01f);
 }
 .sections-bars i.weak {
-  background: rgba(143, 107, 255, 0.3);
+  background: rgba(114, 177, 248, 0.3);
 }
 
 /* ---------------------------------------------------------------- singing screen, another pass */
@@ -4641,18 +4643,18 @@ button.icon.round {
 /* ---- the control bar: one family of capsules, in the sky's colours */
 .stage-bottom {
   padding: 0 22px 14px;
-  background: linear-gradient(180deg, transparent, rgba(7, 5, 26, 0.94) 46%);
+  background: linear-gradient(180deg, transparent, rgba(4, 13, 22, 0.94) 46%);
 }
 .progress {
   height: 4px;
   margin-bottom: 12px;
   border-radius: 2px;
-  background: rgba(210, 205, 255, 0.16);
+  background: rgba(208, 230, 252, 0.16);
 }
 .progress-fill {
   position: relative;
   border-radius: 2px;
-  background: linear-gradient(90deg, #8f6bff, #ff7fb0 60%, #ffcf3a);
+  background: linear-gradient(90deg, #72b1f8, #ff7fb0 60%, #ffcf3a);
   box-shadow: 0 0 10px rgba(255, 150, 120, 0.7);
 }
 /* A bead on the end of the line, where the song has got to. */
@@ -4686,7 +4688,7 @@ button.icon.round {
 .controls .clock {
   margin-left: 8px;
   font: 600 19px/1 var(--digit-face);
-  color: #d5d1ee;
+  color: #d2dfed;
   text-box: trim-both cap alphabetic;
 }
 .key-control,
@@ -4700,9 +4702,9 @@ button.icon.round {
   border-radius: 99px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #b9b5d6;
+  color: #b7c5d4;
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   white-space: nowrap;
 }
 .key-control {
@@ -4724,7 +4726,7 @@ button.icon.round {
   width: 96px;
 }
 .mic-level {
-  color: #8d89a6;
+  color: #8997a6;
 }
 .mic-level svg {
   width: 14px;
@@ -4734,7 +4736,7 @@ button.icon.round {
   width: 52px;
   height: 6px;
   border-radius: 3px;
-  background: rgba(210, 205, 255, 0.2);
+  background: rgba(208, 230, 252, 0.2);
 }
 .mic-meter div {
   border-radius: 3px;
@@ -4752,9 +4754,9 @@ button.icon.round {
   border: 0;
   border-radius: 99px;
   font: 700 17px/1 var(--lyric-face);
-  color: #cfcbea;
-  background: rgba(10, 7, 34, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.2);
+  color: #cddae8;
+  background: rgba(6, 17, 29, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.2);
 }
 .interlude[hidden] {
   display: none;
@@ -4785,7 +4787,7 @@ button.icon.round {
   padding: 14px 26px 14px 20px;
   border-radius: 99px;
   color: #ffe58a;
-  background: rgba(10, 7, 34, 0.78);
+  background: rgba(6, 17, 29, 0.78);
   box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.4);
   animation: arrive 220ms var(--ease-out) both;
 }
@@ -4798,7 +4800,7 @@ button.icon.round {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--dim);
-  box-shadow: inset 1px 0 0 rgba(210, 205, 255, 0.22);
+  box-shadow: inset 1px 0 0 rgba(208, 230, 252, 0.22);
 }
 /* The lyrics step back while paused, so the sign is what is read. */
 .stage.phase-paused .lyrics,
@@ -4902,7 +4904,7 @@ button.icon.round {
 .rail-link[aria-current='page'] {
   color: #fff;
   background: rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.14);
 }
 /* Sidebar links do not shrink when pressed; they dim for a moment instead. */
 .rail-link:active:not(:disabled) {
@@ -4957,7 +4959,7 @@ button.icon.round {
 .progress-track {
   height: 4px;
   border-radius: 2px;
-  background: rgba(210, 205, 255, 0.16);
+  background: rgba(208, 230, 252, 0.16);
   transition: height 140ms var(--ease-out);
 }
 .progress-track .progress-fill {
@@ -4983,9 +4985,9 @@ button.icon.round {
   height: 38px;
   padding: 0;
   border-radius: 50%;
-  color: #e4e0fb;
+  color: #e1edfa;
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.12);
   transition:
     background-color 140ms var(--ease-out),
     color 140ms var(--ease-out);
@@ -5035,7 +5037,7 @@ button.icon.round {
   padding: 16px 0 13px;
   border-radius: 26px;
   color: #ffe58a;
-  background: rgba(10, 7, 34, 0.72);
+  background: rgba(6, 17, 29, 0.72);
   box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.34);
   pointer-events: none;
   animation: skip-flash 720ms var(--ease-out) both;
@@ -5103,7 +5105,7 @@ button.icon.round {
   top: 0;
   bottom: 0;
   border-radius: 2px;
-  background: rgba(214, 206, 255, 0.3);
+  background: rgba(208, 230, 253, 0.3);
 }
 .progress-track .progress-fill {
   position: relative;
@@ -5208,7 +5210,7 @@ button.icon.round {
   margin: 0;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.4);
+  box-shadow: inset 0 0 0 1.5px rgba(208, 230, 252, 0.4);
   display: grid;
   place-items: center;
   transition:
@@ -5272,8 +5274,8 @@ button.icon.round {
 .settings .language {
   padding: 3px;
   border-radius: 11px;
-  background: rgba(4, 2, 18, 0.42);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  background: rgba(2, 8, 15, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
 }
 .settings .language button {
   border-radius: 8px;
@@ -5415,7 +5417,7 @@ button.icon.round {
 .songs-page .song .secondary,
 .songs-page .card .secondary {
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.14);
 }
 .songs-page .song .primary:focus-visible,
 .songs-page .card .primary:focus-visible {
@@ -5478,7 +5480,7 @@ button.icon.round {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(6, 4, 22, 0.72);
+  background: rgba(3, 11, 19, 0.72);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-app-region: drag;
   transition: opacity 200ms var(--ease-out);
@@ -5502,10 +5504,10 @@ button.icon.round {
   height: min(524px, 100%);
   overflow: hidden;
   border-radius: 22px;
-  background: linear-gradient(180deg, rgba(48, 40, 104, 0.96), rgba(22, 18, 58, 0.97));
+  background: linear-gradient(180deg, rgba(34, 61, 89, 0.96), rgba(15, 32, 50, 0.97));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+    inset 0 0 0 1px rgba(208, 230, 252, 0.14);
   -webkit-app-region: no-drag;
   animation: arrive 360ms var(--ease-out) both;
   transition: transform 200ms var(--ease-out);
@@ -5517,8 +5519,8 @@ button.icon.round {
   min-height: 0;
   overflow-y: auto;
   padding: 22px 12px;
-  background: rgba(4, 2, 18, 0.36);
-  box-shadow: inset -1px 0 0 rgba(210, 205, 255, 0.1);
+  background: rgba(2, 8, 15, 0.36);
+  box-shadow: inset -1px 0 0 rgba(208, 230, 252, 0.1);
 }
 .welcome-brand {
   display: flex;
@@ -5539,7 +5541,7 @@ button.icon.round {
 .welcome-rail li[data-tour] {
   margin-top: 8px;
   padding-top: 10px;
-  border-top: 1px solid rgba(210, 205, 255, 0.1);
+  border-top: 1px solid rgba(208, 230, 252, 0.1);
 }
 .welcome-rail button {
   display: flex;
@@ -5728,7 +5730,7 @@ button.icon.round {
   white-space: nowrap;
   color: var(--text);
   background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   transition: background-color 140ms var(--ease-out);
 }
 .welcome-languages button:hover {
@@ -5754,7 +5756,7 @@ button.icon.round {
 .welcome-singer .badge.unnamed {
   color: var(--text-3);
   background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 0 0 1.5px rgba(210, 205, 255, 0.28);
+  box-shadow: inset 0 0 0 1.5px rgba(208, 230, 252, 0.28);
 }
 .welcome-singer .badge.unnamed svg {
   width: 22px;
@@ -5783,7 +5785,7 @@ button.icon.round {
   white-space: normal;
   color: var(--text);
   background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   transition:
     background-color 140ms var(--ease-out),
     box-shadow 140ms var(--ease-out);
@@ -5814,7 +5816,7 @@ button.icon.round {
 .welcome-meter {
   height: 10px;
   border-radius: 5px;
-  background: rgba(210, 205, 255, 0.14);
+  background: rgba(208, 230, 252, 0.14);
   overflow: hidden;
 }
 .welcome-meter div {
@@ -5846,8 +5848,8 @@ button.icon.round {
   gap: 22px;
   padding: 18px;
   border-radius: 15px;
-  background: rgba(4, 2, 18, 0.42);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  background: rgba(2, 8, 15, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
 }
 .welcome-phone img,
 .welcome-phone .qr-placeholder {
@@ -5899,8 +5901,8 @@ button.icon.round {
   gap: 7px;
   padding: 12px;
   border-radius: 15px;
-  background: rgba(4, 2, 18, 0.46);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  background: rgba(2, 8, 15, 0.46);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   /* It is a picture of the app, not a part of it to click. */
   pointer-events: none;
   user-select: none;
@@ -5916,7 +5918,7 @@ button.icon.round {
   white-space: nowrap;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.12);
 }
 .demo-search svg {
   flex: none;
@@ -5978,7 +5980,7 @@ button.icon.round {
 /* The place in the queue: an outline until the song lands in it. */
 .demo-slot {
   background: none;
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.14);
   transition:
     background-color 260ms var(--ease-out),
     box-shadow 260ms var(--ease-out);
@@ -6009,7 +6011,7 @@ button.icon.round {
   height: 30px;
   border-radius: 6px;
   color: rgba(255, 255, 255, 0.85);
-  background: linear-gradient(135deg, #3b2f8f, #8f4bd1 60%, #ffb01f);
+  background: linear-gradient(135deg, #2f5e8f, #4b84d1 60%, #ffb01f);
 }
 .demo-cover svg {
   width: 13px;
@@ -6082,7 +6084,7 @@ button.icon.round {
 .demo-progress i {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(90deg, #ffe58a, #ffb01f) no-repeat left / 0% 100%, rgba(210, 205, 255, 0.16);
+  background: linear-gradient(90deg, #ffe58a, #ffb01f) no-repeat left / 0% 100%, rgba(208, 230, 252, 0.16);
   animation: demo-fill 2000ms linear both;
 }
 @keyframes demo-fill {
@@ -6200,7 +6202,7 @@ button.icon.round {
   cursor: grab;
   touch-action: none;
   user-select: none;
-  background: radial-gradient(ellipse at 50% 46%, rgba(14, 10, 40, 0.3), rgba(5, 5, 16, 0.62));
+  background: radial-gradient(ellipse at 50% 46%, rgba(9, 21, 34, 0.3), rgba(4, 9, 14, 0.62));
 }
 .galaxy-sky:active {
   cursor: grabbing;
@@ -6284,9 +6286,9 @@ button.icon.round {
   gap: 1px;
   max-width: 280px;
   padding: 7px 12px 8px;
-  border: 1px solid rgba(210, 205, 255, 0.18);
+  border: 1px solid rgba(208, 230, 252, 0.18);
   border-radius: 10px;
-  background: rgba(20, 18, 38, 0.94);
+  background: rgba(15, 24, 33, 0.94);
   text-align: center;
   white-space: nowrap;
 }
@@ -6312,9 +6314,9 @@ button.icon.round {
   gap: 12px;
   max-width: calc(100% - 36px);
   padding: 10px 8px 10px 10px;
-  border: 1px solid rgba(210, 205, 255, 0.16);
+  border: 1px solid rgba(208, 230, 252, 0.16);
   border-radius: 14px;
-  background: rgba(24, 22, 44, 0.9);
+  background: rgba(19, 28, 38, 0.9);
   backdrop-filter: blur(14px);
   cursor: default;
   animation: galaxy-card-in 220ms var(--ease-out);
@@ -6360,7 +6362,7 @@ button.icon.round {
 }
 .galaxy-card-sung .tag {
   color: var(--text-2);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.2);
 }
 .galaxy-card-actions {
   display: flex;
@@ -6411,9 +6413,9 @@ button.icon.round {
   max-height: calc(100% - 150px);
   overflow-y: auto;
   padding: 14px 16px 16px;
-  border: 1px solid rgba(210, 205, 255, 0.18);
+  border: 1px solid rgba(208, 230, 252, 0.18);
   border-radius: 16px;
-  background: rgba(22, 18, 44, 0.9);
+  background: rgba(15, 26, 38, 0.9);
   backdrop-filter: blur(22px) saturate(150%);
   outline: none;
   animation: stage-settings-in 200ms var(--ease-out);
@@ -6438,7 +6440,7 @@ button.icon.round {
   padding: 12px 0;
 }
 .stage-settings section + section {
-  border-top: 1px solid rgba(210, 205, 255, 0.1);
+  border-top: 1px solid rgba(208, 230, 252, 0.1);
 }
 .stage-settings section:last-child {
   padding-bottom: 0;
@@ -6579,7 +6581,7 @@ button.icon.round {
 .warmup-range,
 .warmup-all,
 .warmup-list li {
-  border: 1px solid rgba(210, 205, 255, 0.1);
+  border: 1px solid rgba(208, 230, 252, 0.1);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.045);
 }
@@ -6668,7 +6670,7 @@ button.icon.round {
   position: relative;
   height: 8px;
   border-radius: 99px;
-  background: rgba(210, 205, 255, 0.12);
+  background: rgba(208, 230, 252, 0.12);
 }
 .range-track i {
   position: absolute;
@@ -6827,8 +6829,8 @@ button.icon.round {
   width: 100%;
   height: 200px;
   border-radius: 12px;
-  background: rgba(4, 2, 18, 0.45);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.08);
+  background: rgba(2, 8, 15, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.08);
 }
 .practice-steps {
   display: flex;
@@ -6873,7 +6875,7 @@ button.icon.round {
 .summary-bar {
   height: 8px;
   border-radius: 99px;
-  background: rgba(210, 205, 255, 0.12);
+  background: rgba(208, 230, 252, 0.12);
   overflow: hidden;
 }
 .summary-bar i {
@@ -6935,11 +6937,11 @@ button.icon.round {
   translate: -50% 0;
   gap: 8px;
   padding: 9px 16px 9px 20px;
-  border: 1px solid rgba(210, 205, 255, 0.28);
+  border: 1px solid rgba(208, 230, 252, 0.28);
   border-radius: 99px;
   font: 600 15px var(--body);
   color: #fff;
-  background: rgba(20, 16, 44, 0.72);
+  background: rgba(14, 25, 38, 0.72);
   backdrop-filter: blur(14px);
   animation: skip-wait-in 260ms var(--ease-out);
 }
@@ -6949,7 +6951,7 @@ button.icon.round {
 }
 @media (hover: hover) and (pointer: fine) {
   .skip-wait:hover {
-    background: rgba(48, 40, 96, 0.82);
+    background: rgba(34, 58, 83, 0.82);
   }
 }
 @keyframes skip-wait-in {
@@ -6973,7 +6975,7 @@ button.icon.round {
   flex-direction: column;
   gap: 10px;
   padding: 34px 22px 18px;
-  background: linear-gradient(180deg, #17133a, #0b0920 60%);
+  background: linear-gradient(180deg, #102132, #08121c 60%);
 }
 .editor.loading {
   align-items: center;
@@ -7014,8 +7016,8 @@ button.icon.round {
   height: 38%;
   min-height: 200px;
   border-radius: 12px;
-  background: rgba(4, 2, 18, 0.55);
-  box-shadow: inset 0 0 0 1px rgba(210, 205, 255, 0.1);
+  background: rgba(2, 8, 15, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
   touch-action: none;
 }
 .editor-transport {
@@ -7056,7 +7058,7 @@ button.icon.round {
   min-height: 0;
   overflow-y: auto;
   padding: 12px 14px;
-  border: 1px solid rgba(210, 205, 255, 0.1);
+  border: 1px solid rgba(208, 230, 252, 0.1);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
 }
@@ -7095,7 +7097,7 @@ button.icon.round {
 .editor-hint + .editor-group {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid rgba(210, 205, 255, 0.1);
+  border-top: 1px solid rgba(208, 230, 252, 0.1);
 }
 .editor-group input[type='text'] {
   width: 100%;
@@ -7135,4 +7137,352 @@ button.icon.round {
 
 .editor-group .editor-hint {
   margin-top: 7px;
+}
+
+/* ---------------------------------------------------------------- winter: aurora, ice and frost */
+/* A ribbon of aurora across the top of the sky, slowly shifting. */
+.app::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -10%;
+  right: -10%;
+  top: -6%;
+  bottom: auto;
+  display: block;
+  width: auto;
+  height: 46%;
+  border-radius: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 34% at 30% 42%, rgba(96, 236, 208, 0.16), transparent 70%),
+    radial-gradient(54% 28% at 68% 30%, rgba(110, 190, 255, 0.16), transparent 72%);
+  filter: blur(26px);
+  transform: skewY(-6deg);
+  animation: aurora 26s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  from {
+    transform: skewY(-6deg) translateX(-3%);
+    opacity: 0.7;
+  }
+  to {
+    transform: skewY(-3deg) translateX(4%);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app::after {
+    animation: none;
+  }
+}
+/* Ice: panels are a pane of it, lit along the top edge, paler where the light comes in. */
+.rail,
+.panel,
+.songs .song,
+.shelf li,
+.queue,
+.editor-lines,
+.editor-panel {
+  background-image: linear-gradient(168deg, rgba(190, 228, 255, 0.1), rgba(190, 228, 255, 0.02) 34%, transparent 60%);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 244, 255, 0.26),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.1);
+}
+/* Frost gathers on the upper rim of what can be pressed. */
+button.secondary,
+button.icon.tool,
+.search {
+  box-shadow:
+    inset 0 1px 0 rgba(232, 246, 255, 0.34),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.16);
+}
+/* A little snow settled on the page's title. */
+.view h1 {
+  text-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.55),
+    0 0 22px rgba(150, 205, 255, 0.35);
+}
+
+/* ---------------------------------------------------------------- home */
+/* The sky is the point of this screen: nothing is laid over it but the words. */
+.main[data-view='home'] {
+  background: transparent;
+}
+.home {
+  container-type: inline-size;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 4vh, 44px);
+  padding: 40px clamp(28px, 5vw, 72px) 84px;
+  overflow-y: auto;
+}
+.home-song {
+  display: grid;
+  gap: 18px;
+}
+.home-slide {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(22px, 4cqw, 52px);
+  animation: home-in 0.55s var(--ease-out) both;
+}
+@keyframes home-in {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+}
+.home-cover {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(150, 200, 250, 0.08);
+  font-size: 54px;
+  color: var(--text-3);
+  /* A pane of ice in front of the picture: lit along the top, a hairline all round. */
+  box-shadow:
+    inset 0 1px 0 rgba(232, 246, 255, 0.4),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.22);
+}
+.home-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Under the inset rim, so the rim shows over the picture. */
+  position: relative;
+  z-index: -1;
+}
+.home-text {
+  min-width: 0;
+}
+.home-label {
+  margin: 0 0 8px;
+  font: 600 13px var(--body);
+  color: var(--gold);
+}
+.home-text h1 {
+  margin: 0;
+  font: 700 clamp(28px, 4.4cqw, 52px) / 1.08 var(--display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+}
+.home-artist {
+  margin: 10px 0 0;
+  font-size: 17px;
+  color: var(--text-2);
+}
+.home-artist span {
+  margin-left: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.home-star {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 16px 0 0;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.home-star.none {
+  color: var(--text-3);
+}
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.home-actions button {
+  flex: none;
+  width: auto;
+  min-width: 150px;
+}
+.home-dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.home-dots button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+.home-dots button::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(200, 226, 250, 0.3);
+  transition:
+    background 0.2s,
+    transform 0.2s var(--ease-out);
+}
+.home-dots button[aria-current='true']::before {
+  background: #eaf6ff;
+  transform: scale(1.35);
+}
+.home-scores h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  font: 650 17px var(--display);
+}
+.home-scores h2 span {
+  font: 500 12.5px var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.home-scores ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: home-in 0.5s var(--ease-out) both;
+}
+.home-scores li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.12), rgba(120, 170, 220, 0.05));
+  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 244, 255, 0.26),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.1);
+}
+.home-scores li b {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font: 700 16px var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.home-scores li b[data-place='1'] {
+  color: var(--gold);
+}
+.home-scores li div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.home-scores li strong,
+.home-scores li div span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-scores li strong {
+  font: 600 14.5px var(--body);
+}
+.home-scores li div span {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.home-scores li em {
+  flex: none;
+  font: 700 19px var(--display);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.home-none {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-3);
+}
+.empty-home {
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+.empty-home h1 {
+  font: 700 40px var(--display);
+}
+.empty-home p {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-2);
+}
+@container (max-width: 720px) {
+  .home-slide {
+    grid-template-columns: 1fr;
+  }
+  .home-scores ol {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-slide,
+  .home-scores ol {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- when a phone cannot connect */
+button.link {
+  padding: 0;
+  margin-top: 6px;
+  background: none;
+  box-shadow: none;
+  font: 500 12px var(--body);
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.link:hover {
+    color: var(--text);
+  }
+}
+.remote-help {
+  width: min(480px, calc(100vw - 48px));
+}
+.remote-help .dialog-text + .dialog-text {
+  margin-top: 10px;
+}
+.remote-help .address {
+  display: block;
+  margin: 8px 0 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(150, 200, 250, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(170, 214, 250, 0.16);
+  font: 500 13.5px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.remote-help .firewall {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.remote-help .firewall button {
+  margin-top: 10px;
+}
+.remote-help .ok {
+  color: var(--ok);
+}
+.remote-help .warn {
+  color: var(--gold);
 }

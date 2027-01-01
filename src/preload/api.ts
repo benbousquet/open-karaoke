@@ -2,7 +2,7 @@ import type { SongEdit } from '@shared/edit'
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
-import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteInfo, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
+import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
@@ -12,6 +12,10 @@ export interface UtabakoApi {
   /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
   onState(listener: (state: AppState) => void): () => void
   getRemote(): Promise<RemoteInfo>
+  /** What to show when a phone cannot connect. */
+  remoteHelp(): Promise<RemoteHelp>
+  /** Ask Windows to let phones through its firewall. Resolves with the state afterwards. */
+  openFirewall(): Promise<RemoteHelp['firewall']>
   videoInfo(url: string): Promise<VideoInfo>
   addVideo(request: AddUrlRequest): Promise<void>
   /** Ask for an audio or video file and start turning it into a song. */

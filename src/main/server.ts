@@ -2,12 +2,12 @@ import { randomBytes } from 'node:crypto'
 import { createReadStream, promises as fs } from 'node:fs'
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import https from 'node:https'
-import os from 'node:os'
 import path from 'node:path'
 import type { Recommendation } from '@shared/recommend'
 import { REMOTE_COMMANDS, type AppState, type LibrarySong, type PhoneMicReading, type RemoteCommand, type SearchResult } from '@shared/types'
 import { LOCALES, matchLocale } from '@shared/locales'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
+import { lanAddress } from './network'
 
 const PREFERRED_PORT = 4747
 const MIME: Record<string, string> = {
@@ -46,17 +46,6 @@ export interface ServerHooks {
   coverFile(songId: string): string | null
 }
 
-/** This Mac's address on the local network, e.g. 192.168.1.20. */
-export function lanAddress(): string {
-  const interfaces = os.networkInterfaces()
-  const names = Object.keys(interfaces).sort((a, b) => Number(b === 'en0') - Number(a === 'en0'))
-  for (const name of names) {
-    for (const address of interfaces[name] ?? []) {
-      if (address.family === 'IPv4' && !address.internal) return address.address
-    }
-  }
-  return '127.0.0.1'
-}
 
 function isLoopback(request: IncomingMessage): boolean {
   const address = request.socket.remoteAddress ?? ''
@@ -196,6 +185,11 @@ export class LocalServer {
     for (const listener of this.listeners) listener.end()
     this.server.close()
     this.secure?.close()
+  }
+
+  /** The ports phones connect to: the plain one, and the secure one if it is running. */
+  get ports(): number[] {
+    return this.securePort ? [this.port, this.securePort] : [this.port]
   }
 
   get remoteUrl(): string {

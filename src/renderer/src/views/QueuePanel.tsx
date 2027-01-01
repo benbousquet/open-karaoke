@@ -1,6 +1,7 @@
+import { createPortal } from 'react-dom'
 import { t } from '@shared/i18n'
 import { useEffect, useState } from 'react'
-import type { AppState, QueueItem, RemoteInfo } from '@shared/types'
+import type { AppState, QueueItem, RemoteHelp, RemoteInfo } from '@shared/types'
 import { CloseIcon, DownIcon, MicIcon, UpIcon } from '../icons'
 
 interface Props {
@@ -72,6 +73,7 @@ function QueueRow({ item, index, last }: { item: QueueItem; index: number; last:
 /** The right-hand panel: who is up next, and the QR code for guests' phones. */
 export function QueuePanel({ state, singer, onSinger, readyCount, onStart, onMicSetup }: Props) {
   const [remote, setRemote] = useState<RemoteInfo | null>(null)
+  const [helping, setHelping] = useState(false)
 
   useEffect(() => {
     void window.utabako.getRemote().then(setRemote)
@@ -115,8 +117,71 @@ export function QueuePanel({ state, singer, onSinger, readyCount, onStart, onMic
         <div>
           <strong>{t('qr.title')}</strong>
           <p>{t('qr.text')}</p>
+          <button className="link" onClick={() => setHelping(true)}>
+            {t('qr.help')}
+          </button>
         </div>
       </div>
+      {/* Drawn at the top of the page: inside this blurred panel it would be clipped to the panel. */}
+      {helping && createPortal(<RemoteHelpDialog onClose={() => setHelping(false)} />, document.body)}
     </aside>
+  )
+}
+
+/** What to try when a phone will not open the remote: the network, the address by hand, and on Windows the firewall. */
+function RemoteHelpDialog({ onClose }: { onClose(): void }) {
+  const [help, setHelp] = useState<RemoteHelp | null>(null)
+  const [firewall, setFirewall] = useState<'idle' | 'opening' | 'failed'>('idle')
+
+  useEffect(() => {
+    void window.utabako.remoteHelp().then(setHelp)
+  }, [])
+
+  const allow = async () => {
+    setFirewall('opening')
+    const state = await window.utabako.openFirewall()
+    setHelp((now) => (now ? { ...now, firewall: state } : now))
+    setFirewall(state === 'open' ? 'idle' : 'failed')
+  }
+
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="dialog remote-help" role="dialog" aria-label={t('qr.helpTitle')} onClick={(event) => event.stopPropagation()}>
+        <h2>{t('qr.helpTitle')}</h2>
+        <p className="dialog-text">{t('qr.helpWifi')}</p>
+        <p className="dialog-text">{t('qr.helpType')}</p>
+        <code className="address">{help?.url ?? '…'}</code>
+        {help && help.others.length > 0 && (
+          <>
+            <p className="dialog-text">{t('qr.helpOthers')}</p>
+            {help.others.map((address) => (
+              <code className="address" key={address}>
+                {address}
+              </code>
+            ))}
+          </>
+        )}
+        {help && help.firewall !== 'none' && (
+          <div className="firewall">
+            {help.firewall === 'open' ? (
+              <p className="dialog-text ok">{t('qr.firewallDone')}</p>
+            ) : (
+              <>
+                <p className="dialog-text">{t('qr.firewallText')}</p>
+                <button className="secondary" disabled={firewall === 'opening'} onClick={() => void allow()}>
+                  {firewall === 'opening' ? t('qr.firewallOpening') : t('qr.firewallOpen')}
+                </button>
+                {firewall === 'failed' && <p className="dialog-text warn">{t('qr.firewallFailed')}</p>}
+              </>
+            )}
+          </div>
+        )}
+        <div className="dialog-actions">
+          <button className="primary" onClick={onClose}>
+            {t('common.done')}
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }

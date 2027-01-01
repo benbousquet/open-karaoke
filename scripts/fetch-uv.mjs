@@ -58,7 +58,7 @@ export async function fetchUv(platform = process.platform, arch = process.arch) 
   if (sha256 !== build.sha256) throw new Error(`${build.archive} is not the file that was expected.\n  expected sha256 ${build.sha256}\n  received sha256 ${sha256}`)
 
   // Unpacked in a folder of its own, and only the one program is taken out of it.
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'songverse-uv-'))
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'open-karaoke-uv-'))
   try {
     const archive = path.join(work, build.archive)
     fs.writeFileSync(archive, bytes)

@@ -19,6 +19,17 @@ interface Star {
   flashes: boolean
 }
 
+/** One flake of the snowfall. Near flakes are bigger, faster and softer-edged. */
+interface Flake {
+  x: number
+  y: number
+  size: number
+  depth: number
+  /** Its own slow side-to-side drift: where in the swing it is, and how wide. */
+  phase: number
+  sway: number
+}
+
 interface Ripple {
   x: number
   y: number
@@ -62,6 +73,14 @@ interface Figure {
   nameChecked: number
 }
 
+/** The lying snow is kept as a depth every this many pixels across. */
+const PILE_STEP = 6
+/** A gust comes once the snow lies this deep on average, or this deep anywhere, in pixels. */
+const PILE_FULL = 36
+const PILE_PEAK = 88
+/** How long a gust blows, in seconds. */
+const GUST = 4.5
+
 /** Stars within this many pixels of the pointer light up. */
 const REACH = 150
 /** The pointer leaves a mote of stardust behind for every this many pixels it travels. */
@@ -80,7 +99,13 @@ const TINTS = ['227,233,255', '227,233,255', '227,233,255', '255,231,184', '255,
 const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255', '200,255,232']
 
 /**
- * The night sky behind the menus, and it notices you.
+ * The night sky behind the menus, on the longest night of the year, and it
+ * notices you.
+ *
+ *  - Snow falls the whole time, near flakes large and soft, far ones fine. It
+ *    leans with a slow wind, and with the pointer. Two drifts lie along the
+ *    bottom of the window, and the falling snow piles up on them where it
+ *    lands, until a gust comes through and blows the pile away.
  *
  *  - Six constellations are always there, their outlines faint. Every few
  *    seconds the sky traces one of them star to star and names it; pointing at
@@ -143,6 +168,20 @@ export function Sky({ plain = false }: { plain?: boolean }) {
       })
     }
 
+    const flakes: Flake[] = Array.from({ length: 150 }, () => {
+      const depth = random() ** 1.6
+      return { x: random(), y: random(), size: 0.9 + depth * 2.6, depth, phase: random() * Math.PI * 2, sway: 8 + random() * 22 }
+    })
+    // The wind: a slow breath of its own, leaning with the pointer.
+    let wind = 0
+    // Snow that has landed: how deep it lies over each few pixels of the window's bottom edge.
+    let pile = new Float32Array(0)
+    // A gust in progress: which way it blows (-1 left, 1 right) and for how long it has.
+    let gust = { dir: 0, age: 0 }
+    let calm = 0
+    // Snow torn off the pile by a gust, on its way out of the window.
+    const spray: { x: number; y: number; vx: number; vy: number; life: number; size: number }[] = []
+
     let width = 0
     let height = 0
     let figures: Figure[] = []
@@ -188,6 +227,7 @@ export function Sky({ plain = false }: { plain?: boolean }) {
       element.width = width * ratio
       element.height = height * ratio
       c.setTransform(ratio, 0, 0, ratio, 0, 0)
+      pile = new Float32Array(Math.ceil(width / PILE_STEP) + 1)
       layOut()
     }
     // Stardust left behind the pointer: a few motes that drift and go out.
@@ -342,7 +382,7 @@ export function Sky({ plain = false }: { plain?: boolean }) {
 
         const stroke = (alpha: number, upTo: number) => {
           c.globalAlpha = alpha
-          c.strokeStyle = '#cfd6ff'
+          c.strokeStyle = '#d1e8fd'
           c.lineWidth = 1
           c.beginPath()
           lines.forEach(([from, to], step) => {
@@ -383,7 +423,7 @@ export function Sky({ plain = false }: { plain?: boolean }) {
           }
           if (!figure.nameFits) return
           c.globalAlpha = figure.glow * 0.8
-          c.fillStyle = '#d9dcff'
+          c.fillStyle = '#dbedfd'
           c.font = `600 ${japanese ? 12 : 11.5}px 'SF Pro Rounded', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif`
           c.textAlign = 'center'
           c.letterSpacing = japanese ? '0.12em' : '0.16em'
@@ -392,6 +432,158 @@ export function Sky({ plain = false }: { plain?: boolean }) {
           c.letterSpacing = '0px'
         }
       })
+
+      // ---- snow lying along the bottom: two drifts, the far one dimmer
+      const drift = (base: number, rise: number, wave: number, shift: number, alpha: number) => {
+        const top = height - base
+        const lying = c.createLinearGradient(0, top - rise, 0, height)
+        lying.addColorStop(0, `rgba(214,234,252,${alpha})`)
+        lying.addColorStop(1, `rgba(150,196,238,${alpha * 0.25})`)
+        c.globalAlpha = 1
+        c.fillStyle = lying
+        c.beginPath()
+        c.moveTo(0, height)
+        for (let x = 0; x <= width + 24; x += 24) c.lineTo(x, top - rise * (0.5 + 0.5 * Math.sin((x + shift) / wave)) - rise * 0.3 * Math.sin((x + shift) / (wave * 0.37)))
+        c.lineTo(width, height)
+        c.fill()
+      }
+      drift(34, 46, 310, 120 - slide.x * 0.25, 0.14)
+      drift(8, 34, 220, 900 - slide.x * 0.5, 0.24)
+
+      // ---- the wind, and now and then a gust
+      // Once enough snow has settled, a gust comes through and carries it off.
+      if (!still && gust.dir === 0) {
+        calm += dt
+        let total = 0
+        let peak = 0
+        for (const depth of pile) {
+          total += depth
+          if (depth > peak) peak = depth
+        }
+        if (calm > 8 && (total / Math.max(pile.length, 1) > PILE_FULL || peak > PILE_PEAK)) gust = { dir: Math.random() < 0.5 ? -1 : 1, age: 0 }
+      }
+      const blowing = gust.dir !== 0
+      if (blowing) {
+        gust.age += dt
+        if (gust.age > GUST) {
+          gust = { dir: 0, age: 0 }
+          calm = 0
+        }
+      }
+      // It rises fast and dies away slowly.
+      const force = blowing ? Math.min(gust.age / 0.5, 1) * Math.min((GUST - gust.age) / 1.5, 1) : 0
+      const steady = (pointer.inside ? (pointer.x / width - 0.5) * 46 : 0) + Math.sin(seconds * 0.17) * 14
+      wind += (steady + gust.dir * force * 620 - wind) * Math.min(dt * (blowing ? 3 : 0.8), 1)
+
+      // ---- snow lying where it fell
+      if (blowing) {
+        // The gust strips the pile from the windward side across, throwing the snow up and along.
+        const front = Math.min(gust.age / (GUST * 0.7), 1) * pile.length
+        for (let column = 0; column < pile.length; column++) {
+          const reached = gust.dir > 0 ? column < front : pile.length - column < front
+          if (!reached || pile[column] < 0.05) continue
+          const lost = pile[column] * Math.min(dt * 3.2, 1)
+          pile[column] -= lost
+          if (spray.length < 420 && Math.random() < lost * 0.9) {
+            spray.push({
+              x: column * PILE_STEP,
+              y: height - 6 - pile[column],
+              vx: gust.dir * (260 + Math.random() * 420),
+              vy: -(30 + Math.random() * 150),
+              life: 0.7 + Math.random() * 0.9,
+              size: 0.8 + Math.random() * 1.6,
+            })
+          }
+        }
+      } else if (!still) {
+        // Loose snow slumps: each heap slowly levels out into its neighbours.
+        for (let column = 1; column < pile.length - 1; column++) pile[column] += (pile[column - 1] + pile[column + 1] - 2 * pile[column]) * Math.min(dt * 1.5, 0.4)
+      }
+      let lying = false
+      for (const depth of pile) if (depth > 0.3) lying = true
+      if (lying) {
+        const bank = c.createLinearGradient(0, height - PILE_PEAK - 10, 0, height)
+        bank.addColorStop(0, 'rgba(244,250,255,0.78)')
+        bank.addColorStop(1, 'rgba(176,212,244,0.42)')
+        c.globalAlpha = 1
+        c.fillStyle = bank
+        c.beginPath()
+        c.moveTo(0, height)
+        for (let column = 0; column < pile.length; column++) c.lineTo(column * PILE_STEP, height - 4 - pile[column])
+        c.lineTo(width, height)
+        c.fill()
+      }
+
+      // ---- snow falling
+      for (const flake of flakes) {
+        const sway = still ? 0 : Math.sin(seconds * 0.6 + flake.phase) * flake.sway
+        if (!still) {
+          flake.y += ((16 + flake.depth * 44) * dt) / height
+          flake.x += (wind * (0.3 + flake.depth) * dt) / width
+          flake.x = (flake.x + 1) % 1
+          // Landing: the flake joins the pile under it, as a small heap, and a new one starts at the top.
+          const column = Math.round((flake.x * width + sway) / PILE_STEP)
+          const ground = height - 4 - (pile[column] ?? 0)
+          if (flake.y * height >= ground || flake.y > 1.03) {
+            if (!blowing && column >= 0 && column < pile.length) {
+              for (let near = -4; near <= 4; near++) {
+                const at = column + near
+                if (at >= 0 && at < pile.length) pile[at] = Math.min(pile[at] + flake.size * 2.1 * (1 - Math.abs(near) / 5), PILE_PEAK + 8)
+              }
+            }
+            flake.y = -0.03
+            flake.x = Math.random()
+          }
+        }
+        const x = flake.x * width + sway + slide.x * flake.depth
+        const y = flake.y * height + slide.y * flake.depth
+        // A ripple from a click lifts the flakes it passes.
+        const lift = flareAt(x, y)
+        c.globalAlpha = Math.min(1, 0.28 + flake.depth * 0.5 + lift * 0.5)
+        if (force > 0.15) {
+          // In a gust a flake is a streak along the wind.
+          c.strokeStyle = '#eef7ff'
+          c.lineWidth = flake.size * 0.8
+          c.lineCap = 'round'
+          c.beginPath()
+          c.moveTo(x, y)
+          c.lineTo(x - gust.dir * force * (10 + flake.depth * 26), y - 2)
+          c.stroke()
+          continue
+        }
+        if (flake.size > 2.6) {
+          // The nearest flakes are out of focus: a soft dot rather than a hard one.
+          const soft = c.createRadialGradient(x, y, 0, x, y, flake.size * 1.7)
+          soft.addColorStop(0, 'rgba(240,248,255,0.95)')
+          soft.addColorStop(1, 'rgba(240,248,255,0)')
+          c.fillStyle = soft
+          c.beginPath()
+          c.arc(x, y, flake.size * 1.7, 0, Math.PI * 2)
+        } else {
+          c.fillStyle = '#eef7ff'
+          c.beginPath()
+          c.arc(x, y, flake.size * (1 + lift), 0, Math.PI * 2)
+        }
+        c.fill()
+      }
+
+      // ---- snow the gust has lifted
+      c.fillStyle = '#f2f9ff'
+      for (let index = spray.length - 1; index >= 0; index--) {
+        const bit = spray[index]
+        bit.life -= dt
+        if (bit.life <= 0 || bit.x < -20 || bit.x > width + 20) {
+          spray.splice(index, 1)
+          continue
+        }
+        bit.x += bit.vx * dt
+        bit.y += bit.vy * dt
+        bit.vy += 60 * dt
+        c.globalAlpha = Math.min(bit.life * 1.4, 0.85)
+        c.beginPath()
+        c.arc(bit.x, bit.y, bit.size, 0, Math.PI * 2)
+        c.fill()
+      }
 
       // ---- stardust behind the pointer
       for (let index = dust.length - 1; index >= 0; index--) {
@@ -405,7 +597,7 @@ export function Sky({ plain = false }: { plain?: boolean }) {
         mote.y += mote.vy * dt
         const left = 1 - mote.age / DUST_LIFE
         c.globalAlpha = left * 0.85
-        c.fillStyle = mote.warm ? '#ffe2a8' : '#dfe4ff'
+        c.fillStyle = mote.warm ? '#ffe2a8' : '#e1f0fd'
         c.beginPath()
         c.arc(mote.x, mote.y, mote.size * (0.5 + left * 0.5), 0, Math.PI * 2)
         c.fill()

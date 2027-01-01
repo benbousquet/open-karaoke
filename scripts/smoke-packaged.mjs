@@ -38,17 +38,17 @@ const check = (ok, what, detail) => (ok ? pass(what) : fail(what, detail))
 function findApp() {
   const places = {
     darwin: [`mac-${process.arch}`, 'mac-arm64', 'mac'].map((dir) => ({
-      program: path.join(dist, dir, 'Songverse.app', 'Contents', 'MacOS', 'Songverse'),
-      resources: path.join(dist, dir, 'Songverse.app', 'Contents', 'Resources'),
+      program: path.join(dist, dir, 'Open Karaoke.app', 'Contents', 'MacOS', 'Open Karaoke'),
+      resources: path.join(dist, dir, 'Open Karaoke.app', 'Contents', 'Resources'),
       // The copy the app starts as its JavaScript engine: this one never shows in the Dock.
-      helper: path.join(dist, dir, 'Songverse.app', 'Contents', 'Frameworks', 'Songverse Helper.app', 'Contents', 'MacOS', 'Songverse Helper'),
+      helper: path.join(dist, dir, 'Open Karaoke.app', 'Contents', 'Frameworks', 'Open Karaoke Helper.app', 'Contents', 'MacOS', 'Open Karaoke Helper'),
     })),
     win32: ['win-unpacked', `win-${process.arch}-unpacked`].map((dir) => ({
-      program: path.join(dist, dir, 'Songverse.exe'),
+      program: path.join(dist, dir, 'Open Karaoke.exe'),
       resources: path.join(dist, dir, 'resources'),
     })),
     linux: ['linux-unpacked', `linux-${process.arch}-unpacked`].map((dir) => ({
-      program: path.join(dist, dir, 'songverse'),
+      program: path.join(dist, dir, 'open-karaoke'),
       resources: path.join(dist, dir, 'resources'),
     })),
   }[process.platform] ?? []
@@ -93,7 +93,7 @@ check(!fs.existsSync(inResources('pipeline', 'tests')), 'no test files')
 if (installers) {
   const updateConfig = inResources('app-update.yml')
   const text = fs.existsSync(updateConfig) ? fs.readFileSync(updateConfig, 'utf8') : ''
-  check(/provider: github/.test(text) && /repo: song-star/.test(text), 'where to look for updates (app-update.yml)', text || 'the file is missing')
+  check(/provider: github/.test(text) && /repo: open-karaoke/.test(text), 'where to look for updates (app-update.yml)', text || 'the file is missing')
   const made = fs.readdirSync(dist)
   const wanted = { darwin: [/\.dmg$/, /\.zip$/, /^latest-mac\.yml$/], win32: [/\.exe$/, /^latest\.yml$/], linux: [/\.AppImage$/, /\.deb$/, /^latest-linux\.yml$/] }[process.platform]
   for (const pattern of wanted) check(made.some((name) => pattern.test(name)), `an installer file matching ${pattern}`, made.join(', '))
@@ -208,7 +208,7 @@ try {
   pass('it starts and opens its window')
 
   for (let i = 0; i < 40 && !(await inWindow(`document.querySelector('#root')?.children.length > 0`)); i++) await sleep(250)
-  check((await inWindow(`document.title`)) === 'Songverse' && (await inWindow(`document.querySelector('#root')?.children.length > 0`)), 'the window shows the app')
+  check((await inWindow(`document.title`)) === 'Open Karaoke' && (await inWindow(`document.querySelector('#root')?.children.length > 0`)), 'the window shows the app')
 
   const state = await inWindow(`window.utabako.getState()`)
   check(Array.isArray(state?.library) && state.library.length === 0 && Array.isArray(state.queue) && state.stage?.phase === 'idle', 'the window can talk to the app, which starts with no songs and nothing playing', JSON.stringify(state)?.slice(0, 300))

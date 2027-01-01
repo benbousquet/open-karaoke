@@ -7,7 +7,7 @@ const electron = vi.hoisted(() => ({
   app: {
     isPackaged: true,
     getVersion: () => '1.0.0',
-    getPath: () => '/Applications/Songverse.app/Contents/MacOS/Songverse',
+    getPath: () => '/Applications/Open Karaoke.app/Contents/MacOS/Open Karaoke',
     quit: vi.fn(),
     once: vi.fn(),
   },
@@ -17,7 +17,7 @@ const electron = vi.hoisted(() => ({
 // The part that downloads and swaps an unsigned Mac app has its own tests (macUpdate.test.ts).
 const mac = vi.hoisted(() => ({
   replaceable: false,
-  prepared: { bundle: '/Applications/Songverse.app', staged: '/Applications/.Songverse update/Songverse.app', program: 'Songverse' },
+  prepared: { bundle: '/Applications/Open Karaoke.app', staged: '/Applications/.Open Karaoke update/Open Karaoke.app', program: 'Open Karaoke' },
   prepare: vi.fn(),
   install: vi.fn(),
 }))
@@ -141,7 +141,7 @@ describe('updates', () => {
       answer('yes')
       auto.emit('update-downloaded', { version: '1.1.0' })
       await settle()
-      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Songverse 1.1.0 is ready', buttons: ['Restart now', 'Later'] })
+      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Open Karaoke 1.1.0 is ready', buttons: ['Restart now', 'Later'] })
       expect(auto.quitAndInstall).toHaveBeenCalledTimes(1)
     })
 
@@ -180,7 +180,7 @@ describe('updates', () => {
     })
 
     it('downloads when run as a Linux AppImage', async () => {
-      process.env.APPIMAGE = '/home/someone/Songverse.AppImage'
+      process.env.APPIMAGE = '/home/someone/Open Karaoke.AppImage'
       const auto = await start('linux')
       auto.emit('update-available', { version: '1.1.0' })
       await settle()
@@ -198,7 +198,7 @@ describe('updates', () => {
   })
 
   describe('an unsigned Mac app, which macOS will not update but which can replace itself', () => {
-    const files = [{ url: 'Songverse-1.1.0-mac-arm64.zip', sha512: 'abc', size: 100 }]
+    const files = [{ url: 'Open-Karaoke-1.1.0-mac-arm64.zip', sha512: 'abc', size: 100 }]
     beforeEach(() => (mac.replaceable = true))
 
     it('downloads quietly, then one click installs it and comes back', async () => {
@@ -209,7 +209,7 @@ describe('updates', () => {
 
       expect(auto.downloadUpdate).not.toHaveBeenCalled() // macOS's own updater would refuse it
       expect(mac.prepare).toHaveBeenCalledExactlyOnceWith('1.1.0', files, expect.any(Function))
-      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Songverse 1.1.0 is ready', buttons: ['Restart now', 'Later'] })
+      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Open Karaoke 1.1.0 is ready', buttons: ['Restart now', 'Later'] })
       expect(mac.install).toHaveBeenCalledExactlyOnceWith(mac.prepared, true)
       expect(electron.app.quit).toHaveBeenCalledTimes(1)
       expect(electron.shell.openExternal).not.toHaveBeenCalled()
@@ -284,7 +284,7 @@ describe('updates', () => {
       auto.emit('update-available', { version: '1.1.0', files })
       await settle()
       expect(mac.install).not.toHaveBeenCalled()
-      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Songverse 1.1.0 is available', buttons: ['Open download page', 'Later'] })
+      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Open Karaoke 1.1.0 is available', buttons: ['Open download page', 'Later'] })
       expect(electron.shell.openExternal).toHaveBeenCalledTimes(1)
       expect(notices.at(-1)).toBeNull() // no longer downloading
     })
@@ -297,9 +297,9 @@ describe('updates', () => {
       auto.emit('update-available', { version: '1.1.0' })
       await settle()
       expect(auto.downloadUpdate).not.toHaveBeenCalled() // macOS would refuse to install it
-      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Songverse 1.1.0 is available', buttons: ['Open download page', 'Later'] })
+      expect(electron.dialog.showMessageBox.mock.calls[0][1]).toMatchObject({ message: 'Open Karaoke 1.1.0 is available', buttons: ['Open download page', 'Later'] })
       expect(electron.dialog.showMessageBox.mock.calls[0][1].detail).toContain('You have 1.0.0')
-      expect(electron.shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://github.com/benbousquet/song-star/releases/latest')
+      expect(electron.shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://github.com/benbousquet/open-karaoke/releases/latest')
     })
 
     it('opens nothing when the answer is Later', async () => {

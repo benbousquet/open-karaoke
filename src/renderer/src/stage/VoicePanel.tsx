@@ -36,7 +36,7 @@ function VolumeCurve({ curve }: { curve: (number | null)[] }) {
           <defs>
             <linearGradient id="volume-fill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#ffcf3a" stopOpacity="0.5" />
-              <stop offset="1" stopColor="#8f6bff" stopOpacity="0.04" />
+              <stop offset="1" stopColor="#72b1f8" stopOpacity="0.04" />
             </linearGradient>
           </defs>
           {[1 / 3, 2 / 3, 1].map((line) => (

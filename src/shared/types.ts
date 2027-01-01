@@ -212,6 +212,16 @@ export interface RemoteInfo {
   qrDataUrl: string
 }
 
+/** What helps when a phone cannot reach the remote. */
+export interface RemoteHelp {
+  /** The remote's address, to type by hand. */
+  url: string
+  /** The same page at this computer's other addresses, in case the first is the wrong network. */
+  others: string[]
+  /** Windows only: whether its firewall lets phones in. `none` elsewhere. */
+  firewall: 'open' | 'closed' | 'none'
+}
+
 export interface VideoInfo {
   videoId: string
   title: string

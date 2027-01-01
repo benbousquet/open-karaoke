@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } fr
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
-import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteInfo, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
+import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
 import type { SongEdit } from '@shared/edit'
 import { breakLongLines } from '@shared/lineBreaks'
 import { dropStrayNotes } from '@shared/strayNotes'
@@ -18,7 +18,9 @@ import { Genres } from './genres'
 import { Library } from './library'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
-import { lanAddress, LocalServer } from './server'
+import { firewallState, openFirewall } from './firewall'
+import { lanAddress, learnRoute, otherAddresses } from './network'
+import { LocalServer } from './server'
 import { checkNow, startUpdates } from './updater'
 
 const YOUTUBE_PARTITION = 'persist:youtube'
@@ -27,11 +29,11 @@ let window: BrowserWindow | null = null
 /** A newer version being downloaded, or ready and waiting for a restart: shown in the window's side rail. */
 let updateStatus: UpdateStatus | null = null
 
-// The app was first called Utabako, then Song Star. Its settings folder keeps
-// the first name, so nothing saved there (keys, scores, microphone timing) was
-// lost by either rename.
+// The app was first called Utabako, then Song Star, then Songverse. Its settings
+// folder keeps the first name, so nothing saved there (keys, scores, microphone
+// timing) was lost by any rename.
 const settingsDir = app.getPath('userData')
-app.setName('Songverse')
+app.setName('Open Karaoke')
 app.setPath('userData', settingsDir)
 
 /**
@@ -315,7 +317,15 @@ async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
 function registerIpc(): void {
   ipcMain.handle('state:get', () => snapshot())
 
+  // What to show someone whose phone will not connect: the address to type, others to try, and the firewall.
+  ipcMain.handle('remote:help', async (): Promise<RemoteHelp> => {
+    await learnRoute()
+    const url = server.remoteUrl
+    return { url, others: otherAddresses().map((address) => url.replace(lanAddress(), address)), firewall: await firewallState() }
+  })
+  ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', async (): Promise<RemoteInfo> => {
+    await learnRoute()
     const url = server.remoteUrl
     const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#161618ff', light: '#ffffffff' } })
     return { url, qrDataUrl }
@@ -489,7 +499,7 @@ function ownCertificate(): { key: Buffer; cert: Buffer } | null {
       execFileSync(process.platform === 'darwin' ? '/usr/bin/openssl' : 'openssl', [
         'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '397',
         '-keyout', files.key, '-out', files.cert,
-        '-subj', '/CN=Songverse',
+        '-subj', '/CN=Open Karaoke',
         '-addext', `subjectAltName=IP:${address},IP:127.0.0.1,DNS:localhost`,
       ], { stdio: 'ignore' })
       writeFileSync(files.made, address)
@@ -550,6 +560,7 @@ app.whenReady().then(async () => {
   })
 
   await library.scan()
+  await learnRoute()
   await server.start()
   const certificate = ownCertificate()
   if (certificate) await server.startSecure(certificate).catch(() => undefined)

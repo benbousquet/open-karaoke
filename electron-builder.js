@@ -16,8 +16,8 @@ const path = require('node:path')
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId: 'com.benbousquet.songstar',
-  productName: 'Songverse',
-  artifactName: 'Songverse-${version}-${os}-${arch}.${ext}',
+  productName: 'Open Karaoke',
+  artifactName: 'Open-Karaoke-${version}-${os}-${arch}.${ext}',
 
   directories: { output: 'dist', buildResources: 'build' },
 
@@ -59,7 +59,7 @@ module.exports = {
 
   // Where the app looks for newer versions of itself, and where the update
   // descriptions (latest*.yml) say the installers are.
-  publish: { provider: 'github', owner: 'benbousquet', repo: 'song-star' },
+  publish: { provider: 'github', owner: 'benbousquet', repo: 'open-karaoke' },
 
   mac: {
     category: 'public.app-category.music',
@@ -73,17 +73,17 @@ module.exports = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
     extendInfo: {
-      NSMicrophoneUsageDescription: 'Songverse listens to your singing to score it. Nothing is recorded or sent anywhere.',
+      NSMicrophoneUsageDescription: 'Open Karaoke listens to your singing to score it. Nothing is recorded or sent anywhere.',
     },
   },
 
   win: { target: [{ target: 'nsis', arch: ['x64'] }] },
 
   linux: {
-    executableName: 'songverse',
+    executableName: 'open-karaoke',
     category: 'AudioVideo',
     synopsis: 'Home karaoke with scoring',
-    maintainer: 'Songverse <benbousquet@users.noreply.github.com>',
+    maintainer: 'Open Karaoke <benbousquet@users.noreply.github.com>',
     target: [
       { target: 'AppImage', arch: ['x64'] },
       { target: 'deb', arch: ['x64'] },

@@ -131,6 +131,6 @@ jobs:
           else
             # Creates the tag on the commit that was built, then the release with its installers.
             gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "Songverse $VERSION" --generate-notes "${flags[@]}"
+              --title "Open Karaoke $VERSION" --generate-notes "${flags[@]}"
           fi
-          echo "Released [Songverse $VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Released [Open Karaoke $VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"

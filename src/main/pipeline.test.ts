@@ -63,12 +63,12 @@ describe('Pipeline', () => {
     existsSync.mockImplementation(isUv)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
-    new Pipeline('/Applications/Songverse.app/Contents/Resources/pipeline', '/settings/pipeline-env').run(['info'], () => undefined)
+    new Pipeline('/Applications/Open Karaoke.app/Contents/Resources/pipeline', '/settings/pipeline-env').run(['info'], () => undefined)
 
     const [, args, options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
     // The libraries go in a folder the app owns, and the lock file that ships with the app is left alone.
     expect(options.env.UV_PROJECT_ENVIRONMENT).toBe('/settings/pipeline-env')
-    expect(args.slice(0, 4)).toEqual(['run', '--project', '/Applications/Songverse.app/Contents/Resources/pipeline', '--frozen'])
+    expect(args.slice(0, 4)).toEqual(['run', '--project', '/Applications/Open Karaoke.app/Contents/Resources/pipeline', '--frozen'])
   })
 
   it('adds the usual tool folders to the search, since a desktop app gets a bare PATH', async () => {
@@ -81,7 +81,7 @@ describe('Pipeline', () => {
   })
 
   it('uses the uv that came with the app before any other', async () => {
-    const own = path.join('/Applications/Songverse.app/Contents/Resources/bin', UV)
+    const own = path.join('/Applications/Open Karaoke.app/Contents/Resources/bin', UV)
     existsSync.mockImplementation(isUv) // the app's own, and one on the system too
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
@@ -91,7 +91,7 @@ describe('Pipeline', () => {
   })
 
   it('falls back to a uv on the system when its own copy is gone', async () => {
-    const own = path.join('/Applications/Songverse.app/Contents/Resources/bin', UV)
+    const own = path.join('/Applications/Open Karaoke.app/Contents/Resources/bin', UV)
     existsSync.mockImplementation((file) => isUv(file) && file !== own)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
@@ -105,9 +105,9 @@ describe('Pipeline', () => {
     existsSync.mockImplementation(isUv)
     spawn.mockReturnValue(fakeChild().child)
     const { Pipeline } = await import('./pipeline')
-    new Pipeline('/app/pipeline', undefined, { node: '/Applications/Songverse.app/Contents/MacOS/Songverse' }).run(['info'], () => undefined)
+    new Pipeline('/app/pipeline', undefined, { node: '/Applications/Open Karaoke.app/Contents/MacOS/Open Karaoke' }).run(['info'], () => undefined)
     const [, , options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
-    expect(options.env.UTABAKO_NODE).toBe('/Applications/Songverse.app/Contents/MacOS/Songverse')
+    expect(options.env.UTABAKO_NODE).toBe('/Applications/Open Karaoke.app/Contents/MacOS/Open Karaoke')
     // Without this the program named above would open a second copy of the app instead of acting as Node.
     expect(options.env.ELECTRON_RUN_AS_NODE).toBe('1')
   })
@@ -195,7 +195,7 @@ describe('ownTools', () => {
     expect(ownTools().node).toBeUndefined() // not running in Electron: nothing to lend
     versions.electron = '45.0.0'
     expect(ownTools().node).toBe(process.execPath)
-    proc.helperExecPath = '/Applications/Songverse.app/Contents/Frameworks/Songverse Helper.app/Contents/MacOS/Songverse Helper'
+    proc.helperExecPath = '/Applications/Open Karaoke.app/Contents/Frameworks/Open Karaoke Helper.app/Contents/MacOS/Open Karaoke Helper'
     expect(ownTools().node).toBe(proc.helperExecPath)
   })
 })

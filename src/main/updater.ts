@@ -28,7 +28,7 @@ import { canReplace, install, prepare, runningBundle, type PreparedUpdate } from
  * Nothing is ever shown while someone is singing or a song is being made.
  */
 
-const DOWNLOAD_PAGE = 'https://github.com/benbousquet/song-star/releases/latest'
+const DOWNLOAD_PAGE = 'https://github.com/benbousquet/open-karaoke/releases/latest'
 const FIRST_CHECK_MS = 15_000
 const CHECK_EVERY_MS = 6 * 60 * 60_000
 const ASK_AGAIN_MS = 30_000
@@ -37,13 +37,13 @@ const ASK_AGAIN_MS = 30_000
 // process can read the language the window is using.
 const TEXT = {
   available: (next: string, current: string) => ({
-    message: `Songverse ${next} is available`,
+    message: `Open Karaoke ${next} is available`,
     detail: `You have ${current}. The download page has the new version; install it over this one and your songs and scores stay where they are.`,
     yes: 'Open download page',
     no: 'Later',
   }),
   ready: (next: string) => ({
-    message: `Songverse ${next} is ready`,
+    message: `Open Karaoke ${next} is ready`,
     detail: 'Restart to finish updating. If you would rather not right now, it is installed the next time you quit.',
     yes: 'Restart now',
     no: 'Later',

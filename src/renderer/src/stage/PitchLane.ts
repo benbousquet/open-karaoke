@@ -14,7 +14,7 @@ export interface TrailPoint {
 }
 
 /** One colour per microphone, so people singing together can tell their lines apart. */
-const VOICE_COLORS = ['#53e0ff', '#ff7ab0', '#ffd66b', '#8ee07f', '#c9a2ff', '#ff9a3d']
+const VOICE_COLORS = ['#53e0ff', '#ff7ab0', '#ffd66b', '#8ee07f', '#a7ccfa', '#ff9a3d']
 
 interface Spark {
   x: number
@@ -253,7 +253,7 @@ export class PitchLane {
       // The glyph, dark and crisp on the disc.
       c.translate(-8.5, -8.5)
       c.scale(0.85, 0.85)
-      c.strokeStyle = '#16161a'
+      c.strokeStyle = '#131516'
       c.lineWidth = 2.5
       c.lineCap = 'round'
       c.lineJoin = 'round'
@@ -309,7 +309,7 @@ export class PitchLane {
       c.beginPath()
       c.roundRect(left, top, length, barHeight, 4)
       // Bars still to come are pale lavender; ones that were missed sink back into the panel.
-      c.fillStyle = done && share < NOTE_HIT_SHARE ? 'rgba(150,140,205,0.2)' : sounding ? 'rgba(226,220,255,0.5)' : 'rgba(205,196,255,0.34)'
+      c.fillStyle = done && share < NOTE_HIT_SHARE ? 'rgba(143,172,202,0.2)' : sounding ? 'rgba(222,237,253,0.5)' : 'rgba(199,225,252,0.34)'
       c.fill()
 
       if (share > 0) {
@@ -333,7 +333,7 @@ export class PitchLane {
         // The bar being sung now is ringed, with a soft halo.
         c.strokeStyle = '#fff'
         c.lineWidth = 2
-        c.shadowColor = 'rgba(190, 175, 255, 0.9)'
+        c.shadowColor = 'rgba(179, 214, 251, 0.9)'
         c.shadowBlur = 12
         c.beginPath()
         c.roundRect(left - 1, top - 1, length + 2, barHeight + 2, 5)

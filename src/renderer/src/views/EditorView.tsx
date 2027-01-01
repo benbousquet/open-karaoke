@@ -254,14 +254,14 @@ export function EditorView({ songId, attempt, onNotice, onClose }: Props) {
       c.textAlign = 'left'
       for (let second = Math.floor(left); second <= right; second++) {
         const five = second % 5 === 0
-        c.fillStyle = `rgba(210,205,255,${five ? 0.4 : 0.16})`
+        c.fillStyle = `rgba(208,230,252,${five ? 0.4 : 0.16})`
         c.fillRect(x(second), five ? 0 : RULER - 6, 1, five ? RULER : 6)
         if (five) {
-          c.fillStyle = 'rgba(210,205,255,0.6)'
+          c.fillStyle = 'rgba(208,230,252,0.6)'
           c.fillText(formatDuration(second), x(second) + 4, RULER / 2 - 1)
         }
       }
-      c.fillStyle = 'rgba(210,205,255,0.1)'
+      c.fillStyle = 'rgba(208,230,252,0.1)'
       c.fillRect(0, RULER, width, 1)
       c.fillRect(0, height - LYRICS, width, 1)
 
@@ -269,7 +269,7 @@ export function EditorView({ songId, attempt, onNotice, onClose }: Props) {
       const picked = chosen?.kind === 'notes' ? new Set(chosen.indices) : null
       now.notes.forEach((note, index) => {
         if (note.t + note.d < left || note.t > right) return
-        c.fillStyle = picked?.has(index) ? '#ffcf3a' : 'rgba(190,180,255,0.75)'
+        c.fillStyle = picked?.has(index) ? '#ffcf3a' : 'rgba(184,217,251,0.75)'
         c.beginPath()
         c.roundRect(x(note.t), y(note.p) - row / 2, Math.max(note.d * scale - 1, 3), row, Math.min(row / 2, 4))
         c.fill()
@@ -282,7 +282,7 @@ export function EditorView({ songId, attempt, onNotice, onClose }: Props) {
         const top = height - LYRICS + 9
         const wide = Math.max((line.end - line.start) * scale, 4)
         c.fillStyle = on ? 'rgba(255,207,58,0.22)' : 'rgba(255,255,255,0.08)'
-        c.strokeStyle = on ? '#ffcf3a' : 'rgba(210,205,255,0.3)'
+        c.strokeStyle = on ? '#ffcf3a' : 'rgba(208,230,252,0.3)'
         c.lineWidth = on ? 1.5 : 1
         c.beginPath()
         c.roundRect(x(line.start), top, wide, LYRICS - 18, 7)
