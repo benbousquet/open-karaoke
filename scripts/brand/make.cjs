@@ -22,6 +22,8 @@ const OUTPUTS = [
   { from: 'icon', to: 'src/renderer/src/assets/brand/icon.png', width: 192, height: 192, type: 'image/png' },
   { from: 'mascot', to: 'src/renderer/src/assets/brand/mascot.webp', width: 640, height: 640, type: 'image/webp' },
   { from: 'wordmark', to: 'docs/media/brand.webp', width: 1280, height: 427, type: 'image/webp' },
+  // The icon, small, for the phone remote: it is written into the remote's one file, so it has to be light.
+  { from: 'icon', to: 'src/remote/assets/brand-icon.webp', width: 96, height: 96, type: 'image/webp' },
   // The mascot with the name, for the top of the app's sidebar.
   { from: 'wordmark', to: 'src/renderer/src/assets/brand/wordmark.webp', width: 720, height: 240, type: 'image/webp' },
   // The mascot's other poses, each for a moment in the app (see Mascot in src/renderer/src/Mascot.tsx).

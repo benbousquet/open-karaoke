@@ -1,3 +1,4 @@
+import brandIcon from '../assets/brand-icon.webp?inline'
 /** The remote's drawings: one path each, on a 20 by 20 grid. */
 
 const ICONS = {
@@ -30,19 +31,9 @@ export function Icon({ name, size = 18, weight = 2.2 }: { name: IconName; size?:
 }
 
 /** The app's mark: a gold galaxy, as on the app icon. */
+/** The app's mark: the mascot, as on the app icon. Written into the page itself, since the remote is one file. */
 export function BrandMark() {
-  return (
-    <svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <g transform="rotate(28 10 10)">
-        <path d="M10 1.2l4.1 2.4v4.7L10 10.7 5.9 8.3V3.6z M10 3.1L7.5 4.5v2.9L10 8.8l2.5-1.4V4.5z" fillRule="evenodd" />
-        <path d="M8 10.9h4l-.3 1.5H8.3z" />
-        <path d="M8.6 13h2.8L10.3 19.2h-.6z" />
-      </g>
-      <circle cx="3.4" cy="5.2" r="0.9" />
-      <circle cx="16.6" cy="13.4" r="0.8" />
-      <circle cx="4.6" cy="14.6" r="0.6" />
-    </svg>
-  )
+  return <img src={brandIcon} width={30} height={30} alt="" draggable={false} />
 }
 
 export function BackIcon() {
