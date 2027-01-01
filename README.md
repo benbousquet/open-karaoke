@@ -579,7 +579,7 @@ MIT. See [LICENSE](LICENSE).
 | `src/renderer` | The app's screens (React) | In the app window |
 | `src/main` | The app's own process: the song library, the queue, updates, and the small server phones talk to | On the computer |
 | `src/preload` | The narrow bridge between those two | On the computer |
-| `resources/remote` | The phone remote's page | In a phone's browser |
+| `src/remote` | The phone remote's page (built into `resources/remote`) | In a phone's browser |
 | `cloud` | The internet relay for the remote (a Cloudflare Worker) | On Cloudflare |
 | `src/shared` | Code used by more than one of the above: scoring, lyrics, languages, what the relay carries | Everywhere |
 | `pipeline` | The song processor (Python): vocals out, lyrics timed, pitch mapped | On the computer |
