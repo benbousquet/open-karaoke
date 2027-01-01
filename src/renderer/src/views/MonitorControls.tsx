@@ -59,6 +59,11 @@ export function MonitorControls() {
         <span>{t('monitor.amount', { percent: percent(settings.amount) })}</span>
         <input type="range" min="0" max="1" step="0.05" value={settings.amount} disabled={settings.preset === 'plain'} onChange={(event) => change({ amount: Number(event.target.value) })} />
       </label>
+      {status.held && (
+        <p className="monitor-note warn" role="status">
+          {t('monitor.party')}
+        </p>
+      )}
       {status.howls > 0 && (
         <p className="monitor-note warn" role="status">
           {t('monitor.howled')}

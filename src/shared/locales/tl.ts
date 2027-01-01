@@ -197,6 +197,7 @@ export const tl: Locale = {
     'monitor.latencyLate': 'Naririnig mo ang sarili mo nang mga {ms} ms na huli, sapat para magmukhang echo. Mas mabilis ang speaker o headphones na may kable kaysa sa Bluetooth o TV.',
     'monitor.howled': 'Nagsimulang humuni ang mic kaya hininaan ang boses mo. Ilayo ito sa speaker, o gumamit ng headphones.',
     'monitor.light': 'Naka-on ang efficiency mode, kaya mas maikli ang mga reverb.',
+    'monitor.party': 'May watch party na hindi kasama ang mga mic ng kumakanta, kaya hindi rin pinapatugtog dito ang boses mo: naririnig ng mga nanonood ang lahat ng pinapatugtog ng app. Para marinig ang sarili, i-check ang pagsama ng mga mic sa watch party.',
     'settings.on': 'On',
     'settings.off': 'Off',
     'settings.autoDelay': 'Automatic na mic timing',

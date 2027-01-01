@@ -35,13 +35,15 @@ export interface MonitorStatus {
   latencyMs: number | null
   /** How many times this song the voice was turned down because a microphone howled. */
   howls: number
+  /** A watch party that is not to carry the singers' voices is on, so they are not played. */
+  held: boolean
 }
 
-let status: MonitorStatus = { live: false, latencyMs: null, howls: 0 }
+let status: MonitorStatus = { live: false, latencyMs: null, howls: 0, held: false }
 const listeners = new Set<() => void>()
 function report(next: Partial<MonitorStatus>): void {
   const merged = { ...status, ...next }
-  if (merged.live === status.live && merged.latencyMs === status.latencyMs && merged.howls === status.howls) return
+  if (merged.live === status.live && merged.latencyMs === status.latencyMs && merged.howls === status.howls && merged.held === status.held) return
   const liveChanged = merged.live !== status.live
   status = merged
   for (const listener of listeners) listener()
@@ -58,6 +60,21 @@ export const useMonitorStatus = (): MonitorStatus => useSyncExternalStore(subscr
  * while this is true, and must not add the microphones a second time.
  */
 export const monitorLive = (): boolean => status.live
+
+/** Fired on `window` when what a watch party allows changes. */
+const MONITOR_ALLOWED = 'utabako:monitor-allowed'
+let allowed = true
+/**
+ * Said by the watch party (see `partyAllowsMonitor`): a party sends viewers
+ * everything the app plays, so while one is on without the singers'
+ * microphones, the voices must not be played at all.
+ */
+export function setMonitorAllowed(next: boolean): void {
+  if (next === allowed) return
+  allowed = next
+  report({ held: !next })
+  window.dispatchEvent(new Event(MONITOR_ALLOWED))
+}
 
 /** One microphone, as the monitor needs it. */
 export interface MonitoredMic {
@@ -101,6 +118,7 @@ export class VoiceMonitor {
   private active = true
   private factor = 1
   private readonly onChange = () => this.apply(loadMonitor())
+  private readonly onAllowed = () => this.sync()
 
   constructor(
     private readonly context: AudioContext,
@@ -120,6 +138,7 @@ export class VoiceMonitor {
     this.scale = new GainNode(context, { gain: 1 / LIMITER_REACH })
     this.bus.connect(this.scale).connect(this.limiter).connect(context.destination)
     window.addEventListener(MONITOR_CHANGED, this.onChange)
+    window.addEventListener(MONITOR_ALLOWED, this.onAllowed)
     this.apply(this.settings)
   }
 
@@ -137,7 +156,7 @@ export class VoiceMonitor {
   }
 
   private get playing(): boolean {
-    return this.settings.on && this.active && this.mics.length > 0 && this.context.state !== 'closed'
+    return this.settings.on && allowed && this.active && this.mics.length > 0 && this.context.state !== 'closed'
   }
 
   /** Use these settings: build the effects they ask for, and connect or let go of the microphones. */
@@ -237,9 +256,10 @@ export class VoiceMonitor {
 
   close(): void {
     window.removeEventListener(MONITOR_CHANGED, this.onChange)
+    window.removeEventListener(MONITOR_ALLOWED, this.onAllowed)
     this.mics = []
     this.sync()
     for (const node of [...this.effects.nodes, this.input, this.filter, this.bus, this.tap, this.scale, this.limiter]) node.disconnect()
-    report({ live: false, latencyMs: null, howls: 0 })
+    report({ live: false, latencyMs: null, howls: 0, held: !allowed })
   }
 }

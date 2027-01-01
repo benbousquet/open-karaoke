@@ -44,6 +44,15 @@ export const WATCH_AUDIO_BITS = 128_000
  */
 export const micShare = (appPlaysVoices: boolean): number => (appPlaysVoices ? 0 : 1)
 
+/**
+ * Whether the app may play the singers' voices through the speakers (hearing
+ * yourself) given the party. A party sends viewers everything the app plays,
+ * so while one is on the host's choice about microphones decides: voices that
+ * were not to be sent are not played either. Otherwise switching on "hear
+ * yourself" would quietly send the room's voices to everyone watching.
+ */
+export const partyAllowsMonitor = (partyOn: boolean, voicesIncluded: boolean): boolean => !partyOn || voicesIncluded
+
 // ---------------------------------------------------------------- the link
 
 /** A party's key: sixteen random bytes, written in letters that are safe in an address. */

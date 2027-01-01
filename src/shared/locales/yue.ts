@@ -197,6 +197,7 @@ export const yue: Locale = {
     'monitor.latencyLate': '你聽到自己把聲大約遲 {ms} ms，聽落似回音。有線喇叭或者耳機會快過藍牙或者電視。',
     'monitor.howled': '支咪開始嘯叫，所以收細咗你把聲。請將支咪移離喇叭，或者用耳機。',
     'monitor.light': '流暢模式開咗，所以混響會短啲。',
+    'monitor.party': '而家開緊嘅睇片派對冇包括歌手支咪，所以呢度都唔會播你把聲：觀眾會聽到 app 播嘅所有聲。想聽到自己把聲，請喺睇片派對度剔選包括咪聲。',
     'settings.on': '開啟',
     'settings.off': '關閉',
     'settings.autoDelay': '自動校正咪延遲',

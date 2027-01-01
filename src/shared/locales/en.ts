@@ -198,6 +198,7 @@ const text = {
   'monitor.latencyLate': 'You hear yourself about {ms} ms late, enough to sound like an echo of its own. Wired speakers or headphones are quicker than Bluetooth or a TV.',
   'monitor.howled': 'The microphone started to howl, so your voice was turned down. Move it away from the speakers, or use headphones.',
   'monitor.light': 'Efficiency mode is on, so reverbs are shorter.',
+  'monitor.party': 'A watch party is on without the singers’ microphones, so your voice is not played here either: viewers hear everything the app plays. To hear yourself, tick “Include the singers’ microphones” in the watch party.',
   'settings.on': 'On',
   'settings.off': 'Off',
   'settings.autoDelay': 'Automatic mic timing',

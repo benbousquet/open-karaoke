@@ -197,6 +197,7 @@ export const zhHant: Locale = {
     'monitor.latencyLate': '你聽到自己的聲音大約晚 {ms} ms，聽起來會像回音。有線喇叭或耳機比藍牙或電視更快。',
     'monitor.howled': '麥克風開始嘯叫，所以調小了你的聲音。請讓它遠離喇叭，或使用耳機。',
     'monitor.light': '流暢模式已開啟，殘響會短一些。',
+    'monitor.party': '目前的觀看派對沒有包含歌手的麥克風，所以這裡也不會播放你的聲音：觀眾會聽到應用程式播放的所有聲音。想聽到自己的聲音，請在觀看派對中勾選包含麥克風。',
     'settings.on': '開啟',
     'settings.off': '關閉',
     'settings.autoDelay': '自動校正麥克風延遲',

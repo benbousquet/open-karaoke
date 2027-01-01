@@ -197,6 +197,7 @@ export const es: Locale = {
     'monitor.latencyLate': 'Te escuchas con unos {ms} ms de retraso, suficiente para que suene como un eco. Los altavoces o auriculares con cable son más rápidos que el Bluetooth o un televisor.',
     'monitor.howled': 'El micrófono empezó a pitar, así que se bajó tu voz. Aléjalo de los altavoces o usa auriculares.',
     'monitor.light': 'El modo eficiente está activado, así que las reverberaciones son más cortas.',
+    'monitor.party': 'Hay una fiesta para ver en marcha sin los micrófonos de quienes cantan, así que tu voz tampoco se reproduce aquí: quienes miran escuchan todo lo que reproduce la app. Para escucharte, marca la opción de incluir los micrófonos en la fiesta.',
     'settings.on': 'Activada',
     'settings.off': 'Desactivada',
     'settings.autoDelay': 'Sincronización automática del micrófono',

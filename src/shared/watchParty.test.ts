@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   micShare,
+  partyAllowsMonitor,
   bufferDelay,
   changeViewer,
   cleanIceServers,
@@ -222,5 +223,17 @@ describe('the microphones in a party’s sound', () => {
   it('are added unless the app is already playing the voices itself', () => {
     expect(micShare(false)).toBe(1)
     expect(micShare(true)).toBe(0)
+  })
+})
+
+describe('hearing yourself during a party', () => {
+  it('is up to the singer when no party is on', () => {
+    expect(partyAllowsMonitor(false, false)).toBe(true)
+  })
+  it('is held back while a party is on without the microphones, since viewers hear all the app plays', () => {
+    expect(partyAllowsMonitor(true, false)).toBe(false)
+  })
+  it('is allowed once the host has chosen to send the voices', () => {
+    expect(partyAllowsMonitor(true, true)).toBe(true)
   })
 })

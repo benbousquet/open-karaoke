@@ -197,6 +197,7 @@ export const fr: Locale = {
     'monitor.latencyLate': 'Vous vous entendez avec environ {ms} ms de retard, assez pour donner un effet d’écho. Des haut-parleurs ou un casque filaires sont plus rapides que le Bluetooth ou un téléviseur.',
     'monitor.howled': 'Le micro a commencé à siffler : votre voix a été baissée. Éloignez-le des haut-parleurs ou utilisez un casque.',
     'monitor.light': 'Le mode économe est activé : les réverbérations sont plus courtes.',
+    'monitor.party': 'Une soirée est en cours sans les micros des chanteurs : votre voix n’est donc pas diffusée ici non plus, car les spectateurs entendent tout ce que l’application diffuse. Pour vous entendre, cochez l’option qui inclut les micros dans la soirée.',
     'settings.on': 'Activé',
     'settings.off': 'Désactivé',
     'settings.autoDelay': 'Synchro automatique du micro',

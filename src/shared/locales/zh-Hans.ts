@@ -197,6 +197,7 @@ export const zhHans: Locale = {
     'monitor.latencyLate': '你听到自己的声音大约晚 {ms} ms，听起来会像回声。有线扬声器或耳机比蓝牙或电视更快。',
     'monitor.howled': '麦克风开始啸叫，所以调小了你的声音。请让它远离扬声器，或使用耳机。',
     'monitor.light': '流畅模式已开启，混响会短一些。',
+    'monitor.party': '当前的观看派对没有包含歌手的麦克风，所以这里也不会播放你的声音：观众会听到应用播放的所有声音。想听到自己的声音，请在观看派对中勾选包含麦克风。',
     'settings.on': '开启',
     'settings.off': '关闭',
     'settings.autoDelay': '自动校准麦克风延迟',

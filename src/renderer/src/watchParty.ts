@@ -15,6 +15,7 @@ import {
   changeViewer,
   fromViewer,
   micShare,
+  partyAllowsMonitor,
   musicSound,
   refusalFor,
   WATCH_AUDIO_BITS,
@@ -33,7 +34,7 @@ import {
 } from '@shared/watchParty'
 import { fromFeedViewer, STAGE_CHANNEL, type FeedPong } from '@shared/stageFeed'
 import { loadMicDevices, MIC_CHANGED, openMicStream } from './audio/micDevice'
-import { MONITOR_LIVE, monitorLive } from './audio/monitor'
+import { MONITOR_LIVE, monitorLive, setMonitorAllowed } from './audio/monitor'
 import { hostClock, stageFeed } from './stageFeed'
 
 /** How long this end looks for its own addresses before answering, in ms. */
@@ -112,6 +113,8 @@ class WatchParty {
 
   private set(change: Partial<PartyState>): void {
     this.state = { ...this.state, ...change }
+    // Everything the app plays is sent to viewers: the singers' voices are played here only if they were to be sent.
+    setMonitorAllowed(partyAllowsMonitor(this.state.phase !== 'off', this.state.voice))
     for (const listener of this.listeners) listener()
   }
 
