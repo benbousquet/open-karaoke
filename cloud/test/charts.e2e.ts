@@ -104,6 +104,10 @@ try {
   check('a takedown removes every chart for the video in one step', (await best()) === null && (relay.sql(`select count(*) as n from chart where video_id = '${VIDEO}' and removed_at is null`) as { n: number }[])[0].n === 0)
   check('and no new one is accepted for it', (await share(ken.token, await toChart(song(0.4), VIDEO, 10, true))).status === 451)
   check('other videos are untouched', (await best(OTHER)) !== null)
+  // Even a chart that somehow stayed live (added by hand, say) is not handed out while the ban stands.
+  relay.sql(`update chart set removed_at = null where video_id = '${VIDEO}'`)
+  check('the ban holds where charts are handed out, too', (await best()) === null)
+  relay.sql(`update chart set removed_at = '2027-01-01' where video_id = '${VIDEO}'`)
   relay.sql(takedownSql(VIDEO, { undo: true }))
   check('lifting it lets charts be shared again', (await share(ken.token, await toChart(song(0.4), VIDEO, 10, true))).status === 201)
 
@@ -111,6 +115,10 @@ try {
   let refused = 0
   for (let tries = 0; tries < 12; tries++) if ((await share(ken.token, await toChart(song(1 + tries / 10), OTHER, 10, true))).status === 429) refused++
   check('sharing is rate-limited', refused > 0)
+  // Deleting the account and signing in again is no way round the limit.
+  await fetch(`${origin}/account`, { method: 'DELETE', headers: bearer(ken.token) })
+  const kenAgain = await appSession(origin, standIn, 'github', '2002')
+  check('the limit survives deleting the account and making it again', kenAgain.account.id !== ken.account.id && (await share(kenAgain.token, await toChart(song(3), OTHER, 10, true))).status === 429)
 } finally {
   relay.stop()
 }

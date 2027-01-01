@@ -56,6 +56,12 @@ const tooMany = () => json(429, { error: 'Too many requests. Try again in a litt
 export interface Session {
   account: AccountInfo
   tokenHash: string
+  /**
+   * What this person's rate limits are counted under: a fingerprint of the
+   * sign-in itself, not the account's id, so deleting an account and making it
+   * again does not start the counts afresh. The counts run out within the hour.
+   */
+  limitKey: string
   /** How the session arrived: a cookie can be sent by any page the browser opens, a bearer token cannot. */
   via: 'bearer' | 'cookie'
 }
@@ -67,11 +73,12 @@ export async function sessionOf(request: Request, env: AccountEnv, now = Date.no
   const token = bearer ?? cookie(request.headers.get('Cookie'), SESSION_COOKIE)
   if (!token || !TOKEN.test(token)) return null
   const tokenHash = await sha256Hex(token)
-  const row = await env.DB.prepare('select a.id, a.provider, a.nickname, a.created_at from session s join account a on a.id = s.account_id where s.token_hash = ?1 and s.expires_at > ?2')
+  const row = await env.DB.prepare('select a.id, a.provider, a.provider_user, a.nickname, a.created_at from session s join account a on a.id = s.account_id where s.token_hash = ?1 and s.expires_at > ?2')
     .bind(tokenHash, seconds(now))
-    .first<{ id: string; provider: Provider; nickname: string; created_at: string }>()
+    .first<{ id: string; provider: Provider; provider_user: string; nickname: string; created_at: string }>()
   if (!row) return null
-  return { account: { id: row.id, provider: row.provider, nickname: row.nickname, createdAt: row.created_at }, tokenHash, via: bearer ? 'bearer' : 'cookie' }
+  const limitKey = (await sha256Hex(`who:${row.provider}:${row.provider_user}`)).slice(0, 24)
+  return { account: { id: row.id, provider: row.provider, nickname: row.nickname, createdAt: row.created_at }, tokenHash, limitKey, via: bearer ? 'bearer' : 'cookie' }
 }
 
 /**
@@ -229,7 +236,7 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
     return withCookie(json(200, { ok: true }), session.via === 'cookie' ? gone : [])
   }
 
-  if (!(await within(db, method === 'DELETE' ? LIMITS.remove : LIMITS.account, session.account.id, now))) return tooMany()
+  if (!(await within(db, method === 'DELETE' ? LIMITS.remove : LIMITS.account, session.limitKey, now))) return tooMany()
 
   if (method === 'PATCH') {
     const nickname = cleanNickname((await jsonBody(request))?.nickname)
@@ -251,6 +258,10 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
  * given to everyone, so they stay, with nobody's name on them. Opinions the
  * account gave about other people's charts go, and those charts are counted again.
  * (On a database that has no charts yet, those statements are left out.)
+ *
+ * Rate-limit counts are left to run out by themselves (within the hour): they are
+ * kept under a fingerprint of the sign-in, so that deleting an account and making
+ * it again is no way round a limit.
  */
 export async function deleteAccount(db: D1Database, id: string): Promise<void> {
   const sharing = (await db.prepare("select 1 from sqlite_master where type = 'table' and name = 'chart_report'").first()) != null
@@ -264,7 +275,6 @@ export async function deleteAccount(db: D1Database, id: string): Promise<void> {
       : []),
     db.prepare('delete from session where account_id = ?1').bind(id),
     db.prepare('delete from handoff where account_id = ?1').bind(id),
-    db.prepare('delete from rate where key like ?1').bind(`%:${id}`),
     db.prepare('delete from account where id = ?1').bind(id),
   ])
 }

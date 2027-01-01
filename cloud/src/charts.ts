@@ -39,9 +39,10 @@ export async function charts(request: Request, url: URL, env: AccountEnv): Promi
   if (!session) return json(401, { error: 'Sign in to do that.' })
   if (!ownRequest(request, url, env, session)) return json(403, { error: 'Not allowed from here' })
   const me = session.account.id
+  const counted = session.limitKey
 
   if (share) {
-    if (!(await within(db, CHART_LIMITS.upload, me, now))) return tooMany()
+    if (!(await within(db, CHART_LIMITS.upload, counted, now))) return tooMany()
     const sent = await limited(request, MAX_CHART_BYTES)
     if (sent === false) return json(413, { error: 'That chart is too large.' })
     let value: unknown
@@ -53,23 +54,24 @@ export async function charts(request: Request, url: URL, env: AccountEnv): Promi
     const accepted = acceptChart(value)
     if ('refused' in accepted) return json(400, { error: `That chart cannot be shared (${accepted.refused}).` })
     const { chart } = accepted
-    if (await db.prepare('select 1 from takedown where video_id = ?1').bind(chart.videoId).first()) {
-      return json(451, { error: 'Charts for this video are not accepted.' })
-    }
     // Stored as rebuilt, never as sent.
     const body = JSON.stringify(chart)
     const hash = await sha256Hex(body)
-    const same = await db.prepare('select id, version from chart where author_id = ?1 and body_hash = ?2 and removed_at is null').bind(me, hash).first<{ id: string; version: number }>()
+    const same = await db.prepare('select id, version from chart where author_id = ?1 and body_hash = ?2 and removed_at is null and not exists (select 1 from takedown t where t.video_id = chart.video_id)').bind(me, hash).first<{ id: string; version: number }>()
     if (same) return json(200, { id: same.id, version: same.version, already: true })
     const id = crypto.randomUUID()
-    // The version is one more than the newest for this video, worked out in the same statement that adds the row.
+    // One statement does it all: the version is one more than the newest for this video, and the
+    // row is only added if the video has not been taken down, so a takedown cannot be raced.
     const added = await db
       .prepare(
-        'insert into chart (id, video_id, audio_seconds, version, body, body_hash, author_id, created_at) values (?1, ?2, ?3, (select coalesce(max(version), 0) + 1 from chart where video_id = ?2), ?4, ?5, ?6, ?7) returning version',
+        `insert into chart (id, video_id, audio_seconds, version, body, body_hash, author_id, created_at)
+         select ?1, ?2, ?3, (select coalesce(max(version), 0) + 1 from chart where video_id = ?2), ?4, ?5, ?6, ?7
+         where not exists (select 1 from takedown where video_id = ?2) returning version`,
       )
       .bind(id, chart.videoId, chart.audioSeconds, body, hash, me, new Date(now).toISOString())
       .first<{ version: number }>()
-    return json(201, { id, version: added?.version ?? 1 })
+    if (!added) return json(451, { error: 'Charts for this video are not accepted.' })
+    return json(201, { id, version: added.version })
   }
 
   const id = parts[1]
@@ -78,14 +80,14 @@ export async function charts(request: Request, url: URL, env: AccountEnv): Promi
 
   if (withdraw) {
     if (found.author_id !== me) return json(403, { error: 'Only the person who shared a chart can withdraw it.' })
-    if (!(await within(db, CHART_LIMITS.upload, me, now))) return tooMany()
+    if (!(await within(db, CHART_LIMITS.upload, counted, now))) return tooMany()
     await db.prepare('update chart set removed_at = ?1 where id = ?2').bind(new Date(now).toISOString(), id).run()
     return json(200, { ok: true })
   }
 
   // A report: one opinion per account, which can be changed.
   if (found.author_id === me) return json(403, { error: 'This is your own chart.' })
-  if (!(await within(db, CHART_LIMITS.report, me, now))) return tooMany()
+  if (!(await within(db, CHART_LIMITS.report, counted, now))) return tooMany()
   let good: unknown
   try {
     good = (JSON.parse((await limited(request, 256)) || '{}') as { good?: unknown }).good
@@ -116,6 +118,7 @@ async function lookUp(url: URL, env: AccountEnv): Promise<Response> {
   const found = await env.DB?.prepare(
     `select c.id, c.version, c.body, a.nickname from chart c left join account a on a.id = c.author_id
      where c.video_id = ?1 and c.removed_at is null and abs(c.audio_seconds - ?2) <= ?3 and c.good - c.bad > ?4
+       and not exists (select 1 from takedown t where t.video_id = c.video_id)
      order by (c.good - c.bad) desc, c.version desc, c.created_at desc limit 1`,
   )
     .bind(asked.videoId, asked.seconds, SAME_LENGTH, HIDDEN_AT)
