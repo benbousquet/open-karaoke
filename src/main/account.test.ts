@@ -63,7 +63,7 @@ describe('the app’s account', () => {
     const url = new URL(address)
     const code = randomToken()
     relay.handoffs.set(code, url.searchParams.get('challenge')!)
-    const page = await fetch(`http://127.0.0.1:${url.searchParams.get('port')}/signed-in?code=${code}`)
+    const page = await fetch(`http://127.0.0.1:${url.searchParams.get('port')}/signed-in?state=${url.searchParams.get('state')}&code=${code}`)
     expect(await page.text()).toContain('All &#60;done&#62;')
   }
 
@@ -94,7 +94,7 @@ describe('the app’s account', () => {
       return signsIn(address)
     }
     expect(await account.signIn('github', 'All <done>')).toBe(true)
-    expect(asked).toMatch(new RegExp(`^${origin}/auth/github/start\\?port=\\d+&challenge=[A-Za-z0-9_-]{43}$`))
+    expect(asked).toMatch(new RegExp(`^${origin}/auth/github/start\\?port=\\d+&challenge=[A-Za-z0-9_-]{43}&state=[A-Za-z0-9_-]{43}$`))
     expect(account.state()).toMatchObject({ account: { provider: 'github', nickname: 'Singer 1234' }, signingIn: false, remembered: true })
     const token = (await account.authorization())!.replace('Bearer ', '')
     expect(relay.sessions.has(token)).toBe(true)
@@ -106,17 +106,20 @@ describe('the app’s account', () => {
     expect(changes).toBeGreaterThan(0)
   })
 
-  it('is not ended by a page that is not the end of its own sign-in', async () => {
+  it('is not ended, or slowed, by anything that is not its own return', async () => {
     const account = make()
     browser = async (address) => {
-      const port = new URL(address).searchParams.get('port')
-      expect((await fetch(`http://127.0.0.1:${port}/signed-in?code=short`)).status).toBe(404)
-      expect((await fetch(`http://127.0.0.1:${port}/other?code=${randomToken()}`)).status).toBe(404)
-      // A code the relay never issued for this app's challenge: refused, and the app goes on waiting.
-      expect((await fetch(`http://127.0.0.1:${port}/signed-in?code=${randomToken()}`)).status).toBe(400)
+      const url = new URL(address)
+      const door = `http://127.0.0.1:${url.searchParams.get('port')}`
+      const mark = url.searchParams.get('state')
+      // Without this sign-in's mark nothing is found, however often it is tried, and none of it counts.
+      for (let knock = 0; knock < 20; knock++) expect((await fetch(`${door}/signed-in?state=${randomToken()}&code=${randomToken()}`)).status).toBe(404)
+      expect((await fetch(`${door}/signed-in?code=${randomToken()}`)).status).toBe(404)
+      expect((await fetch(`${door}//signed-in?state=${mark}&code=${randomToken()}`)).status).toBe(404)
+      expect((await fetch(`${door}/other?state=${mark}&code=${randomToken()}`)).status).toBe(404)
+      // With the mark but a code the relay never issued for this app: refused, and the app goes on waiting.
+      expect((await fetch(`${door}/signed-in?state=${mark}&code=${randomToken()}`)).status).toBe(400)
       expect(account.state()).toMatchObject({ account: null, signingIn: true })
-      // An address that would not parse is simply not found.
-      expect((await fetch(`http://127.0.0.1:${port}//signed-in?code=${randomToken()}`)).status).toBe(404)
       // Then the real one arrives.
       await signsIn(address)
     }
@@ -193,15 +196,16 @@ describe('the app’s account', () => {
     expect(relay.sessions.size).toBe(1)
   })
 
-  it('puts only a few codes to the relay, however many arrive', async () => {
+  it('puts only a few codes to the relay, even from something that knows the mark', async () => {
     const account = make()
-    const answers: number[] = []
+    let answers: number[] = []
     browser = async (address) => {
-      const port = new URL(address).searchParams.get('port')
-      for (let knock = 0; knock < 8; knock++) answers.push((await fetch(`http://127.0.0.1:${port}/signed-in?code=${randomToken()}`)).status)
+      const url = new URL(address)
+      // All at once: they are checked one at a time, in turn.
+      answers = await Promise.all(Array.from({ length: 8 }, () => fetch(`http://127.0.0.1:${url.searchParams.get('port')}/signed-in?state=${url.searchParams.get('state')}&code=${randomToken()}`).then((response) => response.status)))
       account.cancel()
     }
     expect(await account.signIn('github', 'x')).toBe(false)
-    expect(answers).toEqual([400, 400, 400, 400, 400, 429, 429, 429])
+    expect(answers.sort()).toEqual([400, 400, 400, 400, 400, 429, 429, 429])
   })
 })

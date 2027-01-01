@@ -15,7 +15,7 @@
  */
 import { promises as fs, readFileSync } from 'node:fs'
 import http from 'node:http'
-import { isProvider, pkceChallenge, PROVIDERS, randomToken, TOKEN, type AccountInfo, type Provider } from '@shared/account'
+import { isProvider, pkceChallenge, PROVIDERS, randomToken, sameSecret, TOKEN, type AccountInfo, type Provider } from '@shared/account'
 import type { AccountState } from '@shared/types'
 
 /** The operating system's secure store, as much of it as this needs (Electron's `safeStorage`). */
@@ -169,6 +169,8 @@ export class Account {
     if (!this.allowed()) return false
     const verifier = randomToken()
     const challenge = await pkceChallenge(verifier)
+    /** This sign-in's own mark: the relay hands it back with the code, and nothing without it is listened to. */
+    const mark = randomToken()
     const page = (text: string) =>
       `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Karaoke</title>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#061422;color:#eaf6ff;font:600 1.1rem/1.5 system-ui;text-align:center;padding:32px"><p>${escapeHtml(text)}</p>`
@@ -191,31 +193,31 @@ export class Account {
       // Only this computer can reach it, and only for as long as the sign-in takes.
       const server = http.createServer((request, response) => {
         // Matched as text, not parsed: nothing odd in an address can throw here.
-        const given = request.method === 'GET' ? (/^\/signed-in\?code=([A-Za-z0-9_-]{43})$/.exec(request.url ?? '')?.[1] ?? '') : ''
-        if (!given) {
+        const arrived = request.method === 'GET' ? /^\/signed-in\?state=([A-Za-z0-9_-]{43})&code=([A-Za-z0-9_-]{43})$/.exec(request.url ?? '') : null
+        // Only the relay was told this sign-in's mark, so only its return carries it. Anything
+        // else that knocks (another program, a page guessing the port) is not found, and costs nothing.
+        if (!arrived || !sameSecret(arrived[1], mark)) {
           response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found')
           return
         }
-        // Each code is put to the relay, so only a few are ever tried, one at a time: something
-        // else on this computer knocking on the door cannot make the app flood the relay.
-        if (asking || tries >= MOST_CODES) {
-          response.writeHead(429, { 'Content-Type': 'text/plain' }).end('Too many attempts')
-          return
-        }
-        asking = true
-        tries++
-        // A code that is not this sign-in's own changes nothing: the app goes on waiting for the real one.
-        void exchange(given).then((ok) => {
-          asking = false
-          if (!ok) return response.writeHead(400, { 'Content-Type': 'text/plain' }).end('This is not the sign-in Open Karaoke is waiting for.')
+        // One at a time, so a return that arrives while another is being checked waits its turn.
+        queue = queue.then(async () => {
+          if (over) return void response.writeHead(410, { 'Content-Type': 'text/plain' }).end('This sign-in is over.')
+          // Each code is put to the relay, so only a few are ever tried.
+          if (tries >= MOST_CODES) return void response.writeHead(429, { 'Content-Type': 'text/plain' }).end('Too many attempts')
+          tries++
+          // A code that is not this sign-in's own changes nothing: the app goes on waiting for the real one.
+          if (!(await exchange(arrived[2]))) return void response.writeHead(400, { 'Content-Type': 'text/plain' }).end('This is not the sign-in Open Karaoke is waiting for.')
           response.writeHead(200, headers).end(page(landing))
           finish(true)
         })
       })
-      let asking = false
+      let queue: Promise<void> = Promise.resolve()
       let tries = 0
+      let over = false
       const timer = setTimeout(() => finish(false), SIGN_IN_WITHIN)
       const finish = (ok: boolean): void => {
+        over = true
         clearTimeout(timer)
         server.close()
         server.closeIdleConnections()
@@ -228,7 +230,7 @@ export class Account {
       server.listen(0, '127.0.0.1', () => {
         const { port } = server.address() as { port: number }
         this.changed()
-        this.browse(`${this.relay}/auth/${provider}/start?port=${port}&challenge=${challenge}`).catch(() => finish(false))
+        this.browse(`${this.relay}/auth/${provider}/start?port=${port}&challenge=${challenge}&state=${mark}`).catch(() => finish(false))
       })
     })
     this.changed()

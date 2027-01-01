@@ -74,10 +74,14 @@ describe('cookies', () => {
 
 describe('where a sign-in returns to', () => {
   const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
-  const target = (query: string) => signInTarget(new URLSearchParams(query))
+  const state = 'st4te-st4te-st4te-st4te-st4te-st4te-st4te-s'
+  const target = (query: string) => signInTarget(new URLSearchParams(query.includes('port=') ? `${query}&state=${state}` : query))
 
   it('takes the app on this computer, or a phone at its party', () => {
-    expect(target(`port=51234&challenge=${challenge}`)).toEqual({ kind: 'app', port: 51234, challenge })
+    expect(target(`port=51234&challenge=${challenge}`)).toEqual({ kind: 'app', port: 51234, challenge, state })
+    // Without the app's own mark it is not a sign-in the app started.
+    expect(signInTarget(new URLSearchParams(`port=51234&challenge=${challenge}`))).toBeNull()
+    expect(signInTarget(new URLSearchParams(`port=51234&challenge=${challenge}&state=short`))).toBeNull()
     expect(target('party=abcdefgh2345')).toEqual({ kind: 'phone', party: 'abcdefgh2345' })
   })
 
@@ -94,7 +98,7 @@ describe('where a sign-in returns to', () => {
   })
 
   it('only ever returns to this computer or to the relay itself', () => {
-    expect(returnAddress({ kind: 'app', port: 51234, challenge }, 'code')).toBe('http://127.0.0.1:51234/signed-in?code=code')
+    expect(returnAddress({ kind: 'app', port: 51234, challenge, state }, 'code')).toBe(`http://127.0.0.1:51234/signed-in?state=${state}&code=code`)
     expect(returnAddress({ kind: 'phone', party: 'abcdefgh2345' }, 'code')).toBe('/r/abcdefgh2345')
   })
 })

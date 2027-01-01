@@ -36,9 +36,10 @@ async function browse(cookies: Jar, start: string): Promise<{ last: Response; la
 async function appSignIn(name: string, user: string): Promise<{ token: string; account: { id: string; nickname: string; provider: string; createdAt: string } }> {
   standIn.signInAs(user)
   const verifier = randomToken()
-  const { landed } = await browse(jar(), `${origin}/auth/${name}/start?port=51234&challenge=${await pkceChallenge(verifier)}`)
+  const mark = randomToken()
+  const { landed } = await browse(jar(), `${origin}/auth/${name}/start?port=51234&challenge=${await pkceChallenge(verifier)}&state=${mark}`)
   const back = new URL(landed)
-  check(`${name}: the browser is sent back to the app on this computer`, back.origin === 'http://127.0.0.1:51234' && back.pathname === '/signed-in')
+  check(`${name}: the browser is sent back to the app on this computer`, back.origin === 'http://127.0.0.1:51234' && back.pathname === '/signed-in' && back.searchParams.get('state') === mark)
   const response = await fetch(`${origin}/auth/exchange`, { method: 'POST', body: JSON.stringify({ code: back.searchParams.get('code'), verifier }) })
   check(`${name}: the app swaps its one-time code for a session`, response.status === 200)
   return (await response.json()) as Awaited<ReturnType<typeof appSignIn>>
@@ -84,8 +85,9 @@ try {
   // ---- things that must not work
   {
     const verifier = randomToken()
+    const mark = randomToken()
     standIn.signInAs('2002')
-    const { landed } = await browse(jar(), `${origin}/auth/github/start?port=51234&challenge=${await pkceChallenge(verifier)}`)
+    const { landed } = await browse(jar(), `${origin}/auth/github/start?port=51234&challenge=${await pkceChallenge(verifier)}&state=${mark}`)
     const code = new URL(landed).searchParams.get('code')
     const wrong = await fetch(`${origin}/auth/exchange`, { method: 'POST', body: JSON.stringify({ code, verifier: randomToken() }) })
     check('a one-time code is useless without the app’s own verifier', wrong.status === 400)
@@ -106,7 +108,7 @@ try {
     const replay = await fetch(callback, { redirect: 'manual', headers: { Cookie: victim.header() } })
     check('and only once', replay.status === 400)
   }
-  for (const bad of ['port=80&challenge=x', 'party=../../x', 'port=51234&challenge=short', '']) {
+  for (const bad of ['port=80&challenge=x', 'party=../../x', 'port=51234&challenge=short', `port=51234&challenge=${await pkceChallenge('x')}`, '']) {
     const response = await fetch(`${origin}/auth/github/start?${bad}`, { redirect: 'manual' })
     check(`a sign-in that would return somewhere odd is refused (${bad || 'nothing'})`, response.status === 400 && !response.headers.get('Location'))
   }

@@ -115,7 +115,10 @@ export const setCookie = (name: string, value: string, seconds: number): string 
  * party it came from. Nothing else: the relay never redirects to an address it
  * was simply handed.
  */
-export type SignInTarget = { kind: 'app'; port: number; challenge: string } | { kind: 'phone'; party: string }
+export type SignInTarget =
+  /** `state` is the app's own mark on this sign-in, handed back with the code so the app can tell its own return from anything else that knocks. */
+  | { kind: 'app'; port: number; challenge: string; state: string }
+  | { kind: 'phone'; party: string }
 
 const PARTY = /^[a-z2-7]{12}$/
 
@@ -124,12 +127,13 @@ export function signInTarget(params: URLSearchParams): SignInTarget | null {
   if (party != null) return PARTY.test(party) && !params.has('port') ? { kind: 'phone', party } : null
   const port = Number(params.get('port'))
   const challenge = params.get('challenge') ?? ''
-  if (!/^\d{4,5}$/.test(params.get('port') ?? '') || port < 1024 || port > 65535 || !CHALLENGE.test(challenge)) return null
-  return { kind: 'app', port, challenge }
+  const state = params.get('state') ?? ''
+  if (!/^\d{4,5}$/.test(params.get('port') ?? '') || port < 1024 || port > 65535 || !CHALLENGE.test(challenge) || !TOKEN.test(state)) return null
+  return { kind: 'app', port, challenge, state }
 }
 
 /** The address the browser is sent to once sign-in is over. `code` is the one-time code for the app. */
-export const returnAddress = (target: SignInTarget, code: string): string => (target.kind === 'app' ? `http://127.0.0.1:${target.port}/signed-in?code=${code}` : `/r/${target.party}`)
+export const returnAddress = (target: SignInTarget, code: string): string => (target.kind === 'app' ? `http://127.0.0.1:${target.port}/signed-in?state=${target.state}&code=${code}` : `/r/${target.party}`)
 
 // ---- what a provider says about who signed in
 
