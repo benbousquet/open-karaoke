@@ -6,9 +6,11 @@ import { BackIcon } from './components/Icon'
 import { KeySheet } from './components/KeySheet'
 import { NameSheet } from './components/NameSheet'
 import { Side } from './components/Side'
+import { WatchDock } from './components/WatchDock'
 import { createSend, EMPTY_STATE, errorText, eventsPath, type Answers, type PhoneState } from './lib/api'
 import { CODE } from '@shared/relayProtocol'
 import { DirectLink } from './lib/directLink'
+import { askWatch, Watcher } from './lib/watch'
 import { keepFor } from './lib/keep'
 import { PhoneMic } from './lib/phoneMic'
 import { moveItem } from './lib/queue'
@@ -32,6 +34,8 @@ export interface Setup {
   /** The screen to open on, and whether to slide it over the home screen straight away. */
   screen: ScreenId
   slid: boolean
+  /** The key of a watch party, when the page was opened from a party's link; otherwise null. */
+  watchKey: string | null
 }
 
 /** Recommendations ask YouTube, so the answer is kept for a few minutes. */
@@ -48,7 +52,7 @@ const RECONNECT_MS = 2000
  * that asks for a name, the sheet that asks for a key, and short messages.
  */
 export function App({ setup }: { setup: Setup }) {
-  const { words, languages, token, client } = setup
+  const { words, languages, token, client, watchKey } = setup
 
   // ---- words
   const [language, setLanguageCode] = useState(() => startingLanguage(words, localStorage.getItem('language'), setup.guess))
@@ -84,6 +88,15 @@ export function App({ setup }: { setup: Setup }) {
   )
   // Readings go down the direct link when there is one, and the usual way otherwise.
   const mic = useMemo(() => new PhoneMic((readings) => void (direct?.send(readings) || send('POST', 'mic', { readings }).catch(() => undefined))), [send, direct])
+
+  // ---- the watch party: the host's screen, shown above the remote when the page came from a party's link
+  const watcher = useMemo(() => {
+    if (!watchKey) return null
+    const made = new Watcher(askWatch(token, client, watchKey))
+    made.name = savedSinger
+    return made
+  }, [token, client, watchKey])
+  useEffect(() => () => watcher?.leave(), [watcher])
 
   // ---- which screen is open
   const wide = useMedia('(min-width: 700px)')
@@ -140,6 +153,7 @@ export function App({ setup }: { setup: Setup }) {
         source.close()
         void mic.stop() // a removed phone stops listening, too
         direct?.close()
+        watcher?.leave() // and stops watching
         setRemoved(true)
       })
       source.onerror = () => {
@@ -155,7 +169,7 @@ export function App({ setup }: { setup: Setup }) {
       void mic.stop()
       direct?.close()
     }
-  }, [token, client, mic, direct])
+  }, [token, client, mic, direct, watcher])
 
   // ---- your name
   const [singer, setSinger] = useState(savedSinger)
@@ -244,9 +258,10 @@ export function App({ setup }: { setup: Setup }) {
     flags.keysheet = keyOpen ? 'open' : 'closed'
     if (removed) flags.removed = 'true'
     else delete flags.removed
-  }, [slid, nameOpen, keyOpen, removed])
+    if (watcher) flags.watch = 'true'
+  }, [slid, nameOpen, keyOpen, removed, watcher])
 
-  const remote: Remote = { t, language, languages, setLanguage, state, heardAt, send, mine, picks, mic, direct, toast, control, add: (...args) => void add(...args), askKey, moveTo }
+  const remote: Remote = { t, language, languages, setLanguage, state, heardAt, send, mine, picks, mic, direct, watching: watcher != null, toast, control, add: (...args) => void add(...args), askKey, moveTo }
 
   return (
     <RemoteContext.Provider value={remote}>
@@ -254,6 +269,7 @@ export function App({ setup }: { setup: Setup }) {
       <div className="backdrop">
         <Sky japanese={language === 'ja'} />
       </div>
+      {watcher && <WatchDock watcher={watcher} />}
       <div className="panes">
         <Home singer={singer} current={wide ? screen : null} onName={() => setNameOpen(true)} onOpen={open} />
 

@@ -1554,3 +1554,129 @@ li.q.dragging .grip {
 #root {
   display: contents;
 }
+
+/* ---------------------------------------------------------------- the watch party
+   A page opened from a party's link shows the host's karaoke window at the
+   top, and the remote underneath it. The picture keeps its place whichever
+   screen of the remote is open. */
+body[data-watch='true'] {
+  display: flex;
+  flex-direction: column;
+}
+body[data-watch='true'] .panes {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+/* Under the picture the remote's own top padding no longer has a notch to clear. */
+body[data-watch='true'] .pane {
+  padding-top: 14px;
+}
+.watch-dock {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 0;
+}
+.watch-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  /* As wide as the page allows, but never so tall that the remote is pushed off it. */
+  width: min(100%, calc(46dvh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #02070c;
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.14);
+}
+/* Before anyone is watching there is no picture to keep in shape: a short strip is enough. */
+.watch-dock:not([data-state='live'], [data-state='lost']) .watch-screen {
+  aspect-ratio: auto;
+  width: min(100%, 640px);
+  background: linear-gradient(var(--card), var(--card)), rgba(6, 16, 27, 0.62);
+}
+.watch-screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.watch-dock .watch-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px;
+  text-align: center;
+}
+.watch-dock .watch-card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.watch-dock[data-state='connecting'] .watch-card p {
+  animation: watch-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes watch-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+.watch-dock .go {
+  width: auto;
+  justify-self: center;
+  padding: 0 28px;
+}
+.watch-sound {
+  position: absolute;
+  inset: auto auto 12px 50%;
+  translate: -50% 0;
+  margin: 0;
+}
+.watch-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  width: min(100%, calc(46dvh * 16 / 9));
+  padding: 6px 2px 0;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+}
+.watch-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.watch-status i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff375f;
+  box-shadow: 0 0 10px rgba(255, 55, 95, 0.9);
+}
+.watch-dock[data-state='lost'] .watch-status i {
+  background: var(--text-2);
+  box-shadow: none;
+}
+.watch-bar button {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(150, 200, 250, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-dock[data-state='connecting'] .watch-card p {
+    animation: none;
+  }
+}

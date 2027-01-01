@@ -3,6 +3,7 @@ import type { CoverMusic, CoverSaved, Performance, PerformanceDraft } from '@sha
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
+import type { WatchInfo, WatchReply } from '@shared/watchParty'
 import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
@@ -98,6 +99,20 @@ export interface UtabakoApi {
   answerDirect(id: string, sdp: string | null): void
   /** Pass on microphone readings that arrived over a phone's direct link. */
   directMic(client: string, readings: PhoneMicReading[]): void
+  /**
+   * The watch party (see src/shared/watchParty.ts): whether one is on, and its link.
+   * `startWatchParty` makes a new link; `stopWatchParty` ends the party, and the link with it.
+   */
+  getWatchParty(): Promise<WatchInfo>
+  startWatchParty(): Promise<WatchInfo>
+  stopWatchParty(): Promise<WatchInfo>
+  /** Called when the party starts or ends, or the line to the relay changes. Returns an unsubscribe. */
+  onWatchParty(listener: (info: WatchInfo) => void): () => void
+  /** Calls back when a browser offers to watch: answer with `answerWatch`. Returns an unsubscribe. */
+  onWatchOffer(listener: (id: string, client: string, name: string, sdp: string) => void): () => void
+  answerWatch(id: string, reply: WatchReply): void
+  /** Calls back when a viewer's page says it is leaving. Returns an unsubscribe. */
+  onWatchBye(listener: (client: string) => void): () => void
   /** Calls back when someone presses a button on a phone remote. Returns an unsubscribe. */
   onRemoteCommand(listener: (command: RemoteCommand) => void): () => void
   /** Open a song for editing by hand: all its notes, and its lines as they are sung. */

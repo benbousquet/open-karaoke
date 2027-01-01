@@ -361,6 +361,39 @@ switched on, it has not been tried on many phones yet, and it only helps when
 the phone is on the same network as the computer. The rules it keeps are in
 `src/shared/directLink.ts`.
 
+### Watch party
+
+Friends in other homes can watch. Under the code for phones, **Watch party**
+gives a link to send (in a Discord chat, say). Anyone who opens it in a
+desktop or phone browser sees this window and hears the music, live, above
+the same remote: they can queue songs and use the controls from that one page.
+
+- **What is sent.** This window's own picture and the sound the app plays, and
+  nothing else: not the rest of the screen, not other apps' sound. Microphones
+  are left out unless "Include the singers' microphones" is ticked once the
+  party is on. A mark at the top of the window stays up for as long as it is
+  being shared.
+- **How it travels.** By WebRTC, straight from the app to each viewer. Open
+  Karaoke's relay only introduces the two (it passes the connection details,
+  as data) and never carries the picture or sound. So each viewer's device
+  learns the computer's internet address, as in any direct call, and the
+  computer sends every viewer their own copy: a party takes up to eight.
+- **Sharing music is the host's responsibility.** Sending a song's music and
+  video to people outside your home is sharing it with them. The app says so
+  before a party starts; only share music you have the right to share.
+- **The link** lasts for one party. Ending the party, switching Open Karaoke
+  cloud off, or closing the app makes it open nothing. The host sees who is
+  watching and how far behind each viewer is, and can remove one.
+- **When it cannot connect.** Some home, work and mobile networks cannot be
+  reached directly (about one in five). Those viewers are told so, and can
+  still use the remote. There is no TURN server, which is what would carry the
+  stream for them; `watchServers()` in `src/main/index.ts` is where one goes.
+- **Singing from another home is not supported yet.** A viewer hears the music
+  a fraction of a second late, and their voice would reach the host later
+  still, so the Microphone screen is not offered on a watch link.
+
+The rules it keeps are in `src/shared/watchParty.ts`.
+
 ### The results backdrop
 
 The results play in front of a galaxy: drifting clouds of colour, a spiral

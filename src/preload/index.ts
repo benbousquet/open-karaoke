@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { RemoteInfo, AppState, PhoneMicReading, RemoteCommand, UpdateStatus } from '@shared/types'
+import type { WatchInfo } from '@shared/watchParty'
 import type { UtabakoApi } from './api'
 
 const api: UtabakoApi = {
@@ -75,6 +76,25 @@ const api: UtabakoApi = {
   },
   answerDirect: (id, sdp) => ipcRenderer.send('direct:answer', id, sdp),
   directMic: (client, readings) => ipcRenderer.send('direct:mic', client, readings),
+  getWatchParty: () => ipcRenderer.invoke('watch:get'),
+  startWatchParty: () => ipcRenderer.invoke('watch:start'),
+  stopWatchParty: () => ipcRenderer.invoke('watch:stop'),
+  onWatchParty: (listener) => {
+    const handler = (_event: IpcRendererEvent, info: WatchInfo) => listener(info)
+    ipcRenderer.on('watch', handler)
+    return () => ipcRenderer.off('watch', handler)
+  },
+  onWatchOffer: (listener) => {
+    const handler = (_event: IpcRendererEvent, id: string, client: string, name: string, sdp: string) => listener(id, client, name, sdp)
+    ipcRenderer.on('watch-offer', handler)
+    return () => ipcRenderer.off('watch-offer', handler)
+  },
+  answerWatch: (id, reply) => ipcRenderer.send('watch:answer', id, reply),
+  onWatchBye: (listener) => {
+    const handler = (_event: IpcRendererEvent, client: string) => listener(client)
+    ipcRenderer.on('watch-bye', handler)
+    return () => ipcRenderer.off('watch-bye', handler)
+  },
   onRemoteCommand: (listener) => {
     const handler = (_event: IpcRendererEvent, command: RemoteCommand) => listener(command)
     ipcRenderer.on('remote-command', handler)

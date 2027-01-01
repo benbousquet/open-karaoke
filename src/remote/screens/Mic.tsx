@@ -17,12 +17,22 @@ const LINK: CSSProperties = { display: 'grid', placeItems: 'center', textDecorat
  * one this screen points to the secure copy of the remote instead.
  */
 export function Mic() {
-  const { state, t, mic, direct, toast } = useRemote()
+  const { state, t, mic, direct, watching, toast } = useRemote()
   const [on, setOn] = useState(mic.on)
   const [reading, setReading] = useState<PhoneMicReading | null>(null)
   /** True while the microphone is being switched on or off: a second tap then waits its turn. */
   const [busy, setBusy] = useState(false)
   useEffect(() => mic.hear(setReading), [mic])
+
+  // Someone watching from another home hears the music late, and their voice would reach the host
+  // later still: scoring it would be unfair, so the microphone is not offered to them at all.
+  if (watching) {
+    return (
+      <div className="level">
+        <p className="note">{t('watchNoSinging')}</p>
+      </div>
+    )
+  }
 
   if (!PhoneMic.allowed) {
     // The address comes from the computer, so it is checked before it becomes a link.

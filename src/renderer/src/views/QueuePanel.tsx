@@ -4,6 +4,7 @@ import { t } from '@shared/i18n'
 import { useEffect, useState } from 'react'
 import type { AppState, QueueItem, RemoteHelp, RemoteInfo } from '@shared/types'
 import { CloseIcon, DownIcon, MicIcon, UpIcon } from '../icons'
+import { WatchPartyCard } from './WatchParty'
 
 interface Props {
   state: AppState
@@ -128,6 +129,7 @@ export function QueuePanel({ state, singer, onSinger, readyCount, onStart, onMic
           </button>
         </div>
       </div>
+      <WatchPartyCard />
       {/* Drawn at the top of the page: inside this blurred panel it would be clipped to the panel. */}
       {helping && createPortal(<RemoteHelpDialog remote={remote} cloud={state.cloud !== false} onClose={() => setHelping(false)} />, document.body)}
     </aside>

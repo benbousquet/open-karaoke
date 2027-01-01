@@ -6,6 +6,7 @@
  * that would must ask `cloudAllowed()` first:
  *
  *  - the internet link for phones (src/main/relay.ts)
+ *  - a watch party, whose viewers are introduced over that same link
  *  - shared charts
  *  - public scores, and signing in
  *
