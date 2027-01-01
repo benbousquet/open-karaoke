@@ -12,6 +12,10 @@ describe('what the relay will carry', () => {
     expect(hostPath(`/api/${code}/queue/abc-123/key`, '', code, token)).toBe(`/api/${token}/queue/abc-123/key`)
     expect(hostPath('/cover/yKNxeF4KMsY', '', code, token)).toBe('/cover/yKNxeF4KMsY')
   })
+  it('carries a watch party’s introductions as one more of the remote’s requests', () => {
+    // The offer and the answer travel as data, like everything else; the picture and sound never come this way.
+    expect(hostPath(`/api/${code}/watch`, '', code, token)).toBe(`/api/${token}/watch`)
+  })
   it('carries nothing else', () => {
     // The app's own media, another party's requests, and anything trying to climb out of the path.
     for (const path of [`/r/${code}`, '/media/secret/song/backing.m4a', '/api/zzzzzzzzzzzz/queue', `/api/${token}/queue`, `/api/${code}/../../media/x`, `/api/${code}/`, `/api/${code}/queue/a/key/more`, `/r/${code}/extra`, '/cover/../media', '/', '/cover/']) {

@@ -10,6 +10,8 @@ import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { assembleRemote } from '@shared/remotePage'
 import { cleanReadings, isDataOffer } from '@shared/directLink'
 import { WaitingRoom, type Knock, type Standing } from '@shared/waitingRoom'
+import { MAX_REQUEST } from '@shared/relayProtocol'
+import { watchRequest, type WatchRequest } from '@shared/watchParty'
 import { lanAddress } from './network'
 
 const PREFERRED_PORT = 4747
@@ -48,6 +50,11 @@ export interface ServerHooks {
    * see src/shared/directLink.ts). Resolves to the answer, or null if no link can be made.
    */
   directOffer(client: string, sdp: string): Promise<string | null>
+  /**
+   * A browser asks to watch the party (see src/shared/watchParty.ts). Resolves
+   * to the status and the answer to give it, which is always data.
+   */
+  watch(client: string, request: WatchRequest): Promise<{ status: number; body: Record<string, unknown> }>
   /** Choose which of the Mac's microphones are in use (none = the system's default). */
   selectMics(deviceIds: string[]): void
   /** Pass a remote-control button press on to the singing screen. */
@@ -83,12 +90,12 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(JSON.stringify(body))
 }
 
-async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+async function readJson(request: IncomingMessage, limit = 16_384): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of request) {
     size += (chunk as Buffer).length
-    if (size > 16_384) throw new Error('Request too large')
+    if (size > limit) throw new Error('Request too large')
     chunks.push(chunk as Buffer)
   }
   const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
@@ -548,6 +555,15 @@ export class LocalServer {
       if (!isDataOffer(sdp)) return sendJson(response, 400, { error: 'Not an offer of a direct link' })
       const answer = await this.hooks.directOffer(owner, sdp)
       return answer ? sendJson(response, 200, { sdp: answer }) : sendJson(response, 503, { error: 'No direct link' })
+    }
+
+    // A browser asks to watch the party: is one on, and then how the two ends reach each other.
+    if (route === 'watch' && method === 'POST') {
+      // An offer of sound and picture is longer than anything else a page sends: as much as the relay carries.
+      const asked = watchRequest(await readJson(request, MAX_REQUEST))
+      if (!asked) return sendJson(response, 400, { error: 'Not a watch request' })
+      const { status, body } = await this.hooks.watch(owner, asked)
+      return sendJson(response, status, body)
     }
 
     if (route === 'microphone' && method === 'POST') {

@@ -32,6 +32,21 @@ deploys it. Deploying bundles the remote's page as it is in the checkout, so
 deploy after changing the remote. `wrangler` writes a `.wrangler` folder here
 that names your Cloudflare account; it is ignored by git and must stay so.
 
+## Watch parties
+
+A watch party (see `src/shared/watchParty.ts`) sends the app's picture and
+sound to browsers in other homes. None of it passes through here. A viewer's
+page and the app are introduced by one more of the remote's ordinary requests,
+`POST /api/<code>/watch`, which the relay carries like any other: the viewer's
+offer goes to the app as JSON and the app's answer comes back as JSON. The
+stream then goes by WebRTC directly between the two. The relay needed no new
+code for this, only a redeploy, because the viewer's page is the remote's page
+and the relay serves its own bundled copy of that.
+
+There is no TURN server. Adding one means a service that the stream does pass
+through (encrypted), for the networks that cannot connect directly; the app
+would hand its address to both ends (`watchServers()` in `src/main/index.ts`).
+
 ## Shared charts
 
 The relay also answers `GET /charts/<video id>?seconds=<length>` with the best

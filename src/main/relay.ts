@@ -69,12 +69,22 @@ export class Relay {
     if (!this.socket) this.connect()
   }
 
+  /**
+   * Close the line. A line that was open takes a new code as it closes, so an address that was
+   * handed out while it was open (the QR code, a watch party's link) opens nothing when it next opens.
+   */
   stop(): void {
+    const wasOpen = this.wanted
     this.wanted = false
     if (this.retry) clearTimeout(this.retry)
     this.retry = null
     this.socket?.close()
     this.cleanUp()
+    if (wasOpen) {
+      this.identity = newIdentity()
+      // Say so even if the state itself is unchanged (it may already have been off while reconnecting).
+      if (this.state === 'off') this.changed()
+    }
     this.set('off')
   }
 

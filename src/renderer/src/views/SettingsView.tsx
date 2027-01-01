@@ -138,6 +138,7 @@ export function SettingsView({ scoring, cloud, sharedCharts, door, onMicSetup, o
         </div>
         <ul className="cloud-list" data-off={!cloud || undefined}>
           <li>{t('settings.cloud.relay')}</li>
+          <li>{t('settings.cloud.watch')}</li>
           {features.sharedCharts && <li>{t('settings.cloud.charts')}</li>}
           <li>{t('settings.cloud.scores')}</li>
         </ul>

@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { MAX_DESCRIPTION } from '@shared/directLink'
+import { cleanIceServers, DEFAULT_ICE_SERVERS, MAX_WATCH_DESCRIPTION, REFUSAL_STATUS, REFUSALS, watchLink, type IceServer, type Refusal, type WatchInfo, type WatchReply, type WatchRequest } from '@shared/watchParty'
 import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
@@ -206,6 +207,81 @@ const jobs = new JobRunner(
 /** Offers of a direct link that the window has yet to answer. */
 const directOffers = new Map<string, (answer: string | null) => void>()
 
+// ---------------------------------------------------------------- the watch party
+
+/**
+ * The watch party in progress (see src/shared/watchParty.ts): its key, or
+ * null when none is on. The key is made when the host starts a party and
+ * thrown away when they end it; nothing is saved, so the app always starts
+ * with no party on.
+ */
+let watchKey: string | null = null
+/** Viewers' offers that the window has yet to answer. */
+const watchOffers = new Map<string, (reply: WatchReply) => void>()
+
+/**
+ * The servers a viewer and this computer use to find each other.
+ *
+ * Only a STUN server by default, which tells each end its own address and
+ * carries nothing. A TURN server, which carries the stream for the networks
+ * that cannot be reached directly, would be added here: either a fixed list
+ * (as `UTABAKO_ICE_SERVERS` does for trying one out), or credentials fetched
+ * for each party from whoever runs it. Both ends are given this same list.
+ */
+function watchServers(): IceServer[] {
+  try {
+    const own = cleanIceServers(JSON.parse(process.env.UTABAKO_ICE_SERVERS ?? 'null'))
+    if (process.env.UTABAKO_ICE_SERVERS != null) return own
+  } catch {
+    // not a list: use the usual one
+  }
+  return DEFAULT_ICE_SERVERS
+}
+
+const watchInfo = (): WatchInfo => ({ on: watchKey != null, url: watchKey ? watchLink(relay.url, watchKey) : null, relay: relay.state, servers: watchServers() })
+
+/** Whether two keys are the same, taking as long to say no as to say yes. */
+const sameKey = (a: string, b: string): boolean => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
+
+const refuseWatch = (why: Refusal): { status: number; body: Record<string, unknown> } => ({ status: REFUSAL_STATUS[why], body: { refused: why } })
+
+/** Answer a browser that asks to watch. Without the key of the party that is on right now, there is nothing to find out. */
+async function answerWatch(client: string, request: WatchRequest): Promise<{ status: number; body: Record<string, unknown> }> {
+  const target = window
+  if (!watchKey || !cloudAllowed() || !target || !sameKey(request.key, watchKey)) return refuseWatch('over')
+  if (request.t === 'hello') return { status: 200, body: { servers: watchServers() } }
+  if (request.t === 'bye') {
+    target.webContents.send('watch-bye', client)
+    return { status: 200, body: { ok: true } }
+  }
+  // Only the window can hold the link (it is the part of the app with WebRTC, and the picture is its own).
+  const reply = await new Promise<WatchReply>((resolve) => {
+    const id = randomUUID()
+    watchOffers.set(id, resolve)
+    setTimeout(() => watchOffers.delete(id) && resolve({ refused: 'busy' }), 12_000)
+    target.webContents.send('watch-offer', id, client, request.name, request.sdp)
+  })
+  return 'sdp' in reply ? { status: 200, body: { sdp: reply.sdp } } : refuseWatch(reply.refused)
+}
+
+/** End the party: the key is forgotten, so the link opens nothing, and the line to the relay closes unless phones use it. */
+function endWatchParty(): void {
+  watchKey = null
+  for (const reply of watchOffers.values()) reply({ refused: 'over' })
+  watchOffers.clear()
+  syncRelay()
+  // A watch link also holds the remote's code. The relay takes a new code whenever its line closes, so where
+  // the line was open only for the party, a link from it opens neither the picture nor the remote at the next one.
+  // (Where phones use the internet link the code is theirs too, and lasts until that link is switched off or the app closes.)
+  window?.webContents.send('watch', watchInfo())
+}
+
+/** The line to the relay is open while phones connect through the internet, or a watch party is on; never with the cloud switched off. */
+function syncRelay(): void {
+  if (cloudAllowed() && (settings.remoteVia === 'internet' || watchKey != null)) relay.start()
+  else relay.stop()
+}
+
 const server = new LocalServer({
   remotePage: bundled('resources', 'remote', 'index.html'),
   state: () => snapshot(),
@@ -246,6 +322,7 @@ const server = new LocalServer({
       setTimeout(() => directOffers.delete(id) && resolve(null), 8000)
       window.webContents.send('direct-offer', id, client, sdp)
     }),
+  watch: answerWatch,
   mediaFile: (songId, name) => {
     const manifest = library.get(songId)
     // A song's own files, or a copy of its audio rendered in another key or slowed for practice.
@@ -276,7 +353,10 @@ try {
 // The line to the internet relay, for phones that are not on this network. Off unless chosen.
 const relay = new Relay(
   () => ({ origin: `http://127.0.0.1:${server.port}`, token: server.remoteToken, key: server.relayKey }),
-  () => void remoteInfo().then((remote) => window?.webContents.send('remote', remote)),
+  () => {
+    void remoteInfo().then((remote) => window?.webContents.send('remote', remote))
+    window?.webContents.send('watch', watchInfo())
+  },
 )
 
 /** Where phones should go, as an address and a QR code. */
@@ -510,6 +590,28 @@ function registerIpc(): void {
   })
   ipcMain.handle('door:answer', (_event, key: string, letIn: boolean) => server.answerDoor(String(key).slice(0, 64), letIn === true))
   ipcMain.handle('door:letAll', () => server.letEveryoneIn())
+
+  // The watch party (see src/shared/watchParty.ts). Off until the host starts one, and never with the cloud switched off.
+  ipcMain.handle('watch:get', () => watchInfo())
+  ipcMain.handle('watch:start', () => {
+    if (cloudAllowed() && !watchKey) {
+      watchKey = randomBytes(16).toString('base64url')
+      syncRelay()
+    }
+    return watchInfo()
+  })
+  ipcMain.handle('watch:stop', () => {
+    if (watchKey) endWatchParty()
+    return watchInfo()
+  })
+  // The window's answer to a viewer's offer.
+  ipcMain.on('watch:answer', (_event, id: string, reply: unknown) => {
+    const answer = watchOffers.get(String(id))
+    watchOffers.delete(String(id))
+    const { sdp, refused } = (reply ?? {}) as Record<string, unknown>
+    if (typeof sdp === 'string' && sdp.length <= MAX_WATCH_DESCRIPTION) answer?.({ sdp })
+    else answer?.({ refused: REFUSALS.find((why) => why === refused) ?? 'busy' })
+  })
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
   ipcMain.handle('charts:use', (_event, on: boolean) => {
@@ -520,8 +622,7 @@ function registerIpc(): void {
   ipcMain.handle('remote:setVia', (_event, via: RemoteVia) => {
     settings.remoteVia = via === 'internet' && cloudAllowed() ? 'internet' : 'local'
     void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
-    if (settings.remoteVia === 'internet') relay.start()
-    else relay.stop()
+    syncRelay()
     return remoteInfo()
   })
   // The one switch over everything that uses Open Karaoke's servers (see ./cloud).
@@ -529,9 +630,9 @@ function registerIpc(): void {
     settings.cloud = on === true
     setCloudAllowed(settings.cloud)
     void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
-    // Off: the line to the relay is closed at once. On: it opens again only if the internet link was chosen.
-    if (settings.cloud && settings.remoteVia === 'internet') relay.start()
-    else relay.stop()
+    // Off: a watch party ends and the line to the relay is closed at once. On: it opens again only if the internet link was chosen.
+    if (!settings.cloud && watchKey) endWatchParty()
+    syncRelay()
     publish()
     window?.webContents.send('remote', await remoteInfo())
   })
@@ -746,7 +847,19 @@ app.on('web-contents-created', (_event, contents) => {
 app.whenReady().then(async () => {
   // Only our own window may use the microphone; the YouTube pane may not.
   session.defaultSession.setPermissionRequestHandler((contents, permission, allow) => {
-    allow(permission === 'media' && contents === window?.webContents)
+    const own = contents === window?.webContents
+    // Capturing the window is only ever for a watch party, and only while one is on.
+    allow(own && (permission === 'media' || (permission === 'display-capture' && watchKey != null)))
+  })
+  // A watch party sends out this window's own picture and its own sound: never the rest of the
+  // screen, and never what other apps are playing. Asked for by anything else, or with no party on, the answer is no.
+  session.defaultSession.setDisplayMediaRequestHandler((request, grant) => {
+    const frame = window && !window.isDestroyed() ? window.webContents.mainFrame : null
+    if (!watchKey || !frame || request.frame !== frame) return grant(null)
+    // `enableLocalEcho`: the room goes on hearing the music while it is also sent. Left out, the window
+    // falls silent here for as long as it is captured. (`UTABAKO_WATCH_SILENT=1` leaves it out on purpose,
+    // so a test copy can send real sound without playing it aloud; `--mute-audio` would silence what is sent, too.)
+    grant({ video: frame, audio: frame, enableLocalEcho: process.env.UTABAKO_WATCH_SILENT !== '1' })
   })
   session.fromPartition(YOUTUBE_PARTITION).setPermissionRequestHandler((_contents, permission, allow) => {
     allow(permission === 'fullscreen')
@@ -755,7 +868,7 @@ app.whenReady().then(async () => {
   await library.scan()
   await learnRoute()
   await server.start()
-  if (cloudAllowed() && settings.remoteVia === 'internet') relay.start()
+  syncRelay()
   const certificate = ownCertificate()
   if (certificate) await server.startSecure(certificate).catch(() => undefined)
   registerIpc()

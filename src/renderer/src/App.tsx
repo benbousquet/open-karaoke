@@ -19,6 +19,7 @@ import { DoorCard } from './views/DoorCard'
 import { PracticeView } from './views/PracticeView'
 import { PracticeRoom } from './practice/PracticeRoom'
 import { QueuePanel } from './views/QueuePanel'
+import { WatchPartyLayer } from './views/WatchParty'
 import { SettingsView } from './views/SettingsView'
 import { WarmupView } from './views/WarmupView'
 import { needsSetup, Welcome } from './views/Welcome'
@@ -335,6 +336,9 @@ export function App() {
           onClose={closeStage}
         />
       )}
+
+      {/* Over everything, the singing screen included: the sign that this window is being shared, and the party's dialog. */}
+      <WatchPartyLayer cloud={state.cloud !== false} />
     </div>
   )
 }

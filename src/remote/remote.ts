@@ -52,6 +52,8 @@ export interface Remote {
   mic: PhoneMic
   /** Experimental: microphone readings straight to the computer. Null where it would gain nothing (the page came from the computer itself). */
   direct: DirectLink | null
+  /** True when the page was opened from a watch party's link: this viewer is likely in another home. */
+  watching: boolean
   toast(message: string): void
   /** Press one of the remote-control buttons. */
   control(command: RemoteCommand): void

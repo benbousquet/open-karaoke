@@ -1,0 +1,151 @@
+/* The watch party: the card under the code for phones, the sign that stays up
+   while the window is being shared, and the party's dialog. */
+/* Under the code for phones: what it is, and the way in. */
+.watch-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 12px;
+  background: rgba(2, 8, 15, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(170, 214, 250, 0.12);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.watch-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.watch-card strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.watch-card p {
+  margin: 2px 0 0;
+}
+.watch-card button.secondary {
+  flex: none;
+}
+/* Red while the window is going out to viewers. */
+.watch-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff375f;
+  box-shadow: 0 0 10px rgba(255, 55, 95, 0.9);
+}
+/* The sign that stays up over every screen while a party is on. */
+button.watch-live {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  font: 600 12px var(--body);
+  color: #fff;
+  background: rgba(8, 14, 22, 0.72);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  -webkit-app-region: no-drag;
+}
+.dialog.watch-party {
+  width: min(540px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.dialog.watch-party .dialog-text + .dialog-text {
+  margin-top: 10px;
+}
+.dialog.watch-party .warn {
+  color: var(--gold);
+}
+/* The one paragraph the host must not skim past. */
+.dialog.watch-party .watch-rights {
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--text);
+  background: rgba(255, 207, 58, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 207, 58, 0.28);
+}
+.watch-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.dialog .watch-link .address {
+  flex: 1;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(150, 200, 250, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(170, 214, 250, 0.16);
+  font: 500 12.5px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  text-align: left;
+  user-select: text;
+}
+.dialog.watch-party h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.watch-viewers {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.watch-viewers li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(150, 200, 250, 0.07);
+}
+.watch-viewers li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.watch-viewers li span:not(.badge) {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.dialog .watch-voice {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 14px 0 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.dialog .watch-voice input {
+  flex: none;
+  width: auto;
+  margin: 3px 0 0;
+}
+.dialog .watch-voice span {
+  flex: 1;
+}
+.watch-voice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
