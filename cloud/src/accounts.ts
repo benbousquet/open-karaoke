@@ -127,10 +127,14 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
     if (method !== 'GET') return text(405, 'Method not allowed')
     const provider = parts[1]
     if (!isProvider(provider) || !isConfigured(provider, env)) return problem(404, 'That way of signing in is not available.')
-    // A sign-in is a page the browser goes to. Anything else (a picture or a script on some
-    // other site, say) is turned away before it is counted, so it cannot use up a network's sign-ins.
-    const mode = request.headers.get('Sec-Fetch-Mode')
-    if (mode != null && mode !== 'navigate') return text(400, 'Open this address in the browser itself.')
+    // A sign-in is a page the browser itself goes to. Anything else (a picture, a frame or a script
+    // on some other site, say) is turned away before it is counted, so it cannot use up a network's
+    // sign-ins. Starting one from another site is refused too: only the app (which opens the browser
+    // afresh) and the remote's own page ever do. The callback has to allow it: the provider sends people there.
+    const fetched = { mode: request.headers.get('Sec-Fetch-Mode'), dest: request.headers.get('Sec-Fetch-Dest'), site: request.headers.get('Sec-Fetch-Site') }
+    if ((fetched.mode != null && fetched.mode !== 'navigate') || (fetched.dest != null && fetched.dest !== 'document') || (parts[2] === 'start' && fetched.site === 'cross-site')) {
+      return text(400, 'Open this address in the browser itself.')
+    }
     if (!(await within(db, LIMITS.signIn, await addressKey(request), now))) return problem(429, 'Too many sign-ins from this network. Wait a few minutes.')
     const callback = `${originOf(url, env)}/auth/${provider}/callback`
 

@@ -115,6 +115,8 @@ describe('the app’s account', () => {
       // A code the relay never issued for this app's challenge: refused, and the app goes on waiting.
       expect((await fetch(`http://127.0.0.1:${port}/signed-in?code=${randomToken()}`)).status).toBe(400)
       expect(account.state()).toMatchObject({ account: null, signingIn: true })
+      // An address that would not parse is simply not found.
+      expect((await fetch(`http://127.0.0.1:${port}//signed-in?code=${randomToken()}`)).status).toBe(404)
       // Then the real one arrives.
       await signsIn(address)
     }
@@ -189,5 +191,17 @@ describe('the app’s account', () => {
     // Still signed in here and there: nothing was sent, so nothing is pretended.
     expect((await account.refresh()).account?.nickname).toBe('Singer 1234')
     expect(relay.sessions.size).toBe(1)
+  })
+
+  it('puts only a few codes to the relay, however many arrive', async () => {
+    const account = make()
+    const answers: number[] = []
+    browser = async (address) => {
+      const port = new URL(address).searchParams.get('port')
+      for (let knock = 0; knock < 8; knock++) answers.push((await fetch(`http://127.0.0.1:${port}/signed-in?code=${randomToken()}`)).status)
+      account.cancel()
+    }
+    expect(await account.signIn('github', 'x')).toBe(false)
+    expect(answers).toEqual([400, 400, 400, 400, 400, 429, 429, 429])
   })
 })

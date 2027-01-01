@@ -139,6 +139,11 @@ try {
   // ---- limits
   const asPicture = await fetch(`${origin}/auth/github/start?party=abcdefgh2345`, { redirect: 'manual', headers: { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'image' } })
   check('a sign-in asked for as a picture on some other page is turned away', asPicture.status === 400 && !asPicture.headers.get('Location'))
+  const inFrame = await fetch(`${origin}/auth/github/start?party=abcdefgh2345`, { redirect: 'manual', headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' } })
+  const fromElsewhere = await fetch(`${origin}/auth/github/start?party=abcdefgh2345`, { redirect: 'manual', headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Site': 'cross-site' } })
+  check('so is one in a frame, or started by a link on another site', inFrame.status === 400 && fromElsewhere.status === 400)
+  const fromOwnPage = await fetch(`${origin}/auth/github/start?party=abcdefgh2345`, { redirect: 'manual', headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Site': 'same-origin' } })
+  check('the remote’s own page, and a browser opened afresh, may start one', fromOwnPage.status === 302)
   const lastSession = await appSignIn('google', '1001')
   let refused = 0
   for (let tries = 0; tries < 35; tries++) if ((await fetch(`${origin}/account`, { method: 'PATCH', headers: bearer(google.token), body: JSON.stringify({ nickname: `N${tries}` }) })).status === 429) refused++

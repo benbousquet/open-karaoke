@@ -28,6 +28,8 @@ export interface Vault {
 
 const SIGN_IN_WITHIN = 5 * 60_000
 const ANSWER_WITHIN = 10_000
+/** How many one-time codes a single sign-in will put to the relay before it stops listening to any more. */
+const MOST_CODES = 5
 
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
@@ -188,20 +190,30 @@ export class Account {
     const signedIn = await new Promise<boolean>((resolve) => {
       // Only this computer can reach it, and only for as long as the sign-in takes.
       const server = http.createServer((request, response) => {
-        const url = new URL(request.url ?? '/', 'http://127.0.0.1')
-        const given = url.searchParams.get('code') ?? ''
-        if (request.method !== 'GET' || url.pathname !== '/signed-in' || !TOKEN.test(given)) {
+        // Matched as text, not parsed: nothing odd in an address can throw here.
+        const given = request.method === 'GET' ? (/^\/signed-in\?code=([A-Za-z0-9_-]{43})$/.exec(request.url ?? '')?.[1] ?? '') : ''
+        if (!given) {
           response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found')
           return
         }
-        // A code that is not this sign-in's own changes nothing: the app goes on waiting for the real one,
-        // so nothing else on this computer can end a sign-in by knocking on the door.
+        // Each code is put to the relay, so only a few are ever tried, one at a time: something
+        // else on this computer knocking on the door cannot make the app flood the relay.
+        if (asking || tries >= MOST_CODES) {
+          response.writeHead(429, { 'Content-Type': 'text/plain' }).end('Too many attempts')
+          return
+        }
+        asking = true
+        tries++
+        // A code that is not this sign-in's own changes nothing: the app goes on waiting for the real one.
         void exchange(given).then((ok) => {
+          asking = false
           if (!ok) return response.writeHead(400, { 'Content-Type': 'text/plain' }).end('This is not the sign-in Open Karaoke is waiting for.')
           response.writeHead(200, headers).end(page(landing))
           finish(true)
         })
       })
+      let asking = false
+      let tries = 0
       const timer = setTimeout(() => finish(false), SIGN_IN_WITHIN)
       const finish = (ok: boolean): void => {
         clearTimeout(timer)
