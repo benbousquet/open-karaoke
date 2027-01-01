@@ -7593,3 +7593,31 @@ button.link {
     display: block;
   }
 }
+/* The mascot's poses, beside the words they go with. */
+.mascot {
+  display: block;
+  flex: none;
+  height: auto;
+  user-select: none;
+}
+.empty .mascot {
+  margin: 0 auto 6px;
+}
+.panel-empty .mascot {
+  margin: 4px auto 8px;
+}
+.panel-empty p {
+  margin: 0;
+}
+.dialog-mascot {
+  margin: -6px auto 6px;
+}
+.welcome-mascot {
+  margin: 0 0 10px -8px;
+}
+.cover.blank .mascot {
+  margin: auto;
+}
+.library-title .mascot {
+  margin: -14px 2px -10px -8px;
+}

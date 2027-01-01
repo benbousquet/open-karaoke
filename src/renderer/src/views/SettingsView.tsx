@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot'
 import type { UpdateCheck } from '@shared/types'
 import { useState, type ReactNode } from 'react'
 import { AUTO_DELAY_KEY } from '@shared/autoDelay'
@@ -40,6 +41,7 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
     <div className="library settings">
       <header className="library-head">
         <div className="library-title">
+          <Mascot pose="gear" size={64} />
           <h1>{t('nav.settings')}</h1>
         </div>
       </header>

@@ -1,6 +1,7 @@
 /**
  * Makes every picture the project uses from the three pieces of brand art in
- * build/brand/ (the app icon, the mascot, and the mascot with the name).
+ * build/brand/ (the app icon, the mascot, and the mascot with the name) and
+ * the mascot's other poses in build/brand/poses/.
  *
  *   node_modules/.bin/electron scripts/brand/make.cjs
  *
@@ -23,6 +24,14 @@ const OUTPUTS = [
   { from: 'wordmark', to: 'docs/media/brand.webp', width: 1280, height: 427, type: 'image/webp' },
   // The mascot with the name, for the top of the app's sidebar.
   { from: 'wordmark', to: 'src/renderer/src/assets/brand/wordmark.webp', width: 720, height: 240, type: 'image/webp' },
+  // The mascot's other poses, each for a moment in the app (see Mascot in src/renderer/src/Mascot.tsx).
+  ...['search', 'success', 'listen', 'unplugged', 'gear', 'wave', 'think', 'error'].map((pose) => ({
+    from: `poses/${pose}`,
+    to: `src/renderer/src/assets/brand/poses/${pose}.webp`,
+    width: 360,
+    height: 360,
+    type: 'image/webp',
+  })),
 ]
 
 app.disableHardwareAcceleration()

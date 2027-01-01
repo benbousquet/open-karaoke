@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot'
 import { t } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { hzToMidi, midiName } from '@shared/pitch'
@@ -131,7 +132,10 @@ export function MicSetup({ onClose }: { onClose(): void }) {
         <h2>{t('mic.title')}</h2>
 
         {status === 'no-mic' ? (
-          <p className="dialog-text">{t('mic.denied')}</p>
+          <>
+            <Mascot pose="unplugged" size={96} className="dialog-mascot" />
+            <p className="dialog-text">{t('mic.denied')}</p>
+          </>
         ) : (
           <>
             <MicPicker />
