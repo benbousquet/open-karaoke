@@ -22,6 +22,7 @@ import { Library } from './library'
 import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
+import { cloudAllowed, readCloudSetting, setCloudAllowed } from './cloud'
 import { firewallState, openFirewall } from './firewall'
 import { lanAddress, learnRoute, otherAddresses } from './network'
 import { Relay } from './relay'
@@ -105,11 +106,13 @@ try {
 }
 /** Choices that apply to the whole room, kept between runs. */
 const settingsFile = path.join(app.getPath('userData'), 'settings.json')
-const settings: { scoring: ScoringChoice; remoteVia: RemoteVia } = { scoring: DEFAULT_SCORING, remoteVia: 'local' }
+const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; cloud: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', cloud: true }
 try {
-  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown }
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; cloud?: unknown }
   settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
   settings.remoteVia = saved.remoteVia === 'internet' ? 'internet' : 'local'
+  settings.cloud = readCloudSetting(saved.cloud)
+  setCloudAllowed(settings.cloud)
 } catch {
   // first run: the relaxed game
 }
@@ -260,7 +263,8 @@ const relay = new Relay(
 /** Where phones should go, as an address and a QR code. */
 async function remoteInfo(): Promise<RemoteInfo> {
   await learnRoute()
-  const via = settings.remoteVia
+  // With the cloud switched off, phones connect over the home network whatever was chosen before.
+  const via = cloudAllowed() ? settings.remoteVia : 'local'
   const url = via === 'internet' ? relay.url : server.remoteUrl
   const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#161618ff', light: '#ffffffff' } })
   return { url, qrDataUrl, via, internet: relay.state }
@@ -299,6 +303,7 @@ function snapshot(): AppState {
     stage: stageStatus,
     ...micState,
     scoring: settings.scoring,
+    cloud: settings.cloud,
     phones: server.connected,
   }
 }
@@ -461,11 +466,22 @@ function registerIpc(): void {
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
   ipcMain.handle('remote:setVia', (_event, via: RemoteVia) => {
-    settings.remoteVia = via === 'internet' ? 'internet' : 'local'
+    settings.remoteVia = via === 'internet' && cloudAllowed() ? 'internet' : 'local'
     void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
     if (settings.remoteVia === 'internet') relay.start()
     else relay.stop()
     return remoteInfo()
+  })
+  // The one switch over everything that uses Open Karaoke's servers (see ./cloud).
+  ipcMain.handle('cloud:set', async (_event, on: boolean) => {
+    settings.cloud = on === true
+    setCloudAllowed(settings.cloud)
+    void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+    // Off: the line to the relay is closed at once. On: it opens again only if the internet link was chosen.
+    if (settings.cloud && settings.remoteVia === 'internet') relay.start()
+    else relay.stop()
+    publish()
+    window?.webContents.send('remote', await remoteInfo())
   })
 
   ipcMain.handle('video:info', (_event, url: string) => {
@@ -684,7 +700,7 @@ app.whenReady().then(async () => {
   await library.scan()
   await learnRoute()
   await server.start()
-  if (settings.remoteVia === 'internet') relay.start()
+  if (cloudAllowed() && settings.remoteVia === 'internet') relay.start()
   const certificate = ownCertificate()
   if (certificate) await server.startSecure(certificate).catch(() => undefined)
   registerIpc()

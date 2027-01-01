@@ -7,6 +7,7 @@
  * the relay a phone can do what a phone on the Wi-Fi can do, and nothing more:
  * only the remote's page, its requests and song pictures are carried.
  */
+import { cloudAllowed } from './cloud'
 import { createHash, randomBytes } from 'node:crypto'
 import { codeFromDigest, hostPath, MAX_RESPONSE, type ToHost, type ToRelay } from '@shared/relayProtocol'
 
@@ -62,6 +63,8 @@ export class Relay {
   }
 
   start(): void {
+    // Belt and braces: with Open Karaoke cloud switched off, no line is opened whoever asks.
+    if (!cloudAllowed()) return
     this.wanted = true
     if (!this.socket) this.connect()
   }
