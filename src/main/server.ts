@@ -13,6 +13,8 @@ import { WaitingRoom, type Knock, type Standing } from '@shared/waitingRoom'
 import { lanAddress } from './network'
 
 const PREFERRED_PORT = 4747
+/** How long a waiting phone may be gone (a reload, a dropped connection) before its request leaves the door. */
+export const GONE_AFTER_MS = 15_000
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
@@ -315,6 +317,18 @@ export class LocalServer {
     }
   }
 
+  /**
+   * A waiting phone's connection closed. If it has not come back in a moment (a reload does),
+   * its request leaves the door, so that requests from phones that are gone do not pile up there.
+   */
+  private leftTheDoor(id: string): void {
+    const timer = setTimeout(() => {
+      for (const phone of this.outside.values()) if (phone.id === id) return
+      if (this.room.leave(id)) this.doorChanged()
+    }, GONE_AFTER_MS)
+    timer.unref?.()
+  }
+
   /** The door or the list of phones changed: the window is told, and so are phones that may answer the door. */
   private doorChanged(): void {
     this.hooks.phonesChanged()
@@ -327,7 +341,8 @@ export class LocalServer {
    * host has removed that phone.
    */
   directMic(client: string, readings: unknown): void {
-    if (!client || this.removed.has(client) || !Array.isArray(readings)) return
+    // A phone that is not in (blocked, put back outside, or never let in) is not heard, by whichever road its readings come.
+    if (!client || this.removed.has(client) || this.room.standing(client, Date.now()) !== 'in' || !Array.isArray(readings)) return
     this.hooks.phoneMic(client, cleanReadings(readings))
   }
 
@@ -421,14 +436,24 @@ export class LocalServer {
       const now = Date.now()
       if (route === 'events' && method === 'GET') {
         const name = phoneName(url.searchParams.get('name'))
-        const { standing, added } = this.room.knock(asking, name, now)
+        const viaRelay = request.headers['x-relay'] === this.relayKey
+        // On the home network a phone's address tells one device from another; through the internet
+        // link every phone arrives from the app's own line to the relay, so there is nothing to tell apart.
+        const { standing, added } = this.room.knock(asking, name, now, viaRelay ? null : (request.socket.remoteAddress ?? null))
         if (standing !== 'in') {
           response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
           response.write(`event: door\ndata: ${JSON.stringify({ standing })}\n\n`)
           // Waiting: the connection stays open until the door is answered. Anything else: that is all there is to say.
           if (standing !== 'waiting') return void response.end()
-          this.outside.set(response, { id: asking, name, relayed: request.headers['x-relay'] === this.relayKey })
-          request.on('close', () => this.outside.delete(response))
+          this.outside.set(response, { id: asking, name, relayed: viaRelay })
+          // However this connection ends, and whether or not it was let in first, nothing is left behind.
+          request.on('close', () => {
+            const wasWaiting = this.outside.delete(response)
+            this.listeners.delete(response)
+            this.relayed.delete(response)
+            if (this.phones.delete(response)) this.hooks.phonesChanged()
+            if (wasWaiting) this.leftTheDoor(asking)
+          })
           if (added) this.doorChanged()
           return
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ASK_WINDOW_MS, LAPSE_MS, MOST_WAITING, WaitingRoom } from './waitingRoom'
+import { ASK_WINDOW_MS, LAPSE_MS, MOST_PER_SOURCE, MOST_WAITING, WaitingRoom } from './waitingRoom'
 
 const room = (ask = true) => {
   const made = new WaitingRoom()
@@ -127,5 +127,26 @@ describe('the waiting room', () => {
     party.setAsk(true)
     expect(party.standing('newcomer', 3)).toBe('away')
     expect(party.standing('a', 3)).toBe('in')
+  })
+
+  it('takes only a few requests at a time from one place, however many phones it says it is', () => {
+    const party = room()
+    for (let phone = 0; phone < MOST_PER_SOURCE; phone++) expect(party.knock(`fake${phone}`, '', 0, '192.0.2.7').added).toBe(true)
+    expect(party.knock('one-more', '', 0, '192.0.2.7')).toEqual({ standing: 'slow down', added: false })
+    // Someone somewhere else is not held up by it.
+    expect(party.knock('real', 'Mika', 0, '192.0.2.8').added).toBe(true)
+    // Phones whose origin cannot be told apart (the internet link) share only the overall limit.
+    for (let phone = 0; phone < MOST_PER_SOURCE + 2; phone++) expect(party.knock(`far${phone}`, '', 0).added).toBe(true)
+  })
+
+  it('drops the request of a phone that went away, without holding it against the phone', () => {
+    const party = room()
+    for (let visit = 0; visit < 6; visit++) {
+      expect(party.knock('a', 'A', visit * 1000).standing).toBe('waiting')
+      expect(party.leave('a')).toBe(true)
+      expect(party.door(visit * 1000)).toEqual([])
+    }
+    expect(party.leave('a')).toBe(false)
+    expect(party.standing('a', 7000)).toBe('away')
   })
 })

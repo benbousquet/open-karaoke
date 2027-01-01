@@ -256,4 +256,45 @@ describe('the waiting room, as phones meet it', () => {
     expect(server.door.waiting).toEqual([])
     expect(await phone.until(() => phone.ended)).toBe(true)
   })
+
+  it('forgets a phone that was let in and then left, like any other', async () => {
+    server.setDoor(true, false)
+    const phone = await listen(base, who('a'), 'A')
+    await phone.until(() => server.door.waiting.length === 1)
+    server.answerDoor(server.door.waiting[0].key, true)
+    await phone.until(() => phone.events.some(([event]) => event === 'state'))
+    expect(here()).toHaveLength(1)
+    phone.close()
+    expect(await phone.until(() => here().length === 0)).toBe(true)
+  })
+
+  it('does not hear a phone’s microphone over its direct link unless the phone is in', async () => {
+    const heard: string[] = []
+    ;(hooks as unknown as { phoneMic(client: string): void }).phoneMic = (client) => void heard.push(client)
+    server.setDoor(true, false)
+    const phone = await listen(base, who('a'), 'A')
+    await phone.until(() => server.door.waiting.length === 1)
+    server.directMic(who('a'), [{ t: 1, midi: 60 }])
+    expect(heard).toEqual([])
+    server.answerDoor(server.door.waiting[0].key, true)
+    server.directMic(who('a'), [{ t: 1, midi: 60 }])
+    expect(heard).toEqual([who('a')])
+    // Put back outside: not heard again.
+    server.boot(who('a'), false)
+    server.directMic(who('a'), [{ t: 1, midi: 60 }])
+    expect(heard).toEqual([who('a')])
+    phone.close()
+  })
+
+  it('takes only a few requests at a time from one device, whatever ids it makes up', async () => {
+    server.setDoor(true, false)
+    const fakes = []
+    for (let count = 0; count < 5; count++) fakes.push(await listen(base, who(`fake${count}`), ''))
+    await fakes[4].until(() => server.door.waiting.length === 5)
+    const extra = await listen(base, who('extra'), '')
+    await extra.until(() => extra.events.length > 0)
+    expect(extra.events).toEqual([['door', { standing: 'slow down' }]])
+    expect(server.door.waiting).toHaveLength(5)
+    for (const fake of fakes) fake.close()
+  })
 })

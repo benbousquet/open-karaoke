@@ -24,6 +24,11 @@ export const MOST_ASKS = 3
 export const ASK_WINDOW_MS = 10 * 60_000
 /** The most requests shown at once; more than that and the newest are not taken until some are answered. */
 export const MOST_WAITING = 30
+/**
+ * The most requests at the door from one place (one address on the home network) at a time.
+ * A phone's id is whatever it says it is, so without this one device could fill the door with made-up phones.
+ */
+export const MOST_PER_SOURCE = 5
 
 /** Where a phone stands. */
 export type Standing =
@@ -50,6 +55,8 @@ interface Waiting {
   key: string
   name: string
   since: number
+  /** Where the request came from, when that is known (see `knock`). */
+  source: string | null
 }
 
 export class WaitingRoom {
@@ -86,9 +93,12 @@ export class WaitingRoom {
 
   /**
    * A phone arrives and asks to be let in (it opens its live connection).
+   * @param source where the request came from, if that can be told apart: the phone's address on the
+   *               home network. Phones coming through the internet link all arrive by the same road,
+   *               so for them it is null and only the overall limit applies.
    * @returns where that leaves it; `added` is true when this put a new request at the door
    */
-  knock(id: string, name: string, now: number): { standing: Standing; added: boolean } {
+  knock(id: string, name: string, now: number, source: string | null = null): { standing: Standing; added: boolean } {
     const before = this.standing(id, now)
     if (before === 'waiting') {
       // The same phone again (a reload, a second tab): the one request stands, with its latest name.
@@ -97,8 +107,10 @@ export class WaitingRoom {
     }
     if (before !== 'away') return { standing: before, added: false }
     if (this.waiting.size >= MOST_WAITING) return { standing: 'slow down', added: false }
+    if (source != null && [...this.waiting.values()].filter((request) => request.source === source).length >= MOST_PER_SOURCE) return { standing: 'slow down', added: false }
+    this.prune(now)
     this.asks.set(id, [...this.recentAsks(id, now), now])
-    this.waiting.set(id, { key: this.makeKey(), name, since: now })
+    this.waiting.set(id, { key: this.makeKey(), name, since: now, source })
     return { standing: 'waiting', added: true }
   }
 
@@ -137,6 +149,18 @@ export class WaitingRoom {
     return ids
   }
 
+  /**
+   * A waiting phone went away without an answer (its page was closed): its request leaves the
+   * door, and does not count as one of its asks, so coming back later is not held against it.
+   * @returns whether there was a request to drop
+   */
+  leave(id: string): boolean {
+    if (!this.waiting.delete(id)) return false
+    const asks = this.asks.get(id)
+    if (asks?.length) asks.pop()
+    return true
+  }
+
   /** Put a phone back outside. It may ask again. */
   remove(id: string): void {
     this.admitted.delete(id)
@@ -162,6 +186,12 @@ export class WaitingRoom {
       gone.push(id)
     }
     return gone
+  }
+
+  /** Forget the asks of phones that have not asked for a while, so the record cannot grow without end. */
+  private prune(now: number): void {
+    if (this.asks.size < 500) return
+    for (const [id, asks] of this.asks) if (!asks.some((at) => now - at < ASK_WINDOW_MS)) this.asks.delete(id)
   }
 
   private recentAsks(id: string, now: number): number[] {
