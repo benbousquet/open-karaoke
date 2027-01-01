@@ -28,7 +28,7 @@ function Head({ icon, title, children }: { icon: ReactNode; title: string; child
 }
 
 /** The app's settings: language, scoring, speakers and microphones. */
-export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; sharedCharts: boolean; onMicSetup(): void; onSetup(): void }) {
+export function SettingsView({ scoring, cloud, sharedCharts, publicScores, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; sharedCharts: boolean; publicScores: boolean; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -87,6 +87,19 @@ export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup
           {[false, true].map((on) => (
             <button key={String(on)} aria-pressed={sharedCharts === on} disabled={!cloud} onClick={() => void window.utabako.useSharedCharts?.(on)}>
               {t(on ? 'settings.charts.on' : 'settings.charts.off')}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="setting">
+        <Head icon={<StarIcon />} title={t('settings.publicScores')}>
+          {t('settings.publicScoresHint')}
+        </Head>
+        <div className="language" role="group" aria-label={t('settings.publicScores')}>
+          {[false, true].map((on) => (
+            <button key={String(on)} aria-pressed={publicScores === on} disabled={!cloud} onClick={() => void window.utabako.usePublicScores?.(on)}>
+              {t(on ? 'settings.on' : 'settings.off')}
             </button>
           ))}
         </div>

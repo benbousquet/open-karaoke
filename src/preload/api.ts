@@ -3,7 +3,7 @@ import type { CoverMusic, CoverSaved, Performance, PerformanceDraft } from '@sha
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
-import type { AccountState, AddUrlRequest, AppState, CloudResult, ShareInfo, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
+import type { AccountState, AddUrlRequest, AppState, BoardAnswer, CloudResult, PublishResult, ShareInfo, TurnInfo, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
@@ -37,6 +37,18 @@ export interface UtabakoApi {
   shareChart(songId: string): Promise<CloudResult>
   /** Say whether the shared chart a song was given is good. */
   rateChart(songId: string, good: boolean): Promise<CloudResult>
+  /** Switch public scores on or off: whether a start ticket is asked for as a song with a shared chart begins. */
+  usePublicScores(on: boolean): Promise<void>
+  /** A song starts (or starts again) on stage. */
+  startTurn(songId: string): Promise<void>
+  /** A song was sung through. Resolves to the turn if it can be published, else null. Sends nothing. */
+  finishTurn(run: { songId: string; singer: string; key: number; mode: string; trace: unknown; score: number }): Promise<TurnInfo | null>
+  /** Publish a turn under `singer`: its pitch trace, that name, the key and mode. Never audio. */
+  publishTurn(turnId: string, singer: string): Promise<PublishResult>
+  /** A song's public board. Needs no account. */
+  publicBoard(songId: string): Promise<BoardAnswer>
+  /** One public score's replay: the singer's pitch line and the notes it was sung against. */
+  publicReplay(scoreId: string): Promise<import('@shared/publicScore').Replay | null>
   /** Switch looking for shared charts on or off. */
   useSharedCharts(on: boolean): Promise<void>
   /** Remove a phone from the remote until the app is restarted. */

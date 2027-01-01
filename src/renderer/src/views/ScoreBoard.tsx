@@ -10,8 +10,13 @@ function day(at: string): string {
   return new Date(at).toLocaleDateString(languageTag(), { month: 'short', day: 'numeric' })
 }
 
-/** A song's board: every singer's best, then the latest runs. */
-export function ScoreBoard({ song, onClose, onSing }: { song: LibrarySong; onClose(): void; onSing(): void }) {
+/**
+ * A song's board: every singer's best, then the latest runs.
+ *
+ * @param onPublic opens the song's public board (anyone's scores, from Open Karaoke's server).
+ *                 Left out when the cloud is switched off. Nothing is asked of the server until it is pressed.
+ */
+export function ScoreBoard({ song, onClose, onSing, onPublic }: { song: LibrarySong; onClose(): void; onSing(): void; onPublic?: () => void }) {
   const [scores, setScores] = useState<SongScores | null>(null)
   // Asked for again whenever the song's top score or play count changes.
   useEffect(() => {
@@ -67,6 +72,11 @@ export function ScoreBoard({ song, onClose, onSing }: { song: LibrarySong; onClo
         )}
 
         <div className="dialog-actions">
+          {onPublic && (
+            <button className="ghost" onClick={onPublic}>
+              {t('board.open')}
+            </button>
+          )}
           <button className="ghost" onClick={onClose}>
             {t('common.done')}
           </button>

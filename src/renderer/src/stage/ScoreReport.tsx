@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Analysis } from '@shared/analysis'
@@ -36,6 +37,8 @@ interface Props {
   onAgain(): void
   onNext(): void
   onClose(): void
+  /** More buttons for the foot of the report (publishing this run, its public board). */
+  extra?: ReactNode
 }
 
 /** When the first digit locks, and how long after it each further digit locks (ms). */
@@ -248,7 +251,7 @@ const arrive = (order: number): CSSProperties => ({ ['--order' as string]: order
  * the aurora flares, the low sun comes up behind the snow, and the breakdown
  * arrives piece by piece. Click or press Space to skip straight to the end.
  */
-export function ScoreReport({ title, artist, singer, summary, analysis, voice, scored, off, timing, standing, upNext, onAgain, onNext, onClose }: Props) {
+export function ScoreReport({ title, artist, singer, summary, analysis, voice, scored, off, timing, standing, upNext, onAgain, onNext, onClose, extra }: Props) {
   const hasScore = scored && summary.notesTotal > 0
   const calm = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current
   const [skipped, setSkipped] = useState(calm || !hasScore)
@@ -551,6 +554,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
             ))}
           </p>
         )}
+        {extra}
         <button className="ghost" onClick={onClose}>
           {t('report.backToSongs')}
         </button>

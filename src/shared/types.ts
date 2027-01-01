@@ -217,6 +217,8 @@ export interface AppState {
   cloud: boolean
   /** Whether new songs look for a chart someone has shared. Off unless switched on: asking names the video. */
   sharedCharts: boolean
+  /** Whether a start ticket is asked for when a song with a shared chart begins, so its score can be published afterwards. Off unless switched on: asking names the chart. */
+  publicScores: boolean
   /** The phones with the remote open. Shown on this computer only; phones are not told about each other. */
   phones: ConnectedPhone[]
 }
@@ -236,6 +238,19 @@ export interface ShareInfo {
 
 /** How sharing or rating a chart went: done, or why not. */
 export type CloudResult = { ok: true; version?: number } | { ok: false; why: 'cloud off' | 'signed out' | 'too many' | 'not accepted' | 'taken down' | 'unreachable' | 'not allowed' }
+
+/** A run just sung that can be published, as the results screen is told of it. */
+export interface TurnInfo {
+  id: string
+  /** True when a phone queued this song: its singer publishes from their own phone, under their own account. */
+  byPhone: boolean
+}
+
+/** How publishing a score went. `standing` is the better score already on the board, when this one did not beat it. */
+export type PublishResult = { ok: true; score: number; best: boolean; standing?: number } | { ok: false; why: 'cloud off' | 'signed out' | 'too many' | 'ticket' | 'not sung' | 'not accepted' | 'unreachable' | 'not allowed' }
+
+/** A song's public board, as the window is given it. */
+export type BoardAnswer = { state: 'none' } | { state: 'failed' } | { state: 'ok'; title: string; board: import('./publicScore').Board }
 
 /** What the window is told about the app's own account. Never the session itself. */
 export interface AccountState {

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } fr
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
-import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type CloudResult, type ShareInfo, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type RemoteVia, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
+import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type BoardAnswer, type CloudResult, type PublishResult, type ShareInfo, type TurnInfo, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type RemoteVia, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
 import type { SongEdit } from '@shared/edit'
 import type { SharedChart } from '@shared/chart'
 import { breakLongLines } from '@shared/lineBreaks'
@@ -25,6 +25,10 @@ import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
 import { ChartLinks, reportChart, shareChart, withChart } from './charts'
+import { fetchBoard, fetchReplay, publishScore, Turns } from './scores'
+import { cleanNickname } from '@shared/account'
+import type { Replay } from '@shared/publicScore'
+import { SCORING_MODES } from '@shared/scoring'
 import { toChart } from '@shared/chart'
 import { shareBar, sharesLyrics, summarize } from '@shared/chartShare'
 import { cloudAllowed, readCloudSetting, setCloudAllowed } from './cloud'
@@ -113,14 +117,15 @@ try {
 }
 /** Choices that apply to the whole room, kept between runs. */
 const settingsFile = path.join(app.getPath('userData'), 'settings.json')
-const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; cloud: boolean; sharedCharts: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', cloud: true, sharedCharts: false }
+const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; cloud: boolean; sharedCharts: boolean; publicScores: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', cloud: true, sharedCharts: false, publicScores: false }
 try {
-  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; cloud?: unknown; sharedCharts?: unknown }
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; cloud?: unknown; sharedCharts?: unknown; publicScores?: unknown }
   settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
   settings.remoteVia = saved.remoteVia === 'internet' ? 'internet' : 'local'
   settings.cloud = readCloudSetting(saved.cloud)
   setCloudAllowed(settings.cloud)
   settings.sharedCharts = saved.sharedCharts === true
+  settings.publicScores = saved.publicScores === true
 } catch {
   // first run: the relaxed game
 }
@@ -231,6 +236,16 @@ const directOffers = new Map<string, (answer: string | null) => void>()
 const server = new LocalServer({
   remotePage: bundled('resources', 'remote', 'index.html'),
   state: () => snapshot(),
+  // A phone is told of the latest run it could publish, and may collect its own (and only its own).
+  latestTurn: () => {
+    const turn = turns.latest
+    return turn && turn.owner ? { id: turn.id, entry: turn.entry, score: Math.round(turn.score) } : null
+  },
+  claimTurn: (id, client) => {
+    const turn = turns.get(id)
+    if (!turn || turn.spent || !client || turn.owner !== client) return null
+    return turns.submission(turn, turn.singer)
+  },
   // Only this computer's window shows who is connected, so phones are not sent anything.
   phonesChanged: () => window?.webContents.send('state', snapshot()),
   search,
@@ -333,6 +348,7 @@ function snapshot(): AppState {
     scoring: settings.scoring,
     cloud: settings.cloud,
     sharedCharts: settings.sharedCharts,
+    publicScores: settings.publicScores,
     phones: server.connected,
   }
 }
@@ -400,6 +416,9 @@ async function useSharedChart(songId: string): Promise<void> {
   // Which chart it was, so it can be rated (and, later, so scores go on that chart's board).
   chartLinks.set(songId, found.from ? { ...found.from, mine: false } : null)
 }
+
+/** Songs being sung for a public score, and the runs just finished. */
+const turns = new Turns()
 
 /** Which shared chart each song is using. */
 const chartLinks = new ChartLinks(path.join(app.getPath('userData'), 'chart-links.json'))
@@ -664,6 +683,44 @@ function registerIpc(): void {
     // Edited by hand, the song is no longer the shared chart it was given or became: it is its owner's own again.
     chartLinks.set(songId, null)
   })
+  ipcMain.handle('scores:use', (_event, on: boolean) => {
+    settings.publicScores = on === true
+    void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+    publish()
+  })
+  // A song starts: if public scores are on and it is using a shared chart, ask for its start ticket.
+  ipcMain.handle('turn:start', (_event, songId: string) => turns.begin(String(songId), chartLinks.of(String(songId))?.id ?? null, settings.publicScores && cloudAllowed()))
+  // A song was sung through: keep the run so its singer can choose to publish it.
+  ipcMain.handle('turn:finish', async (_event, run: { songId?: unknown; singer?: unknown; key?: unknown; mode?: unknown; trace?: unknown; score?: unknown }): Promise<TurnInfo | null> => {
+    const mode = SCORING_MODES.find((known) => known === run?.mode)
+    if (!mode || typeof run.score !== 'number') return null
+    const entry = queue.nowPlaying?.id ?? ''
+    const owner = owners.get(entry) ?? ''
+    const turn = await turns.finish({ songId: String(run.songId), entry, owner, singer: String(run.singer ?? '').slice(0, 40), key: Math.round(Number(run.key) || 0), mode, trace: run.trace, score: run.score })
+    if (!turn) return null
+    // The phone that queued the song hears that its turn can be published.
+    server.broadcast()
+    return { id: turn.id, byPhone: Boolean(owner) }
+  })
+  ipcMain.handle('turn:publish', async (_event, turnId: string, singer: string): Promise<PublishResult> => {
+    const turn = turns.get(String(turnId))
+    const name = cleanNickname(singer)
+    if (!turn || turn.spent || !name) return { ok: false, why: 'not allowed' }
+    if (!cloudAllowed()) return { ok: false, why: 'cloud off' }
+    const authorization = await account.authorization()
+    // Asked before the ticket is spent: signing in and trying again still works.
+    if (!authorization) return { ok: false, why: 'signed out' }
+    const result = await publishScore(turns.submission(turn, name), authorization)
+    server.broadcast()
+    return result
+  })
+  ipcMain.handle('scores:board', async (_event, songId: string): Promise<BoardAnswer> => {
+    const manifest = library.get(String(songId))
+    if (!manifest || manifest.source.kind !== 'youtube') return { state: 'none' }
+    const board = await fetchBoard(manifest.source.videoId, chartLinks.of(String(songId))?.id ?? null)
+    return board ? { state: 'ok', title: manifest.title, board } : { state: 'failed' }
+  })
+  ipcMain.handle('scores:replay', (_event, scoreId: string): Promise<Replay | null> => fetchReplay(String(scoreId)))
   ipcMain.handle('charts:shareInfo', async (_event, songId: string): Promise<ShareInfo> => (await chartToShare(String(songId))).info)
   ipcMain.handle('charts:share', async (_event, songId: string): Promise<CloudResult> => {
     const { info, chart } = await chartToShare(String(songId))

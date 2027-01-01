@@ -107,7 +107,9 @@ const accountById = async (db: D1Database, id: string): Promise<AccountInfo | nu
 export async function tidy(env: AccountEnv, now = Date.now()): Promise<void> {
   if (!env.DB) return
   const at = seconds(now)
-  await env.DB.batch(['session', 'signin', 'handoff'].map((table) => env.DB!.prepare(`delete from ${table} where expires_at <= ?1`).bind(at)).concat(env.DB.prepare('delete from rate where window_end <= ?1').bind(at)))
+  // (`ticket` arrives with public scores; on a database without it yet, it is simply not there to tidy.)
+  const tables = (await env.DB.prepare("select 1 from sqlite_master where type = 'table' and name = 'ticket'").first()) ? ['session', 'signin', 'handoff', 'ticket'] : ['session', 'signin', 'handoff']
+  await env.DB.batch(tables.map((table) => env.DB!.prepare(`delete from ${table} where expires_at <= ?1`).bind(at)).concat(env.DB.prepare('delete from rate where window_end <= ?1').bind(at)))
 }
 
 // ---- the routes
@@ -265,7 +267,10 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
  */
 export async function deleteAccount(db: D1Database, id: string): Promise<void> {
   const sharing = (await db.prepare("select 1 from sqlite_master where type = 'table' and name = 'chart_report'").first()) != null
+  const scored = (await db.prepare("select 1 from sqlite_master where type = 'table' and name = 'score'").first()) != null
   await db.batch([
+    // Every score the account published goes, with its trace.
+    ...(scored ? [db.prepare('delete from score where account_id = ?1').bind(id)] : []),
     ...(sharing
       ? [
           db.prepare('update chart set author_id = null where author_id = ?1').bind(id),

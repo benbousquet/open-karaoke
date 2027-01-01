@@ -6,7 +6,8 @@ import { tidyTitle } from '@shared/titles'
 import { formatDuration, type AppState, type Job, type LibrarySong, type SearchResult } from '@shared/types'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import type { Attempt } from '../App'
-import { CompassIcon, FolderIcon, ImportIcon, PencilIcon, SearchIcon, StarIcon, TrashIcon } from '../icons'
+import { PublicBoard } from './PublicScores'
+import { CompassIcon, FolderIcon, GlobeIcon, ImportIcon, PencilIcon, SearchIcon, StarIcon, TrashIcon } from '../icons'
 import { ScoreBoard } from './ScoreBoard'
 
 interface Props {
@@ -87,6 +88,8 @@ const songLength = (result: SearchResult) => result.duration != null && result.d
 export function LibraryView({ state, loading, singer, attempt, onSing, onEdit, onNotice, onBrowse }: Props) {
   const [filter, setFilter] = useState('')
   const [confirming, setConfirming] = useState<string | null>(null)
+  /** The song whose public board is open. */
+  const [publicFor, setPublicFor] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [boardFor, setBoardFor] = useState<string | null>(null)
   const boardSong = state.library.find((song) => song.id === boardFor)
@@ -264,6 +267,12 @@ export function LibraryView({ state, loading, singer, attempt, onSing, onEdit, o
                     <button className="icon quiet reveal" aria-label={t('editor.open')} title={t('editor.open')} onClick={() => onEdit(song.id)}>
                       <PencilIcon />
                     </button>
+                    {/* Anyone's published scores for this song. Asks Open Karaoke's server only when pressed, and not at all with the cloud off. */}
+                    {state.cloud !== false && (
+                      <button className="icon quiet reveal" aria-label={t('board.open')} title={t('board.open')} onClick={() => setPublicFor(song.id)}>
+                        <GlobeIcon />
+                      </button>
+                    )}
                     <button className="icon quiet reveal" aria-label={t('library.reveal')} title={t('library.reveal')} onClick={() => void window.utabako.revealSong(song.id)}>
                       <FolderIcon />
                     </button>
@@ -373,8 +382,17 @@ export function LibraryView({ state, loading, singer, attempt, onSing, onEdit, o
             setBoardFor(null)
             onSing(boardSong.id)
           }}
+          onPublic={
+            state.cloud !== false
+              ? () => {
+                  setBoardFor(null)
+                  setPublicFor(boardSong.id)
+                }
+              : undefined
+          }
         />
       )}
+      {publicFor && <PublicBoard songId={publicFor} onClose={() => setPublicFor(null)} />}
     </div>
   )
 }

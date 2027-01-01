@@ -23,6 +23,13 @@ const MIME: Record<string, string> = {
 export interface ServerHooks {
   remotePage: string
   state(): AppState
+  /** The latest run a phone could publish as a public score: which queue entry it was, and what the app scored it. */
+  latestTurn(): { id: string; entry: string; score: number } | null
+  /**
+   * What the phone that queued a song needs to publish its own turn (the trace
+   * and its start ticket), or null if the turn is not that phone's, or was used.
+   */
+  claimTurn(id: string, client: string): object | null
   search(query: string): Promise<SearchResult[]>
   /** New songs by artists sung lately or already in the library. */
   recommendations(): Promise<Recommendation[]>
@@ -253,7 +260,7 @@ export class LocalServer {
     const { queue, nowPlaying, jobs, library, stage, mics, micIds, scoring } = this.hooks.state()
     const secureUrl = this.securePort && !relayed ? `https://${lanAddress()}:${this.securePort}/r/${this.remoteToken}` : null
     const scoreCount = library.reduce((sum, song) => sum + song.plays, 0)
-    return { queue, nowPlaying, jobs, stage, mics, micIds, scoring, secureUrl, songCount: library.length, scoreCount }
+    return { queue, nowPlaying, jobs, stage, mics, micIds, scoring, secureUrl, songCount: library.length, scoreCount, turn: this.hooks.latestTurn() }
   }
 
   /** Push the latest state to every connected phone. */
@@ -404,6 +411,12 @@ export class LocalServer {
       const { mode } = await readJson(request)
       if (!this.hooks.setScoring(mode)) return sendJson(response, 400, { error: 'Unknown scoring mode' })
       return sendJson(response, 200, { ok: true })
+    }
+
+    // A phone collects its own turn, to publish it under its own account. Nobody else's.
+    if (parts[2] === 'turn' && parts.length === 4 && method === 'GET') {
+      const turn = this.hooks.claimTurn(parts[3].slice(0, 64), owner)
+      return turn ? sendJson(response, 200, turn) : sendJson(response, 403, { error: 'Not yours to publish' })
     }
 
     if (route === 'recommended' && method === 'GET') {
