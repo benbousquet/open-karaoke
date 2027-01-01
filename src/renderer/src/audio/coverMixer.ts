@@ -84,10 +84,10 @@ function build(context: BaseAudioContext, sources: MixSources, settings: MixSett
   }
 }
 
-/** Make the finished cover as a WAV file: two channels with music, one for the voice alone. */
+/** Make the finished cover as a WAV file: two channels with music; the voice alone keeps its own (one as recorded, two once polished with a room). */
 export async function renderMix(sources: MixSources, settings: MixSettings): Promise<ArrayBuffer> {
   const rate = sources.voice.sampleRate
-  const channels = sources.music ? 2 : 1
+  const channels = sources.music ? 2 : Math.min(2, sources.voice.numberOfChannels)
   const offline = new OfflineAudioContext(channels, Math.max(1, Math.ceil(settings.plan.length * rate)), rate)
   build(offline, sources, settings, 0, 0)
   const rendered = await offline.startRendering()

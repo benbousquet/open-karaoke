@@ -185,6 +185,7 @@ export function CoverExport({ performance, onOpen, onClose, onSaved }: Props) {
               </button>
             </div>
             {!ready.music && <p className="hint">{t('export.songGone')}</p>}
+            {cover?.polished && <p className="hint">{t('export.polished')}</p>}
 
             <section className="dialog-section cover-levels">
               <label>

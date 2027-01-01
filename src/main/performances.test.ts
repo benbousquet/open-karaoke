@@ -86,4 +86,90 @@ describe('PerformanceStore', () => {
     expect(store.get(kept.id)?.cover?.file).toBe(`${kept.id}.wav`)
     expect(readdirSync(path.join(dir, 'covers'))).toEqual([`${kept.id}.wav`])
   })
+
+  describe('a polished copy', () => {
+    const polished = () => new Uint8Array(encodeWav([new Float32Array(48000 * 2).fill(0.25), new Float32Array(48000 * 2).fill(0.25)], 48000))
+    const settings = { denoise: 0.5, deEss: 0.2, tone: 0.1, compress: 0.4, space: 'hall', reverb: 0.3, echo: 0, normalise: true }
+
+    it('is kept beside the recording, which is not changed', async () => {
+      const store = new PerformanceStore(dir)
+      const kept = await store.add(draft, wav())
+      const before = readFileSync(path.join(dir, 'covers', kept.cover!.file))
+      const after = await store.polish(kept.id, polished(), settings)
+      expect(after[0].cover).toMatchObject({ file: `${kept.id}.wav`, polished: { file: `${kept.id}.polished.wav`, settings } })
+      expect(readdirSync(path.join(dir, 'covers')).sort()).toEqual([`${kept.id}.polished.wav`, `${kept.id}.wav`])
+      expect(readFileSync(path.join(dir, 'covers', kept.cover!.file)).equals(before)).toBe(true)
+    })
+
+    it('is what is played, while the recording can still be asked for', async () => {
+      const store = new PerformanceStore(dir)
+      const kept = await store.add(draft, wav())
+      await store.polish(kept.id, polished(), settings)
+      expect((await store.coverBytes(kept.id))?.byteLength).toBe(polished().byteLength)
+      expect((await store.coverBytes(kept.id, 'polished'))?.byteLength).toBe(polished().byteLength)
+      expect((await store.coverBytes(kept.id, 'original'))?.byteLength).toBe(wav().byteLength)
+      // And after a restart.
+      expect(new PerformanceStore(dir).get(kept.id)?.cover?.polished?.settings).toEqual(settings)
+    })
+
+    it('can be undone, leaving the recording as it was', async () => {
+      const store = new PerformanceStore(dir)
+      const kept = await store.add(draft, wav())
+      await store.polish(kept.id, polished(), settings)
+      const after = await store.unpolish(kept.id)
+      expect(after[0].cover).toEqual(kept.cover)
+      expect(readdirSync(path.join(dir, 'covers'))).toEqual([`${kept.id}.wav`])
+      expect((await store.coverBytes(kept.id))?.byteLength).toBe(wav().byteLength)
+    })
+
+    it('is refused when it is not sound, not the recording’s length, or for a cover that is not there', async () => {
+      const store = new PerformanceStore(dir)
+      const kept = await store.add(draft, wav())
+      await expect(store.polish(kept.id, new TextEncoder().encode('not sound at all, but long enough to have a header of sorts'), settings)).rejects.toThrow()
+      await expect(store.polish(kept.id, new Uint8Array(encodeWav([new Float32Array(48000 * 3)], 48000)), settings)).rejects.toThrow()
+      await expect(store.polish(kept.id, new Uint8Array(encodeWav([new Float32Array(44100 * 2)], 44100)), settings)).rejects.toThrow()
+      await expect(store.polish('nobody', polished(), settings)).rejects.toThrow()
+      const bare = await store.add({ ...draft, mic: 'phone' })
+      await expect(store.polish(bare.id, polished(), settings)).rejects.toThrow()
+      expect(readdirSync(path.join(dir, 'covers'))).toEqual([`${kept.id}.wav`])
+    })
+
+    it('has its settings put in order before they are kept', async () => {
+      const store = new PerformanceStore(dir)
+      const kept = await store.add(draft, wav())
+      const after = await store.polish(kept.id, polished(), { denoise: 50, space: '../../etc', extra: 'x' })
+      expect(after[0].cover?.polished?.settings).toMatchObject({ denoise: 1, space: 'plate' })
+      expect(after[0].cover?.polished?.settings).not.toHaveProperty('extra')
+    })
+
+    it('goes when the cover is deleted', async () => {
+      const store = new PerformanceStore(dir)
+      const kept = await store.add(draft, wav())
+      await store.polish(kept.id, polished(), settings)
+      await store.deleteCover(kept.id)
+      expect(readdirSync(path.join(dir, 'covers'))).toEqual([])
+    })
+
+    it('is made smaller too, and a newer polish is not lost to an older rewrite', async () => {
+      const waiting: (() => void)[] = []
+      const store = new PerformanceStore(dir, async (_from, to) => {
+        await new Promise<void>((resolve) => waiting.push(resolve))
+        await fs.writeFile(to, 'smaller')
+      })
+      const kept = await store.add(draft, wav())
+      await store.polish(kept.id, polished(), settings)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      // A second polish arrives while the first is still being rewritten.
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      await store.polish(kept.id, polished(), { ...settings, reverb: 0.9 })
+      while (waiting.length) waiting.shift()!()
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      while (waiting.length) waiting.shift()!()
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      const now = store.get(kept.id)?.cover
+      expect(now?.polished?.settings.reverb).toBe(0.9)
+      expect(existsSync(path.join(dir, 'covers', now!.polished!.file))).toBe(true)
+      expect(existsSync(path.join(dir, 'covers', now!.file))).toBe(true)
+    })
+  })
 })

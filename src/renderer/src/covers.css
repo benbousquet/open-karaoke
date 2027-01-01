@@ -193,7 +193,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  min-width: 236px;
+  min-width: 330px;
 }
 .history-cover .secondary {
   display: inline-flex;
@@ -417,4 +417,88 @@
   .rec-tag i {
     animation: none;
   }
+}
+
+/* ---------------------------------------------------------------- polishing a cover */
+/* The sparkle beside a cover: lit in the theme's warm colour once the cover has been polished. */
+.history-polish[data-polished] {
+  color: var(--accent-strong);
+  border-color: rgba(255, 184, 31, 0.4);
+}
+.dialog.cover-polish {
+  width: min(600px, 94%);
+  max-height: min(92vh, 860px);
+  overflow-y: auto;
+}
+.cover-polish .polish-intro {
+  margin: 0 0 14px;
+}
+.cover-polish .cover-seg.wide button {
+  padding-inline: 6px;
+}
+.polish-levels + .polish-levels {
+  margin-top: 0;
+}
+.polish-levels label > span:first-child,
+.polish-space > span {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.polish-levels output {
+  min-width: 7ch;
+}
+.polish-levels label {
+  grid-template-columns: 150px minmax(0, 1fr) 74px;
+}
+/* The kind of room: its name on the left where the sliders have theirs, the choices filling the rest. */
+.polish-space {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.polish-space .cover-seg {
+  margin: 0;
+}
+.polish-space .cover-seg button {
+  flex: 1;
+  padding-inline: 6px;
+}
+.cover-polish .polish-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+.polish-check input {
+  accent-color: var(--accent);
+}
+/* Which is being heard, and whether the polish is being made again. */
+.polish-hear {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.polish-hear .cover-seg {
+  margin: 0;
+}
+.polish-working {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  visibility: hidden;
+}
+.polish-working[data-on] {
+  visibility: visible;
+}
+.cover-polish .dialog-actions .polish-revert {
+  margin-right: auto;
 }

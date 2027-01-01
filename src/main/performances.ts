@@ -2,13 +2,14 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { cleanDraft, withoutCover, type Performance } from '@shared/performance'
+import { cleanDraft, POLISH_LENGTH_SLACK_SECONDS, withoutCover, withoutPolish, type CoverSound, type Performance } from '@shared/performance'
+import { cleanPolish } from '@shared/polish'
 import { readWavHeader } from '@shared/wav'
 
 /** Turns a WAV file into a smaller file that loses nothing, and resolves once it is written. Rejects if it cannot. */
 export type Shrink = (wav: string, target: string) => Promise<void>
 
-const SOUND_NAME = /^[\w-]+\.(wav|flac)$/
+const SOUND_NAME = /^[\w-]+(\.polished)?\.(wav|flac)$/
 
 /**
  * Every past performance, and the recordings of the singers' voices.
@@ -83,47 +84,96 @@ export class PerformanceStore {
     return performance
   }
 
-  /** Rewrite a recording as FLAC in the background. The WAV stays if that fails. */
-  private async makeSmaller(id: string): Promise<void> {
-    const cover = this.get(id)?.cover
-    if (!this.shrink || !cover || !cover.file.endsWith('.wav')) return
-    const wav = path.join(this.coversDir, cover.file)
-    const file = `${id}.flac`
+  /** Rewrite a recording (or its polished copy) as FLAC in the background. The WAV stays if that fails. */
+  private async makeSmaller(id: string, which: CoverSound = 'original'): Promise<void> {
+    const named = (performance: Performance | undefined): string | undefined => (which === 'original' ? performance?.cover?.file : performance?.cover?.polished?.file)
+    const from = named(this.get(id))
+    if (!this.shrink || !from || !from.endsWith('.wav')) return
+    const wav = path.join(this.coversDir, from)
+    const file = from.replace(/\.wav$/, '.flac')
     const target = path.join(this.coversDir, file)
+    // Written under a name of its own first, so two rewrites of the same cover cannot trip over each other.
+    const draft = path.join(this.coversDir, `.${randomBytes(4).toString('hex')}-${file}`)
     try {
-      await this.shrink(wav, target)
-      const { size } = await fs.stat(target)
-      const now = this.get(id)
-      // Deleted while it was being rewritten: nothing of it is kept.
-      if (!now?.cover || now.cover.file !== cover.file) return void (await fs.rm(target, { force: true }))
-      this.performances = this.performances.map((each) => (each.id === id && each.cover ? { ...each, cover: { ...each.cover, file, bytes: size } } : each))
+      // Read before the rewrite: a newer polish saved meanwhile has the same name and must not be mistaken for this one.
+      const before = await fs.stat(wav)
+      await this.shrink(wav, draft)
+      const { size } = await fs.stat(draft)
+      const after = await fs.stat(wav).catch(() => null)
+      // Deleted, or replaced, while it was being rewritten: nothing of this rewrite is kept.
+      if (named(this.get(id)) !== from || !after || after.mtimeMs !== before.mtimeMs) return void (await fs.rm(draft, { force: true }))
+      await fs.rename(draft, target)
+      this.performances = this.performances.map((each) => {
+        if (each.id !== id || !each.cover) return each
+        if (which === 'original') return { ...each, cover: { ...each.cover, file, bytes: size } }
+        return each.cover.polished ? { ...each, cover: { ...each.cover, polished: { ...each.cover.polished, file, bytes: size } } } : each
+      })
       await this.write()
       await fs.rm(wav, { force: true })
     } catch {
-      await fs.rm(target, { force: true }).catch(() => undefined)
+      await fs.rm(draft, { force: true }).catch(() => undefined)
     }
   }
 
-  /** Where a performance's recording is on disk, or null if it has none. */
-  coverPath(id: string): string | null {
-    const file = this.get(id)?.cover?.file
+  /**
+   * Where a performance's cover is on disk, or null if it has none. Without
+   * `which`, the polished copy when there is one, otherwise the recording:
+   * what should be heard. `'original'` is always the recording as it was made.
+   */
+  coverPath(id: string, which?: CoverSound): string | null {
+    const cover = this.get(id)?.cover
+    const polished = cover?.polished?.file
+    const file = which === 'original' ? cover?.file : which === 'polished' ? polished : (polished ?? cover?.file)
     if (!file || !SOUND_NAME.test(file)) return null
     const full = path.join(this.coversDir, file)
-    return existsSync(full) ? full : null
+    if (existsSync(full)) return full
+    // A polished copy that has gone missing: the recording is still there.
+    return which == null && polished ? this.coverPath(id, 'original') : null
   }
 
-  /** The recording's bytes, for the window to play. */
-  async coverBytes(id: string): Promise<Uint8Array | null> {
-    const file = this.coverPath(id)
+  /** A cover's bytes, for the window to play. */
+  async coverBytes(id: string, which?: CoverSound): Promise<Uint8Array | null> {
+    const file = this.coverPath(id, which)
     return file ? fs.readFile(file) : null
   }
 
-  /** Delete a performance's recording for good. The performance stays in the history. */
-  async deleteCover(id: string): Promise<Performance[]> {
-    const file = this.get(id)?.cover?.file
-    this.performances = withoutCover(this.performances, id)
+  /**
+   * Keep a polished copy of a cover beside the recording, replacing any
+   * earlier one. The recording itself is not touched. `wav` must be a sound
+   * file as long as the recording; `settings` say how it was made, so the
+   * polish can be opened again and changed.
+   */
+  async polish(id: string, wav: Uint8Array, settings: unknown): Promise<Performance[]> {
+    const cover = this.get(id)?.cover
+    const header = readWavHeader(wav)
+    if (!cover || !header) throw new Error('That is not a cover.')
+    if (Math.abs(header.seconds - cover.seconds) > POLISH_LENGTH_SLACK_SECONDS || header.sampleRate !== cover.sampleRate) throw new Error('The polished sound does not match the recording.')
+    const before = cover.polished?.file
+    const file = `${id}.polished.wav`
+    await fs.mkdir(this.coversDir, { recursive: true })
+    await fs.writeFile(path.join(this.coversDir, file), wav)
+    this.performances = this.performances.map((each) => (each.id === id && each.cover ? { ...each, cover: { ...each.cover, polished: { file, bytes: wav.byteLength, settings: cleanPolish(settings) } } } : each))
+    await this.write()
+    if (before && before !== file && SOUND_NAME.test(before)) await fs.rm(path.join(this.coversDir, before), { force: true })
+    void this.makeSmaller(id, 'polished')
+    return this.performances
+  }
+
+  /** Go back to the recording as it was made: the polished copy is deleted, the recording was never changed. */
+  async unpolish(id: string): Promise<Performance[]> {
+    const file = this.get(id)?.cover?.polished?.file
+    this.performances = withoutPolish(this.performances, id)
     await this.write()
     if (file && SOUND_NAME.test(file)) await fs.rm(path.join(this.coversDir, file), { force: true })
+    return this.performances
+  }
+
+  /** Delete a performance's recording for good, and its polished copy with it. The performance stays in the history. */
+  async deleteCover(id: string): Promise<Performance[]> {
+    const cover = this.get(id)?.cover
+    this.performances = withoutCover(this.performances, id)
+    await this.write()
+    for (const file of [cover?.file, cover?.polished?.file]) if (file && SOUND_NAME.test(file)) await fs.rm(path.join(this.coversDir, file), { force: true })
     return this.performances
   }
 
