@@ -65,7 +65,7 @@ export function DrawnStage({ feed }: { feed: DrawnFeed }) {
       const sung = Math.max(time - feed.start, 0)
       if (clock.current) clock.current.textContent = feed.length > 0 ? `${formatTime(sung)} / ${formatTime(feed.length)}` : ''
       // For whoever is trying the experiment out: how it is going, readable from the page's inspector.
-      if (box.current) Object.assign(box.current.dataset, { exact: String(feed.clock.isExact), delay: String(feed.clock.delay), shown: String(feed.shownFrames), late: String(feed.lateFrames), waiting: String(feed.waitingCount), received: String(feed.received), time: time.toFixed(3) })
+      if (box.current) Object.assign(box.current.dataset, { exact: String(feed.clock.isExact), delay: String(feed.clock.delay), shown: String(feed.shownFrames), late: String(feed.lateFrames), hostLag: String(feed.hostLag), waiting: String(feed.waitingCount), received: String(feed.received), time: time.toFixed(3) })
       if (progress.current) progress.current.style.width = `${feed.length > 0 ? Math.min(sung / feed.length, 1) * 100 : 0}%`
     }
     handle = requestAnimationFrame(draw)

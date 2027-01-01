@@ -71,6 +71,18 @@ export interface FeedState {
    * screen allows for the time the speakers take.
    */
   lead: number
+  /** How late the sound the host sends is, as the host measured it (see `FeedLag`); null before it has. */
+  lag: number | null
+}
+
+/**
+ * How long the host takes to pick its own sound up for sending, in
+ * milliseconds, measured by the host (src/shared/captureLag.ts). No figure a
+ * viewer's browser has covers this part of the trip, so the host says.
+ */
+export interface FeedLag {
+  t: 'lag'
+  ms: number
 }
 
 /** One frame of the host's singing screen. */
@@ -118,7 +130,7 @@ export interface FeedPong {
   h: number
 }
 
-export type FeedMessage = FeedSong | FeedState | FeedFrame | FeedResult | FeedEnd | FeedPong
+export type FeedMessage = FeedSong | FeedState | FeedFrame | FeedResult | FeedEnd | FeedPong | FeedLag
 
 /** A viewer to the host: "what time is it there?", with its own time to be sent back. */
 export interface FeedPing {
@@ -223,6 +235,10 @@ export function fromFeed(raw: string): FeedMessage | null {
       const h = number(message.h, 0, Number.MAX_SAFE_INTEGER)
       return c != null && h != null ? { t: 'pong', c, h } : null
     }
+    case 'lag': {
+      const ms = number(message.ms, 0, 1000)
+      return ms != null ? { t: 'lag', ms } : null
+    }
     case 'end':
       return at != null ? { t: 'end', at } : null
     case 'result': {
@@ -250,7 +266,7 @@ export function fromFeed(raw: string): FeedMessage | null {
       const mode = message.mode === 'off' || message.mode === 'easy' || message.mode === 'hard' ? message.mode : null
       const events = triples(message.events, MOST_NOTES * 2, isEvent)
       const shares = Array.isArray(message.shares) && message.shares.length <= MOST_NOTES && message.shares.every((share) => number(share, 0, 100) != null) ? (message.shares as number[]) : null
-      return at != null && key != null && lead != null && start != null && length != null && mode && events && shares ? { t: 'state', at, key, mode, start, length, shares, events, lead } : null
+      return at != null && key != null && lead != null && start != null && length != null && mode && events && shares ? { t: 'state', at, key, mode, start, length, shares, events, lead, lag: number(message.lag, 0, 1000) } : null
     }
     case 'f': {
       const time = number(message.time, -60, HOUR)

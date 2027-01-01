@@ -12,7 +12,7 @@ const song: FeedSong = {
   ],
   lines: [{ start: 1, end: 3, words: [{ t: 1, d: 0.5, text: '歌' }], ruby: [{ s: 0, e: 1, r: 'うた' }] }],
 }
-const state: FeedState = { t: 'state', at: 1000, key: 2, mode: 'easy', start: 0, length: 180, shares: [100, 40], events: [[0, 1.2, 0]], lead: 12 }
+const state: FeedState = { t: 'state', at: 1000, key: 2, mode: 'easy', start: 0, length: 180, shares: [100, 40], events: [[0, 1.2, 0]], lead: 12, lag: 45 }
 const frame: FeedFrame = { t: 'f', at: 1016, time: 1.25, on: true, v: [60.2, null], c: [1, -1], n: 0, s: 50, vib: false, combo: 3, level: 40 }
 
 describe('messages in parts', () => {
@@ -52,6 +52,10 @@ describe('what a viewer accepts from the host', () => {
     expect(fromFeed('{"t":"result","at":5,"score":null,"notesHit":0,"notesTotal":0}')?.t).toBe('result')
     expect(fromFeed('{"t":"end","at":9}')).toEqual({ t: 'end', at: 9 })
     expect(fromFeed('{"t":"pong","c":1,"h":2}')).toEqual({ t: 'pong', c: 1, h: 2 })
+    expect(fromFeed('{"t":"lag","ms":48}')).toEqual({ t: 'lag', ms: 48 })
+    expect(fromFeed('{"t":"lag","ms":-3}')).toBeNull()
+    expect(fromFeed(JSON.stringify({ ...state, lag: null }))).toEqual({ ...state, lag: null })
+    expect(fromFeed(JSON.stringify({ ...state, lag: 'soon' }))).toEqual({ ...state, lag: null })
   })
 
   it('refuses anything out of shape', () => {

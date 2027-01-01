@@ -62,6 +62,11 @@ class StageFeed {
     if (this.wanted && this.snapshot) this.tell(this.snapshot())
   }
 
+  /** The host has measured (or measured afresh) how late the sound it sends is. */
+  lag(ms: number): void {
+    this.tell({ t: 'lag', ms })
+  }
+
   frame(frame: FeedFrame): void {
     this.tell(frame, true)
   }

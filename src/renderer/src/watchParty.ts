@@ -111,6 +111,11 @@ class WatchParty {
     for (const listener of this.listeners) listener()
   }
 
+  /** The app's sound as picked up for the party (before any microphones are mixed in), while one is on. */
+  get captured(): MediaStreamTrack | null {
+    return this.capture?.getAudioTracks()[0] ?? null
+  }
+
   /** Open or close the party's dialog. */
   show(open: boolean): void {
     this.set({ dialog: open, error: open ? this.state.error : null })

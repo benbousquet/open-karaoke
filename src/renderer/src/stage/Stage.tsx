@@ -29,6 +29,8 @@ import { startHeartbeat } from './heartbeat'
 import { ScoreReport } from './ScoreReport'
 import { StageStars } from './StageStars'
 import { hostClock, stageFeed } from '../stageFeed'
+import { watchParty } from '../watchParty'
+import { CaptureLag } from '../audio/captureLag'
 
 type Phase = 'loading' | 'playing' | 'paused' | 'results' | 'error'
 
@@ -370,6 +372,10 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     }
     const phone = new PhoneMic()
     let phoneWasOn = false
+    // For a watch party's viewers who draw this screen: how late the sound they are sent is (see ../audio/captureLag).
+    let lagMeter: CaptureLag | null = null
+    let lagTold: number | null = null
+    let lagReadAt = 0
     const panel = new PitchLane(canvas.current!, melody, song.lyrics.lines, { glow: look.stage.glow, sparks: look.stage.sparks, pixelRatio: look.stage.mapPixelRatio })
     lane.current = panel
     const onResize = () => panel.resize()
@@ -515,6 +521,20 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         if (micMeter.current) micMeter.current.style.transform = `scaleX(${micLevel.current})`
 
         if (stageFeed.wanted) {
+          const picked = watchParty.captured
+          if (lagMeter && lagMeter.track !== picked) {
+            lagMeter.close()
+            lagMeter = null
+            lagTold = null
+          }
+          if (!lagMeter && picked) lagMeter = new CaptureLag(context, current, picked)
+          if (lagMeter && current.playing && now - lagReadAt > 700) {
+            lagReadAt = now
+            lagMeter.measure()
+            const lag = lagMeter.value
+            // Said again only when it has really moved: a millisecond or two either way is the measuring.
+            if (lag != null && (lagTold == null || Math.abs(lag - lagTold) >= 4)) stageFeed.lag((lagTold = lag))
+          }
           const judged = current.playing ? keeper.current.noteAt(sungAt) : -1
           const events = analyzer.current.events
           const fresh = events.length > toldEvents.current ? events.slice(toldEvents.current).map(packEvent) : undefined
@@ -586,6 +606,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
             shares: melody.notes.map((_, index) => Math.round(keeper.current.share(index) * 100)),
             events: analyzer.current.events.map(packEvent),
             lead: Math.round((context.outputLatency || 0) * 1000),
+            lag: lagTold,
           }
         },
       )
@@ -625,6 +646,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       cancelled = true
       stopBeat()
       stageFeed.close()
+      lagMeter?.close()
       window.removeEventListener('resize', onResize)
       window.removeEventListener(MIC_CHANGED, switchMic)
       player.current?.dispose()

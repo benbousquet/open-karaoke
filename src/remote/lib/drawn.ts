@@ -37,12 +37,13 @@ const TRAIL_SECONDS = 10
 /** If the host's frames stop, the song is carried on by the clock for this long at most, in seconds. */
 const CARRY_SECONDS = 0.5
 /**
- * What no figure here counts, in ms: the time the host takes to pick the sound up from the app and
- * gather it into packets. Measured once, on one Mac, by pausing the song and timing the silence at
- * this end (about 100 ms to reach here, of which the buffer was 20 and the probe 7). A guess
- * anywhere else; the host could measure its own and say, which would be better.
+ * Two parts of the sound's trip that no figure in this browser counts, in ms.
+ * Sending: the host gathers sound into packets of 20 ms, and a little more to hand them over.
+ * Picking up: the host takes its own sound on its way to the speakers, which the host measures
+ * and says (`FeedLag`); this stands in until it has. (About what one Mac measured.)
  */
-const UNCOUNTED_LAG_MS = 70
+const SENDING_MS = 25
+const USUAL_PICKUP_MS = 45
 /** Where the browser does not say how long its speakers take, this much is allowed for them, in ms. */
 const USUAL_SPEAKER_MS = 20
 
@@ -82,6 +83,8 @@ export class DrawnFeed {
   private readonly waiting = new Waiting<Timed>()
   private key = 0
   private lead = 0
+  /** How late the host says the sound it sends is; null until it has measured. */
+  hostLag: number | null = null
   private last: FeedFrame | null = null
   private lastBuffer: BufferReading | null = null
   private lastSpeakers: BufferReading | null = null
@@ -104,6 +107,7 @@ export class DrawnFeed {
     const message = whole == null ? null : fromFeed(whole)
     if (!message) return
     if (message.t === 'pong') return this.clock.ponged(message.c, localClock(), message.h)
+    if (message.t === 'lag') return void (this.hostLag = message.ms)
     if (message.t === 'song') {
       // A new song: what is still waiting belongs to the one before.
       this.waiting.clear()
@@ -163,7 +167,7 @@ export class DrawnFeed {
     const lastSpeakers = this.lastSpeakers
     this.lastSpeakers = speakers
     const played = lastSpeakers && speakers ? bufferDelay(lastSpeakers, speakers) : null
-    if (waited != null) this.clock.lagging(UNCOUNTED_LAG_MS + (roundTrip ?? 0) / 2 + waited + (played ?? USUAL_SPEAKER_MS))
+    if (waited != null) this.clock.lagging((this.hostLag ?? USUAL_PICKUP_MS) + SENDING_MS + (roundTrip ?? 0) / 2 + waited + (played ?? USUAL_SPEAKER_MS))
   }
 
   /**
@@ -203,6 +207,7 @@ export class DrawnFeed {
       this.start = message.start
       this.length = message.length
       this.lead = message.lead
+      if (message.lag != null) this.hostLag = message.lag
       if (message.mode !== this.view.mode || this.view.result) this.set({ mode: message.mode, result: null })
       return
     }

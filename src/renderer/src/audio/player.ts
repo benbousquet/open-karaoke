@@ -60,6 +60,21 @@ export class SongPlayer {
     this.guideGain.connect(context.destination)
   }
 
+  /** Let `node` hear what this plays, as it is sent to the speakers (music and guide at their volumes). */
+  listen(node: AudioNode): void {
+    this.backingGain.connect(node)
+    this.guideGain.connect(node)
+  }
+
+  unlisten(node: AudioNode): void {
+    try {
+      this.backingGain.disconnect(node)
+      this.guideGain.disconnect(node)
+    } catch {
+      // already let go (the player was disposed first)
+    }
+  }
+
   static async load(context: AudioContext, media: LoadedSong['media']): Promise<SongPlayer> {
     if (!media.instrumental) throw new Error('This song file has no backing track.')
     const [backing, guide] = await Promise.all([
