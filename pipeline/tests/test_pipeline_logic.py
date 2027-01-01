@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from utabako_pipeline import bundle, furigana, lyrics, melody, span
-from utabako_pipeline.download import clean_title, guess_song, shift_filter, shifted_name
+from utabako_pipeline.download import caption_languages, clean_title, guess_song, shift_filter, shifted_name, video_url
 
 
 # ---------------------------------------------------------------- song naming
@@ -598,3 +598,117 @@ def test_an_edit_made_by_hand_is_saved_and_the_original_kept(tmp_path):
         assert len(json.loads(archive.read("melody.json"))["notes"]) == 2
     with zipfile.ZipFile(path) as archive:
         assert "span" not in json.loads(archive.read("manifest.json"))
+
+
+# ---------------------------------------------------------------- captions uploaded with the video
+
+
+def _vtt(cues):
+    def stamp(seconds):
+        return f"{int(seconds // 3600):02d}:{int(seconds % 3600 // 60):02d}:{seconds % 60:06.3f}"
+
+    return "WEBVTT\nKind: captions\nLanguage: en\n\n" + "\n\n".join(f"{stamp(a)} --> {stamp(b)}\n{text}" for a, b, text in cues) + "\n"
+
+
+# Eight made-up lines, four seconds apart, each sung for three seconds.
+_SONG = [(10 + 4 * i, 13 + 4 * i, f"made up line number {word}") for i, word in enumerate("one two three four five six seven eight".split())]
+_SINGING = [(start + 0.2, end) for start, end, _ in _SONG]
+
+
+def test_vtt_cues_are_read_with_their_times_and_cleaned():
+    text = _vtt([(1, 3, "[Music]"), (61.5, 64, "\u266a <c.yellow>first</c> &amp; second \u266a\nthird line"), (3700, 3702.25, "- (applause) after an hour")])
+    assert lyrics.parse_vtt(text) == [(1.0, 3.0, ""), (61.5, 64.0, "first & second third line"), (3700.0, 3702.25, "after an hour")]
+
+
+def test_vtt_without_hours_and_with_cue_settings_is_read():
+    text = "WEBVTT\n\n1\n00:05.000 --> 00:07.500 align:start position:0%\nla la\n"
+    assert lyrics.parse_vtt(text) == [(5.0, 7.5, "la la")]
+
+
+def test_the_same_words_twice_running_are_one_line():
+    assert lyrics.parse_vtt(_vtt([(1, 2, "again"), (2, 3, "again"), (9, 10, "again")])) == [(1.0, 3.0, "again"), (9.0, 10.0, "again")]
+
+
+def test_backing_vocals_in_brackets_are_kept_but_notes_about_the_sound_are_not():
+    assert lyrics.clean_caption("hold on (hold on)") == "hold on (hold on)"
+    assert lyrics.clean_caption("(Music)") == ""
+    assert lyrics.clean_caption("\uff3b\u97f3\u697d\uff3d") == ""
+    assert lyrics.clean_caption(">> oh yeah") == "oh yeah"
+
+
+def test_captions_over_the_singing_become_timed_lyrics():
+    found, language = lyrics.from_captions({"en": _vtt(_SONG)}, _SINGING)
+    assert language == "en"
+    assert found.lines[0] == "made up line number one" and len(found.lines) == 8
+    assert found.starts == [start for start, _, _ in _SONG]
+    assert found.same_length and found.duration is None
+    # Each line ends where its caption leaves the screen, a second before the next.
+    assert 13.0 in found.bounds and 14.0 in found.bounds
+
+
+def test_captions_that_are_not_over_the_singing_are_not_lyrics():
+    talk = [(100 + 4 * i, 103 + 4 * i, text) for i, (_, _, text) in enumerate(_SONG)]
+    assert lyrics.from_captions({"en": _vtt(talk)}, _SINGING) is None
+    # Only the first verse: the rest of the singing would go by with nothing on screen.
+    assert lyrics.from_captions({"en": _vtt(_SONG[:6])}, _SINGING + [(60 + 4 * i, 63 + 4 * i) for i in range(12)]) is None
+    # Too few lines to be a song.
+    assert lyrics.from_captions({"en": _vtt(_SONG[:3])}, _SINGING[:3]) is None
+
+
+def test_a_translation_is_not_taken_for_the_lyrics():
+    tracks = {"es": _vtt(_SONG), "en": _vtt(_SONG)}
+    assert lyrics.from_captions(tracks, _SINGING, sung_language="en")[1] == "en"
+    assert lyrics.from_captions({"es": _vtt(_SONG)}, _SINGING, sung_language="en") is None
+    assert lyrics.from_captions({"en-GB": _vtt(_SONG)}, _SINGING, sung_language="en")[1] == "en-GB"
+    # Unheard: the video's own language decides; with neither, only a lone track is trusted.
+    assert lyrics.from_captions(tracks, _SINGING, video_language="es-419")[1] == "es"
+    assert lyrics.from_captions(tracks, _SINGING) is None
+    assert lyrics.from_captions({"es": _vtt(_SONG)}, _SINGING)[1] == "es"
+
+
+def test_with_plain_lyrics_known_the_captions_must_match_them():
+    plain = [text for _, _, text in _SONG]
+    assert lyrics.from_captions({"fr": _vtt(_SONG)}, _SINGING, sung_language="en", plain=plain)[1] == "fr"
+    other = [(a, b, f"quite different words here {i}") for i, (a, b, _) in enumerate(_SONG)]
+    assert lyrics.from_captions({"en": _vtt(other)}, _SINGING, sung_language="en", plain=plain) is None
+
+
+def test_only_uploaded_captions_are_asked_for_the_videos_own_language_first():
+    info = {"language": "ja", "subtitles": {"en": [{"ext": "vtt"}], "ja": [{"ext": "vtt"}], "live_chat": [{"ext": "json"}], "de": []}, "automatic_captions": {"fr": [{"ext": "vtt"}]}}
+    assert caption_languages(info) == ["ja", "en"]
+    assert caption_languages({"automatic_captions": {"en": [{"ext": "vtt"}]}}) == []
+
+
+def _build(monkeypatch, found, captions):
+    monkeypatch.setattr(lyrics, "lookup", lambda *args: found)
+    return lyrics.build(None, "Song", "Artist", 60.0, _SINGING, lambda *args: None, use_whisper=False, captions=captions)
+
+
+def test_build_uses_captions_when_the_database_has_nothing(monkeypatch):
+    data = _build(monkeypatch, None, {"en": _vtt(_SONG)})
+    assert data["source"] == "captions-timed" and data["language"] == "en"
+    assert [line["start"] for line in data["lines"]][:2] == [10.12, 14.12]  # moved onto the moment the voice comes in
+    assert "".join(word["text"] for word in data["lines"][0]["words"]).strip() == "made up line number one"
+
+
+def test_build_uses_captions_over_plain_lyrics_and_keeps_the_songs_name(monkeypatch):
+    plain = lyrics.Found(lines=[text for _, _, text in _SONG], title="Proper Name", artist="Proper Artist")
+    data = _build(monkeypatch, plain, {"en": _vtt(_SONG)})
+    assert data["source"] == "captions-timed" and data["matchedTitle"] == "Proper Name"
+
+
+def test_build_prefers_the_databases_timed_lyrics_to_captions(monkeypatch):
+    starts = [float(start) for start, _, _ in _SONG]
+    timed = lyrics.Found(lines=["database line"] * 8, starts=starts, bounds=starts, raw_starts=starts, raw_bounds=starts, same_length=True)
+    assert _build(monkeypatch, timed, {"en": _vtt(_SONG)})["source"] == "lookup-timed"
+
+
+def test_build_ignores_captions_that_fail_the_check(monkeypatch):
+    talk = [(100 + 4 * i, 103 + 4 * i, text) for i, (_, _, text) in enumerate(_SONG)]
+    assert _build(monkeypatch, None, {"en": _vtt(talk)})["source"] == "none"
+
+
+def test_a_video_address_is_only_made_from_a_well_formed_id():
+    assert video_url("-yIEMduRXk_") == "https://www.youtube.com/watch?v=-yIEMduRXk_"
+    for bad in ["--exec=rm -rf", "short", "abcdefghijk&x=1", "https://example.com/", None, 12345678901]:
+        assert video_url(bad) is None

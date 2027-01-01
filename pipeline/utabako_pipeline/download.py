@@ -126,8 +126,19 @@ def _ytdlp(*args: str) -> list[str]:
     return [sys.executable, "-m", "yt_dlp", "--no-playlist", "--no-warnings", *js_runtime_args(), *args]
 
 
+_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+
+
+def video_url(video_id: object) -> str | None:
+    """The address of a YouTube video, given its id; None for anything that is not one."""
+    if isinstance(video_id, str) and _VIDEO_ID.fullmatch(video_id):
+        return f"https://www.youtube.com/watch?v={video_id}"
+    return None
+
+
 def fetch_info(url: str) -> dict:
-    result = subprocess.run(_ytdlp("-J", url), capture_output=True, text=True)
+    # ("--" ends the options: whatever follows is an address, however it is spelt.)
+    result = subprocess.run(_ytdlp("-J", "--", url), capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"Could not read that video: {result.stderr.strip()[-300:]}")
     return json.loads(result.stdout)
@@ -175,7 +186,7 @@ def download(url: str, work: Path, on_progress: Callable[[float], None]) -> Path
         "--newline",
         "--progress-template", "download:PROGRESS %(progress._percent_str)s",
         "-o", str(work / "source.%(ext)s"),
-        url,
+        "--", url,
     )
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     assert proc.stdout is not None
@@ -197,6 +208,51 @@ def download(url: str, work: Path, on_progress: Callable[[float], None]) -> Path
     if not files:
         raise RuntimeError("Download finished but produced no file.")
     return files[0]
+
+
+# At most this many caption tracks are fetched: a video can carry dozens of translations.
+MOST_CAPTION_TRACKS = 6
+
+
+def caption_languages(info: dict) -> list[str]:
+    """The languages of the captions someone uploaded for this video, the video's own language first.
+
+    Only uploaded ones: what YouTube writes down by itself (`automatic_captions`)
+    is no better than our own transcription, and is not looked at.
+    """
+    tracks = info.get("subtitles") or {}
+    languages = [code for code, formats in tracks.items() if formats and code != "live_chat"]
+    own = (info.get("language") or "").split("-")[0].lower()
+    languages.sort(key=lambda code: code.split("-")[0].lower() != own if own else False)
+    return languages[:MOST_CAPTION_TRACKS]
+
+
+def fetch_captions(url: str, info: dict, work: Path) -> dict[str, str]:
+    """Download the video's uploaded captions as WebVTT text, by language. Failure is not fatal."""
+    languages = caption_languages(info)
+    if not languages:
+        return {}
+    cmd = _ytdlp(
+        "--skip-download",
+        "--write-subs",
+        "--no-write-auto-subs",
+        "--sub-langs", ",".join(languages),
+        "--sub-format", "vtt",
+        "-o", str(work / "captions.%(ext)s"),
+        "--", url,
+    )
+    try:
+        subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    found: dict[str, str] = {}
+    for language in languages:
+        path = work / f"captions.{language}.vtt"
+        try:
+            found[language] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+    return found
 
 
 def fetch_cover(thumbnail_url: str | None, dest: Path) -> bool:
