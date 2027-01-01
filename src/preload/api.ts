@@ -66,6 +66,8 @@ export interface UtabakoApi {
   recommendations(): Promise<Recommendation[]>
   /** Look for a newer version now. Says which version this is, and what was found. */
   checkForUpdates(): Promise<UpdateCheck>
+  /** Which version of the app this is. */
+  getVersion(): Promise<string>
   /** A newer version being downloaded or ready to install, or null. */
   getUpdate(): Promise<UpdateStatus | null>
   /** Calls back as a download starts, progresses and finishes. Returns an unsubscribe. */

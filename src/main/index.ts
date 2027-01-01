@@ -561,6 +561,7 @@ function registerIpc(): void {
   ipcMain.handle('editor:save', (_event, songId: string, changes: SongEdit) => saveEdit(songId, changes))
   ipcMain.handle('update:get', () => updateStatus)
   ipcMain.handle('update:check', () => checkNow())
+  ipcMain.handle('app:version', () => app.getVersion())
 
   ipcMain.handle('mic:allow', async () => {
     return process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true

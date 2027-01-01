@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
 import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
+import { RailVersion } from './RailVersion'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { EditorView } from './views/EditorView'
@@ -172,6 +173,7 @@ export function App() {
           <GearIcon />
           {t('nav.settings')}
         </button>
+        <RailVersion />
       </nav>
 
       <main className="main" data-view={view}>
