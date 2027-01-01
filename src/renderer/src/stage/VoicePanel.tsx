@@ -10,7 +10,7 @@ const CURVE_HEIGHT = 100
 const CURVE_TOP = 24
 const CURVE_BOTTOM = 4
 
-/** Loudness through the song as a filled curve. Gaps are where nothing was sung. */
+/** Loudness through the song as a filled curve, like a drift of snow. Gaps are where nothing was sung. */
 function VolumeCurve({ curve }: { curve: (number | null)[] }) {
   const step = CURVE_WIDTH / curve.length
   // Smoothing takes the top off the peaks, so the tallest point is stretched back up to the top.
@@ -35,8 +35,8 @@ function VolumeCurve({ curve }: { curve: (number | null)[] }) {
         <svg viewBox={`0 0 ${CURVE_WIDTH} ${CURVE_HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={t('voice.volumeChart')}>
           <defs>
             <linearGradient id="volume-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ffcf3a" stopOpacity="0.5" />
-              <stop offset="1" stopColor="#72b1f8" stopOpacity="0.04" />
+              <stop offset="0" stopColor="#bfe4ff" stopOpacity="0.5" />
+              <stop offset="1" stopColor="#5aa3f0" stopOpacity="0.04" />
             </linearGradient>
           </defs>
           {[1 / 3, 2 / 3, 1].map((line) => (

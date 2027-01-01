@@ -2280,97 +2280,6 @@ button.big.primary:disabled::after {
   color: #fff;
   font-variant-numeric: tabular-nums;
 }
-.report-under {
-  display: flex;
-  align-items: flex-start;
-  gap: 34px;
-}
-.standing {
-  min-width: 0;
-  padding-left: 30px;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
-}
-.standing-headline {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 19px;
-  font-weight: 800;
-}
-.standing.win .standing-headline {
-  color: var(--gold);
-}
-.standing.win .standing-headline svg {
-  width: 19px;
-  height: 19px;
-}
-.report.revealed .standing.win .standing-headline svg {
-  animation: star-spin 900ms 900ms var(--ease-out) both;
-}
-@keyframes star-spin {
-  from {
-    rotate: -180deg;
-    scale: 0;
-  }
-}
-.standing-detail,
-.standing-note {
-  margin: 2px 0 0;
-  color: var(--dim);
-  font-size: 14px;
-  font-weight: 500;
-}
-.standing-note {
-  max-width: 260px;
-  padding-left: 30px;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
-}
-.standing-board {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  font-size: 15px;
-}
-.standing-board li {
-  display: grid;
-  grid-template-columns: 22px minmax(60px, 150px) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 1px 0;
-  color: rgba(255, 255, 255, 0.72);
-}
-.standing-board li span:first-child {
-  display: grid;
-  place-items: center;
-  font-variant-numeric: tabular-nums;
-}
-.standing-board li span:nth-child(2) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.standing-board li:first-child span:first-child {
-  color: var(--gold);
-}
-.standing-board b {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.standing-board .you {
-  color: #fff;
-  font-weight: 700;
-}
-@media (max-height: 760px) {
-  .standing-board {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .report.revealed .standing.win .standing-headline svg {
-    animation: none;
-  }
-}
-
 /* ---- the phone code: always in the bottom-right corner, small while singing */
 
 .stage-qr {
@@ -2522,9 +2431,19 @@ button.icon.round {
   margin: 0;
 }
 
-/* ---- the report: a short show, then the breakdown */
+/* ---- the results: a short show on a winter night, then the breakdown
+
+   The same language as the menus: midnight blue, panes of ice lit along their
+   top edge, snow, an aurora. The words sit straight on the sky. Gold is kept
+   for the score, for what was won, and for what is pressed. The sky itself
+   (snow, drifts, aurora, the low sun) is drawn by WinterSky.tsx. */
 
 .report {
+  /* A pane of ice over the night: dark enough to read on, lit along the top. */
+  --pane: linear-gradient(168deg, rgba(190, 228, 255, 0.13), rgba(190, 228, 255, 0.03) 38%, transparent 64%), rgba(8, 26, 48, 0.72);
+  --pane-rim: inset 0 1px 0 rgba(226, 244, 255, 0.28), inset 0 0 0 1px rgba(170, 214, 250, 0.12);
+  --ice: #cfe8fb;
+  --dim: var(--text-2);
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -2533,45 +2452,19 @@ button.icon.round {
   padding: 44px 6% 26px;
   cursor: default;
   overflow: hidden;
-  background: #03070b;
-  font-family: var(--lyric-face);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  background: #040d16;
+  color: var(--text);
+  font-family: var(--body);
 }
 .report > * {
   position: relative;
 }
-/* The sky sits behind everything on the report. */
-.report > .galaxy {
+/* The night sits behind everything on the report. */
+.report > .winter-sky {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-/* Stage lights turning slowly behind the score. */
-.report-rays {
-  position: absolute;
-  left: 28%;
-  top: 44%;
-  width: 190vmax;
-  height: 190vmax;
-  translate: -50% -50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 150, 0.09) 0deg 5deg, transparent 5deg 22deg);
-  mix-blend-mode: screen;
-  mask-image: radial-gradient(circle, #000 0%, transparent 46%);
-  opacity: 0;
-  animation: rays-turn 70s linear infinite;
-  transition: opacity 900ms var(--ease-out);
-}
-.report.revealed .report-rays {
-  opacity: 0.4;
-}
-.report.revealed.grand .report-rays {
-  opacity: 1;
-}
-@keyframes rays-turn {
-  to {
-    rotate: 360deg;
-  }
 }
 .burst {
   position: absolute;
@@ -2584,29 +2477,85 @@ button.icon.round {
 
 .report-head {
   display: flex;
-  align-items: baseline;
-  gap: 16px;
+  align-items: center;
+  gap: 14px;
   padding-bottom: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 }
+/* Who sang: a chip of ice, like the ones on the Home page. */
 .report-singer {
-  font-size: 18px;
-  font-weight: 800;
-  color: #151a20;
-  background: var(--gold);
-  border-radius: 4px;
-  padding: 1px 12px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  background: var(--pane);
+  box-shadow: var(--pane-rim);
+  font: 650 15px var(--display);
+  color: #eaf6ff;
 }
 .report-song {
-  font-size: 22px;
-  font-weight: 800;
+  min-width: 0;
+  font: 700 22px var(--display);
+  /* A little snow settled on the title, as on the menus' page titles. */
+  text-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.45),
+    0 0 22px rgba(150, 205, 255, 0.3);
 }
 .report-song span {
   margin-left: 12px;
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--dim);
+  font: 500 15px var(--body);
+  color: var(--text-2);
+  text-shadow: none;
 }
+.report-tabs {
+  margin-left: auto;
+  display: flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--pane);
+  box-shadow: var(--pane-rim);
+  position: relative;
+  z-index: 4;
+}
+.report-tabs button {
+  position: relative;
+  overflow: hidden;
+  padding: 5px 18px;
+  border-radius: 99px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-2);
+  font: 700 14px var(--body);
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+/* About to open by itself: the tab fills up as the moment comes. */
+.report-tabs button.soon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(190, 228, 255, 0.22);
+  transform-origin: left;
+  animation: tab-fill var(--soon) linear both;
+}
+@keyframes tab-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.report-tabs button[aria-selected='true'] {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  color: #2a1a00;
+}
+/* A score sung on Easy says so wherever it is listed. */
+.easy-mark {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 99px;
+  font: 700 10px/15px var(--body);
+  color: #7ff0d8;
+  box-shadow: inset 0 0 0 1px rgba(69, 227, 197, 0.45);
+  vertical-align: 1px;
+}
+
 .report-body {
   flex: 1;
   min-height: 0;
@@ -2621,191 +2570,11 @@ button.icon.round {
   justify-content: center;
 }
 .report-remark {
-  font-size: 24px;
-  font-weight: 700;
+  font: 650 24px var(--display);
+  color: var(--ice);
 }
 
-/* ---- result-screen styles: a backdrop and an accent colour each */
-
-.report {
-  --pop: var(--wipe);
-}
-.style-spotlight {
-  --pop: #ffb347;
-}
-.style-neon {
-  --pop: #19e6ff;
-}
-.style-fireworks {
-  --pop: #ffcf3a;
-}
-.report .tier-stamp {
-  border-color: var(--pop);
-  color: var(--pop);
-  box-shadow: 3px 4px 0 color-mix(in srgb, var(--pop) 35%, transparent);
-  text-shadow: 2px 3px 0 color-mix(in srgb, var(--pop) 35%, transparent);
-}
-.report .radar-shape {
-  stroke: var(--pop);
-  fill: color-mix(in srgb, var(--pop) 40%, transparent);
-}
-.report > [class^='backdrop-'] {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-/* Spotlight: a dark stage with three beams swinging through haze. */
-.backdrop-spot {
-  background:
-    radial-gradient(90% 40% at 50% 104%, rgba(255, 170, 80, 0.35), transparent 70%),
-    linear-gradient(180deg, #050709, #0f1318 60%, #241a1f);
-}
-.backdrop-spot i {
-  position: absolute;
-  top: -12%;
-  width: 46vmax;
-  height: 130vmax;
-  transform-origin: 50% 0;
-  background: linear-gradient(180deg, rgba(255, 244, 214, 0.55), rgba(255, 222, 160, 0.16) 45%, transparent 82%);
-  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
-  filter: blur(6px);
-  mix-blend-mode: screen;
-  animation: beam 7s ease-in-out infinite alternate;
-}
-.backdrop-spot i:nth-child(1) {
-  left: 2%;
-  --from: -30deg;
-  --to: 12deg;
-}
-.backdrop-spot i:nth-child(2) {
-  left: 34%;
-  --from: 16deg;
-  --to: -18deg;
-  animation-duration: 9s;
-  background: linear-gradient(180deg, rgba(255, 190, 210, 0.5), rgba(255, 120, 160, 0.14) 45%, transparent 82%);
-}
-.backdrop-spot i:nth-child(3) {
-  left: 62%;
-  --from: 34deg;
-  --to: -10deg;
-  animation-duration: 8s;
-  background: linear-gradient(180deg, rgba(190, 220, 255, 0.5), rgba(120, 170, 255, 0.14) 45%, transparent 82%);
-}
-@keyframes beam {
-  from {
-    transform: rotate(var(--from));
-  }
-  to {
-    transform: rotate(var(--to));
-  }
-}
-
-/* Neon: a glowing grid rushing toward you under a striped sun. */
-.backdrop-neon {
-  background: linear-gradient(180deg, #030e1c 0%, #092447 46%, #ff3d8b 58%, #031325 58.2%, #01060d 100%);
-}
-.backdrop-neon .sun {
-  position: absolute;
-  left: 50%;
-  top: 58%;
-  width: 46vmin;
-  height: 46vmin;
-  translate: -50% -78%;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ffe45c, #ff7a3d 45%, #ff2d9a);
-  -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 7%, transparent 7% 9.5%), linear-gradient(180deg, #000 52%, transparent 52%);
-  -webkit-mask-composite: source-out;
-  mask-image: linear-gradient(180deg, #000 55%, transparent 55%), repeating-linear-gradient(180deg, #000 0 7%, transparent 7% 9.5%);
-  mask-composite: add;
-  box-shadow: 0 0 12vmin rgba(255, 80, 160, 0.7);
-  filter: drop-shadow(0 0 5vmin rgba(255, 90, 170, 0.7));
-}
-.backdrop-neon .floor {
-  position: absolute;
-  left: -50%;
-  right: -50%;
-  top: 58%;
-  bottom: -40%;
-  transform: perspective(420px) rotateX(64deg);
-  transform-origin: 50% 0;
-  background-image:
-    linear-gradient(90deg, rgba(25, 230, 255, 0.75) 2px, transparent 2px), linear-gradient(0deg, rgba(255, 61, 240, 0.75) 2px, transparent 2px);
-  background-size: 70px 70px;
-  animation: rush 1.1s linear infinite;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 28%);
-  mask-image: linear-gradient(180deg, transparent, #000 28%);
-}
-@keyframes rush {
-  to {
-    background-position:
-      0 70px,
-      0 70px;
-  }
-}
-
-/* Fireworks: a deep evening sky; the shells themselves are drawn by the star canvas. */
-.backdrop-sky {
-  background:
-    radial-gradient(70% 36% at 50% 104%, rgba(255, 150, 70, 0.4), transparent 72%),
-    radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 31% 9%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 52% 31%, #fff, transparent), radial-gradient(1px 1px at 71% 14%, #fff, transparent),
-    radial-gradient(1px 1px at 86% 37%, #fff, transparent), radial-gradient(1.5px 1.5px at 93% 8%, #fff, transparent),
-    radial-gradient(1px 1px at 22% 44%, #fff, transparent), radial-gradient(1px 1px at 64% 48%, #fff, transparent),
-    linear-gradient(180deg, #030d16, #091e30 55%, #14253a);
-}
-.style-spotlight .report-rays,
-.style-neon .report-rays,
-.style-fireworks .report-rays {
-  display: none;
-}
-
-/* The style picker, bottom left: one swatch per look. */
-.style-picker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: auto;
-  font-size: 12px;
-  color: var(--dim);
-}
-.swatch {
-  padding: 5px 11px 5px 26px;
-  border-radius: 99px;
-  font-size: 12px;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-  background-repeat: no-repeat;
-  position: relative;
-}
-.swatch::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 50%;
-  width: 13px;
-  height: 13px;
-  margin-top: -6.5px;
-  border-radius: 50%;
-}
-.swatch-galaxy::before {
-  background: radial-gradient(circle, #fff4d6, #3e8ae6 60%, #06111d);
-}
-.swatch-spotlight::before {
-  background: conic-gradient(from 150deg at 50% 0, #fff4d6 0 60deg, #241a1f 60deg);
-}
-.swatch-neon::before {
-  background: linear-gradient(180deg, #ffe45c, #ff2d9a 55%, #19e6ff 55%);
-}
-.swatch-fireworks::before {
-  background: radial-gradient(circle, #fff 0 18%, #ffcf3a 18% 42%, #ff3b4e 42% 70%, #091e30 70%);
-}
-.swatch[aria-pressed='true'] {
-  background-color: rgba(255, 255, 255, 0.28);
-  box-shadow: inset 0 0 0 1.5px #fff;
-}
-
-/* ---- the moment of impact */
+/* ---- the moment the score lands: cold light with a warm heart, and a ring of frost */
 
 .impact {
   position: absolute;
@@ -2819,7 +2588,7 @@ button.icon.round {
 }
 .impact .flash {
   inset: 0;
-  background: radial-gradient(circle at 30% 40%, #fff, rgba(255, 220, 150, 0.7) 30%, transparent 70%);
+  background: radial-gradient(circle at 30% 40%, rgba(255, 246, 214, 0.95), rgba(190, 228, 255, 0.5) 30%, transparent 70%);
 }
 .impact .ring {
   left: 30%;
@@ -2828,15 +2597,13 @@ button.icon.round {
   height: 20vmax;
   margin: -10vmax;
   border-radius: 50%;
-  border: 0.5vmax solid rgba(255, 235, 190, 0.9);
-  box-shadow:
-    0 0 4vmax rgba(255, 190, 80, 0.8),
-    inset 0 0 3vmax rgba(255, 190, 80, 0.6);
+  border: 0.35vmax solid rgba(226, 244, 255, 0.85);
+  background: radial-gradient(circle, transparent 58%, rgba(150, 205, 255, 0.28) 70%, transparent 71%);
 }
 .impact .glint {
   inset: -20% auto -20% 0;
   width: 26%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55) 50%, transparent);
+  background: linear-gradient(100deg, transparent, rgba(232, 246, 255, 0.5) 50%, transparent);
   transform: skewX(-18deg) translateX(-140%);
 }
 .report.revealed .impact .flash {
@@ -2853,7 +2620,7 @@ button.icon.round {
 }
 @keyframes impact-flash {
   0% {
-    opacity: 0.85;
+    opacity: 0.8;
   }
   100% {
     opacity: 0;
@@ -2900,9 +2667,16 @@ button.icon.round {
     transform: translate(2px, -1px);
   }
 }
-/* The digits themselves are drawn by three.js into this box. */
+
+/* ---- the number. The digits themselves are drawn by three.js into this box:
+   blocks of ice while they spin, gold once they lock. */
+
 .score-3d {
   position: relative;
+  perspective: 1100px;
+  perspective-origin: 30% 35%;
+  padding-bottom: 0.4em;
+  font: 700 clamp(120px, 19vw, 250px) / 0.9 var(--digit-face);
 }
 .score-webgl {
   width: 116%;
@@ -2913,7 +2687,6 @@ button.icon.round {
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0.08em 0.12em rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.3em rgba(255, 180, 60, 0.25));
 }
 /* "pts" sits just past the last digit, on the digits' baseline. */
 .score-unit.solid {
@@ -2921,22 +2694,7 @@ button.icon.round {
   left: 99%;
   top: 56%;
   margin: 0;
-  font: 800 0.13em var(--lyric-face);
   white-space: nowrap;
-}
-
-/* ---- the number, without 3D: solid-looking digits built from layered text
-
-   Each digit is drawn twice. Behind is a dark copy whose stacked shadows
-   step down and to the right, making the sides of a block. In front is the
-   face, lit from above with a gradient. The whole row is then turned in 3D
-   space, and mirrored faintly on the floor below. */
-
-.score-3d {
-  perspective: 1100px;
-  perspective-origin: 30% 35%;
-  padding-bottom: 0.4em;
-  font: 700 clamp(120px, 19vw, 250px) / 0.9 var(--digit-face);
 }
 .report.revealed .score-3d {
   animation: score-land 560ms var(--ease-out);
@@ -2947,6 +2705,14 @@ button.icon.round {
     filter: brightness(2.6);
   }
 }
+
+/* ---- the number, without 3D: solid-looking digits built from layered text
+
+   Each digit is drawn twice. Behind is a dark copy whose stacked shadows
+   step down and to the right, making the sides of a block. In front is the
+   face, lit from above with a gradient. The whole row is then turned in 3D
+   space, and mirrored faintly on the floor below. */
+
 .score-digits {
   display: inline-flex;
   align-items: baseline;
@@ -2970,11 +2736,11 @@ button.icon.round {
   display: inline-block;
   transform-style: preserve-3d;
   transform-origin: 50% 52%;
-  /* Unlocked digits are brushed steel; they turn gold as they lock. */
-  --top: #f4f6f7;
-  --mid: #b4b4be;
-  --low: #74747f;
-  --side: #29323d;
+  /* Unlocked digits are ice; they turn gold as they lock. */
+  --top: #f4fbff;
+  --mid: #a9d3f5;
+  --low: #5d94c8;
+  --side: #173a63;
 }
 .digit.small {
   font-size: 0.46em;
@@ -3024,13 +2790,10 @@ button.icon.round {
     0.066em 0.066em 0 var(--side),
     0.072em 0.072em 0 var(--side),
     0.078em 0.078em 0 var(--side),
-    0.084em 0.084em 0 var(--side),
-    0.11em 0.13em 0.14em rgba(0, 0, 0, 0.65);
+    0.084em 0.084em 0 var(--side);
 }
 .face {
   position: relative;
-  /* The report's soft text shadow would be drawn over a see-through face and dull it. */
-  text-shadow: none;
   background-image:
     linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%),
     linear-gradient(180deg, #fff 0%, var(--top) 22%, var(--mid) 56%, var(--low) 100%);
@@ -3067,35 +2830,38 @@ button.icon.round {
 .score-unit {
   align-self: baseline;
   margin-left: 0.3em;
-  font: 800 0.13em var(--lyric-face);
-  color: #fff;
-  text-shadow: 0.05em 0.06em 0 rgba(0, 0, 0, 0.6);
+  font: 700 0.13em var(--display);
+  color: var(--ice);
 }
 
-/* The verdict, stamped on at an angle just after the score lands. */
-.tier-stamp {
+/* The verdict: a chip of ice that freezes into focus just after the score lands. */
+.tier-mark {
   display: inline-block;
-  margin: 16px 0 18px;
-  padding: 3px 16px 4px;
-  border: 3px solid var(--wipe);
-  border-radius: 8px;
-  color: var(--wipe);
-  font-size: 26px;
-  font-weight: 800;
-  rotate: -4deg;
+  margin: 14px 0 18px;
+  padding: 5px 18px 6px;
+  border-radius: 99px;
+  background: var(--pane);
+  box-shadow: var(--pane-rim);
+  font: 700 20px var(--display);
+  color: #eaf6ff;
   opacity: 0;
-  /* A second, offset impression gives the stamp some thickness. */
-  box-shadow: 3px 4px 0 rgba(255, 55, 95, 0.35);
-  text-shadow: 2px 3px 0 rgba(255, 55, 95, 0.35);
 }
-.report.revealed .tier-stamp {
+/* A top score's verdict is in the sun's colour. */
+.report.grand .tier-mark {
+  color: var(--gold);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 170, 0.42),
+    inset 0 0 0 1px rgba(255, 207, 58, 0.3);
+}
+.report.revealed .tier-mark {
   opacity: 1;
-  animation: stamp 380ms 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation: freeze 520ms 260ms var(--ease-out) both;
 }
-@keyframes stamp {
+@keyframes freeze {
   from {
     opacity: 0;
-    scale: 2.6;
+    scale: 1.14;
+    filter: blur(6px);
   }
 }
 
@@ -3118,67 +2884,187 @@ button.icon.round {
   }
 }
 
+.report-under {
+  display: flex;
+  align-items: flex-start;
+  gap: 30px;
+}
 .report-facts {
   border-collapse: collapse;
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .report-facts th {
   text-align: left;
   font-weight: 500;
-  color: var(--dim);
-  padding: 3px 26px 3px 0;
+  color: var(--text-2);
+  padding: 3px 24px 3px 0;
 }
 .report-facts td {
-  font-weight: 700;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
+
+/* ---- what this run did to the song's board */
+
+.standing {
+  min-width: 0;
+  padding-left: 28px;
+  box-shadow: inset 1px 0 0 rgba(170, 214, 250, 0.16);
+}
+.standing-headline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 19px var(--display);
+}
+.standing.win .standing-headline {
+  color: var(--gold);
+}
+.standing.win .standing-headline svg {
+  width: 19px;
+  height: 19px;
+}
+.report.revealed .standing.win .standing-headline svg {
+  animation: star-spin 900ms 900ms var(--ease-out) both;
+}
+@keyframes star-spin {
+  from {
+    rotate: -180deg;
+    scale: 0;
+  }
+}
+.standing-detail,
+.standing-note {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.standing-note {
+  max-width: 260px;
+  padding-left: 28px;
+  box-shadow: inset 1px 0 0 rgba(170, 214, 250, 0.16);
+}
+/* The board: a short stack of icy rows, the singer's own one lit. */
+.standing-board {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 14.5px;
+}
+.standing-board li {
+  display: grid;
+  grid-template-columns: 20px minmax(60px, 150px) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 10px;
+  background: rgba(150, 200, 250, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(170, 214, 250, 0.09);
+  color: var(--text-2);
+}
+.standing-board li span:first-child {
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.standing-board li span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standing-board li:first-child span:first-child {
+  color: var(--gold);
+}
+.standing-board b {
+  font: 700 15px var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.standing-board .you {
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.2), rgba(150, 200, 250, 0.08));
+  box-shadow:
+    inset 0 1px 0 rgba(232, 246, 255, 0.36),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.2);
+  color: #fff;
+  font-weight: 650;
+}
+@media (max-height: 760px) {
+  .standing-board {
+    display: none;
+  }
+}
+
+/* ---- the skills, as a snow crystal: one arm each, longer and more branched the better */
+
 .report-chart {
   display: grid;
   place-items: center;
   min-height: 0;
   height: 100%;
 }
-.radar {
+.skill-crystal {
   width: 100%;
   height: 100%;
   max-height: 420px;
   overflow: visible;
 }
-.radar-ring {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 1;
+/* How far an arm could reach: a dotted line out to a small bead. */
+.crystal-reach {
+  stroke: rgba(190, 225, 255, 0.2);
+  stroke-width: 1.2;
+  stroke-dasharray: 0.1 5;
+  stroke-linecap: round;
 }
-.radar-edge {
-  fill: rgba(12, 25, 38, 0.55);
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-width: 1.5;
+.crystal-end {
+  fill: rgba(190, 225, 255, 0.4);
 }
-.radar-shape {
-  fill: rgba(255, 55, 95, 0.42);
-  stroke: var(--wipe);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-  transform-origin: center;
-  scale: 0.2;
-  opacity: 0;
+.crystal-arm {
+  transform-origin: 150px 150px;
+  scale: 0;
 }
-.report.revealed .radar-shape {
-  animation: radar-open 900ms 760ms var(--ease-out) forwards;
+.crystal-arm line {
+  stroke: #f1f9ff;
+  stroke-width: 3.6;
+  stroke-linecap: round;
 }
-@keyframes radar-open {
+.crystal-arm .halo {
+  stroke: rgba(140, 200, 255, 0.24);
+  stroke-width: 11;
+}
+.crystal-arm .twig {
+  stroke-width: 2.6;
+}
+.crystal-arm .tip,
+.crystal-heart {
+  fill: #fff;
+}
+/* The singer's best skill is tipped with gold. */
+.crystal-arm.best .tip {
+  fill: var(--gold);
+}
+.report.revealed .crystal-arm {
+  animation: crystal-grow 900ms calc(700ms + var(--arm) * 90ms) var(--ease-out) forwards;
+}
+@keyframes crystal-grow {
   to {
     scale: 1;
-    opacity: 1;
   }
 }
-.radar-label {
-  fill: #a1a1a6;
-  font: 600 12px var(--lyric-face);
+.crystal-label {
+  fill: var(--text-2);
+  font: 600 12px var(--body);
 }
-.radar-value {
+.crystal-value {
   fill: #fff;
-  font: 700 21px var(--digit-face);
+  font: 700 20px var(--display);
+  font-variant-numeric: tabular-nums;
 }
+
+/* ---- techniques: a tile of ice each, lit once that technique was sung */
 
 .report-lower {
   grid-column: 1 / -1;
@@ -3191,7 +3077,7 @@ button.icon.round {
 .technique-tiles {
   list-style: none;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   perspective: 800px;
@@ -3211,48 +3097,77 @@ button.icon.round {
   }
 }
 .technique-tiles li {
+  position: relative;
+  overflow: hidden;
   display: grid;
   justify-items: center;
-  gap: 2px;
-  width: 92px;
-  padding: 10px 6px 8px;
-  border-radius: 12px;
-  /* Glass: the galaxy shows through, blurred, with a lit top edge. */
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
-  backdrop-filter: blur(14px) saturate(160%);
+  gap: 3px;
+  width: 100px;
+  padding: 12px 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.24), rgba(190, 228, 255, 0.06) 46%, transparent 72%), rgba(10, 34, 62, 0.78);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 0 1px rgba(208, 230, 252, 0.14),
-    inset 0 -3px 0 var(--tone);
-  color: var(--tone);
+    inset 0 1px 0 rgba(232, 246, 255, 0.4),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.2);
+  color: #bfe4ff;
 }
 .technique-tiles b {
-  font: 700 34px/1 var(--digit-face);
+  font: 700 34px/1 var(--display);
   font-variant-numeric: tabular-nums;
   color: #fff;
 }
 .technique-tiles span {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--dim);
+  color: var(--text-2);
 }
+/* Not sung this time: the tile is there, unlit. */
+.technique-tiles li.none {
+  background: rgba(8, 26, 48, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(170, 214, 250, 0.09);
+  color: #5f7c99;
+}
+.technique-tiles li.none b {
+  color: rgba(255, 255, 255, 0.3);
+}
+.technique-tiles li.none span {
+  color: var(--text-3);
+}
+/* A glint crosses each lit tile once, after its number has counted up. */
+.report.revealed .technique-tiles li.earned::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(232, 246, 255, 0.34) 50%, transparent 62%);
+  translate: -110% 0;
+  animation: tile-glint 900ms calc(1700ms + var(--place) * 130ms) var(--ease-out) both;
+}
+@keyframes tile-glint {
+  to {
+    translate: 110% 0;
+  }
+}
+
+/* ---- pitch through the song: bars of ice, the strong stretches the palest */
+
 .sections-label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--dim);
+  color: var(--text-2);
   margin-bottom: 6px;
 }
 .sections-bars {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: 4px;
   height: 62px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 -1px 0 rgba(170, 214, 250, 0.24);
 }
 .sections-bars i {
   flex: 1;
   max-width: 34px;
-  background: #8e8e93;
+  border-radius: 4px 4px 0 0;
+  background: rgba(140, 192, 246, 0.58);
   transform-origin: bottom;
 }
 .report.revealed .sections-bars i {
@@ -3264,11 +3179,12 @@ button.icon.round {
   }
 }
 .sections-bars i.strong {
-  background: var(--gold);
+  background: linear-gradient(180deg, #f6fbff, #a5d2fb);
 }
 .sections-bars i.weak {
-  background: #364151;
+  background: rgba(114, 177, 248, 0.26);
 }
+
 /* The "next up" button doubles as the countdown: a lighter band sweeps across it. */
 .next-up {
   position: relative;
@@ -3300,29 +3216,30 @@ button.icon.round {
 @media (prefers-reduced-motion: reduce) {
   .reserved,
   .lyric-line,
-  .report-rays,
-  .backdrop-spot i,
-  .backdrop-neon .floor,
   .app::before,
   .app::after,
   .brand-mark,
   button.big.primary::after,
   .bar-fill,
   .report.revealed .score-3d,
-  .report.revealed .impact i,
+  .report.revealed .impact .flash,
+  .report.revealed .impact .ring,
+  .report.revealed .impact .glint,
   .report.revealed .report-body,
   .report.revealed .score-digits,
   .report.revealed .face,
   .digit.locked,
   .digit.spinning,
-  .report.revealed .tier-stamp,
+  .report.revealed .tier-mark,
   .report.revealed .arrives,
-  .report.revealed .radar-shape,
-  .report.revealed .sections-bars i {
+  .report.revealed .crystal-arm,
+  .report.revealed .sections-bars i,
+  .report.revealed .standing.win .standing-headline svg,
+  .report.revealed .technique-tiles li.earned::after {
     animation: none;
   }
   .arrives,
-  .radar-shape {
+  .crystal-arm {
     opacity: 1;
     scale: 1;
   }
@@ -3582,63 +3499,6 @@ button.icon.round {
   background: linear-gradient(180deg, #9df7e2, #45e3c5);
 }
 
-/* ---------------------------------------------------------------- results: score and voice pages */
-.report-head {
-  align-items: center;
-}
-.report-tabs {
-  margin-left: auto;
-  display: flex;
-  padding: 3px;
-  border-radius: 99px;
-  background: rgba(3, 11, 19, 0.55);
-  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.18);
-  position: relative;
-  z-index: 4;
-}
-.report-tabs button {
-  padding: 5px 18px;
-  border-radius: 99px;
-  background: none;
-  color: var(--dim);
-  font: 700 14px var(--body);
-  transition:
-    background-color 160ms var(--ease-out),
-    color 160ms var(--ease-out);
-}
-/* About to open by itself: the tab fills up as the moment comes. */
-.report-tabs button {
-  position: relative;
-  overflow: hidden;
-}
-.report-tabs button.soon::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 207, 58, 0.26);
-  transform-origin: left;
-  animation: tab-fill var(--soon) linear both;
-}
-@keyframes tab-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-.report-tabs button[aria-selected='true'] {
-  background: linear-gradient(180deg, #ffe58a, #ffb01f);
-  color: #2a1a00;
-}
-/* A score sung on Easy says so wherever it is listed. */
-.easy-mark {
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 99px;
-  font: 700 10px/15px var(--body);
-  color: #7ff0d8;
-  box-shadow: inset 0 0 0 1px rgba(69, 227, 197, 0.45);
-  vertical-align: 1px;
-}
-
 /* ---------------------------------------------------------------- settings, second pass */
 .settings .setting {
   padding: 16px 20px;
@@ -3786,7 +3646,9 @@ button.icon.round {
 }
 
 /* ---------------------------------------------------------------- results: the voice page */
-/* Two wide cards with the charts (volume, pitch); beside them the tone and what to take away. */
+/* Two wide cards with the charts (volume, pitch); beside them the tone and what to take away.
+   The cards are panes of ice, as on the menus; the figures are white, the charts the blues of
+   ice, and gold marks only the score and the best of each chart. */
 .report-voice {
   flex: 1;
   min-height: 0;
@@ -3795,7 +3657,7 @@ button.icon.round {
   gap: 12px;
   padding-top: 14px;
   position: relative;
-  /* In front of the falling stars, so the numbers stay readable. */
+  /* In front of the falling snow, so the numbers stay readable. */
   z-index: 4;
 }
 .voice-score {
@@ -3807,17 +3669,19 @@ button.icon.round {
   color: var(--dim);
   animation: arrive 420ms var(--ease-out) both;
 }
+/* The score keeps its gold on this page too. */
 .voice-score b {
-  font: 700 30px/1 var(--digit-face);
+  font: 700 30px/1 var(--display);
   font-variant-numeric: tabular-nums;
-  color: #fff;
+  color: var(--gold);
 }
 .voice-score span {
   margin-left: 8px;
-  padding: 1px 10px;
+  padding: 2px 11px;
   border-radius: 99px;
-  color: var(--pop);
-  box-shadow: inset 0 0 0 1.5px var(--pop);
+  background: var(--pane);
+  box-shadow: var(--pane-rim);
+  color: #eaf6ff;
   font-size: 13px;
   font-weight: 700;
 }
@@ -3829,7 +3693,7 @@ button.icon.round {
   grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 14px;
 }
-/* Dense enough that stars falling behind do not show through the figures. */
+/* Dense enough that snow falling behind does not show through the figures. */
 .voice-card,
 .voice-notes {
   min-height: 0;
@@ -3839,10 +3703,10 @@ button.icon.round {
   gap: 12px;
   padding: 16px 22px 18px;
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(31, 56, 83, 0.95), rgba(15, 32, 50, 0.96));
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.12), rgba(190, 228, 255, 0.03) 34%, transparent 60%), linear-gradient(180deg, rgba(13, 38, 68, 0.93), rgba(6, 22, 42, 0.95));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(208, 230, 252, 0.11);
+    inset 0 1px 0 rgba(226, 244, 255, 0.28),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.12);
   animation: arrive 460ms var(--ease-out) both;
 }
 .voice > :nth-child(2) {
@@ -3867,9 +3731,10 @@ button.icon.round {
   gap: 16px;
   min-height: 28px;
 }
+/* A card's name is a small gold label, like the labels on the Home page. */
 .voice h3 {
   font: 700 15px var(--body);
-  color: var(--pop);
+  color: #ffd766;
 }
 .voice-head p {
   margin: 0;
@@ -3932,7 +3797,7 @@ button.icon.round {
 .plot-area {
   position: absolute;
   inset: 0 0 0 var(--gutter);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  border-bottom: 1px solid rgba(170, 214, 250, 0.26);
 }
 .plot-area svg {
   position: absolute;
@@ -3950,13 +3815,13 @@ button.icon.round {
   }
 }
 .curve-grid {
-  stroke: rgba(255, 255, 255, 0.07);
+  stroke: rgba(190, 225, 255, 0.1);
   stroke-dasharray: 2 5;
   vector-effect: non-scaling-stroke;
 }
 .curve-line {
   fill: none;
-  stroke: #ffd766;
+  stroke: #d9efff;
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -4073,15 +3938,15 @@ button.icon.round {
   height: 6px;
   border-radius: 3px;
   background:
-    linear-gradient(90deg, #72b1f8, #ffcf3a) left / calc(var(--at) * 100%) 100% no-repeat,
-    rgba(255, 255, 255, 0.14);
+    linear-gradient(90deg, #5aa3f0, #eaf6ff) left / calc(var(--at) * 100%) 100% no-repeat,
+    rgba(190, 225, 255, 0.16);
 }
 .signal.good {
   color: #7ff0d8;
 }
 .signal.low,
 .signal.hot {
-  color: #ff9db0;
+  color: #ffc28a;
 }
 
 /* ---- tone: three scales between opposites, a star marking where this voice sits */
@@ -4120,7 +3985,7 @@ button.icon.round {
   position: relative;
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, rgba(114, 177, 248, 0.55), rgba(255, 255, 255, 0.16) 50%, rgba(255, 207, 58, 0.6));
+  background: linear-gradient(90deg, rgba(90, 163, 240, 0.6), rgba(190, 225, 255, 0.2) 50%, rgba(234, 246, 255, 0.75));
 }
 /* A notch at the middle, where a voice is neither one nor the other. */
 .tone-track::before {
@@ -4131,8 +3996,9 @@ button.icon.round {
   width: 2px;
   height: 12px;
   border-radius: 1px;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(190, 225, 255, 0.4);
 }
+/* Where this voice sits: a point of light, white as ice. */
 .tone-track i {
   position: absolute;
   top: 50%;
@@ -4140,8 +4006,8 @@ button.icon.round {
   width: 24px;
   height: 24px;
   translate: -50% -50%;
-  color: #ffd766;
-  filter: drop-shadow(0 0 6px rgba(255, 207, 58, 0.9));
+  color: #fff;
+  filter: drop-shadow(0 0 6px rgba(150, 205, 255, 0.95));
   animation: tone-land 700ms calc(260ms + var(--order) * 140ms) var(--ease-out) both;
 }
 .tone-track i svg {
@@ -4186,7 +4052,7 @@ button.icon.round {
   align-items: flex-end;
   gap: 5px;
   padding-top: 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  border-bottom: 1px solid rgba(170, 214, 250, 0.26);
 }
 .pitch-spread i {
   flex: 1;
@@ -4207,7 +4073,7 @@ button.icon.round {
   top: 16px;
   bottom: 0;
   width: 0;
-  border-left: 1.5px dashed rgba(255, 255, 255, 0.75);
+  border-left: 1.5px dashed rgba(234, 246, 255, 0.8);
   animation: peak-land 420ms 700ms var(--ease-out) both;
   transform-origin: bottom;
 }
@@ -4219,18 +4085,19 @@ button.icon.round {
   padding: 0 7px;
   border-radius: 99px;
   font: 700 11px/16px var(--body);
-  color: #132537;
-  background: #fff;
+  color: #0a2444;
+  background: #eaf6ff;
   white-space: nowrap;
 }
 
 /* ---- what to take away */
 .voice-notes {
   gap: 14px;
-  background: linear-gradient(180deg, rgba(56, 78, 104, 0.95), rgba(21, 38, 57, 0.96));
+  /* What to take away is the paler pane: the one with the light on it. */
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.2), rgba(190, 228, 255, 0.05) 40%, transparent 66%), linear-gradient(180deg, rgba(22, 54, 90, 0.93), rgba(9, 28, 52, 0.95));
   box-shadow:
-    inset 0 1px 0 rgba(255, 226, 150, 0.3),
-    inset 0 0 0 1px rgba(255, 207, 58, 0.24);
+    inset 0 1px 0 rgba(232, 246, 255, 0.4),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.2);
 }
 .voice-notes h3 {
   min-height: 28px;
@@ -4433,73 +4300,6 @@ button.icon.round {
   color: #3d0418;
 }
 
-/* ---------------------------------------------------------------- results: technique tiles, second pass */
-/* A tile is lit in its technique's colour once that technique was sung; until then it is plain glass. */
-.technique-tiles {
-  gap: 10px;
-}
-.technique-tiles li {
-  position: relative;
-  overflow: hidden;
-  width: 100px;
-  gap: 3px;
-  padding: 12px 8px 10px;
-  border-radius: 14px;
-  background:
-    radial-gradient(120% 85% at 50% 118%, color-mix(in srgb, var(--tone) 42%, transparent), transparent 72%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.04));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 0 1px color-mix(in srgb, var(--tone) 42%, rgba(208, 230, 252, 0.14));
-}
-.technique-tiles li svg {
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--tone) 85%, transparent));
-}
-.technique-tiles li b {
-  font-size: 36px;
-  text-shadow: 0 0 20px color-mix(in srgb, var(--tone) 60%, transparent);
-}
-.technique-tiles li span {
-  font-size: 12.5px;
-  color: color-mix(in srgb, var(--tone) 30%, #dae7f4);
-}
-.technique-tiles li.none {
-  color: #73818f;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(208, 230, 252, 0.1);
-}
-.technique-tiles li.none svg {
-  filter: none;
-}
-.technique-tiles li.none b {
-  color: rgba(255, 255, 255, 0.34);
-  text-shadow: none;
-}
-.technique-tiles li.none span {
-  color: #8997a6;
-}
-/* A glint crosses each lit tile once, after its number has counted up. */
-.report.revealed .technique-tiles li.earned::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.34) 50%, transparent 62%);
-  translate: -110% 0;
-  animation: tile-glint 900ms calc(1700ms + var(--place) * 130ms) var(--ease-out) both;
-}
-@keyframes tile-glint {
-  to {
-    translate: 110% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .report.revealed .technique-tiles li.earned::after {
-    animation: none;
-  }
-}
-
 /* ---------------------------------------------------------------- automatic mic timing */
 /* A second row inside a settings card, set off from what is above it by a hairline. */
 .setting-row.split {
@@ -4599,10 +4399,6 @@ button.icon.round {
 }
 
 /* ---------------------------------------------------------------- voice page, small fixes */
-/* The page's headings keep to gold: the rank's own colour can be red, which reads as a warning here. */
-.voice h3 {
-  color: #ffd766;
-}
 /* The label for the loudest moment sits over its star, clear of the curve beside it. */
 .plot-peak span {
   left: 0;
@@ -4613,21 +4409,6 @@ button.icon.round {
   left: 0;
   right: auto;
   translate: -85% 0;
-}
-
-/* ---------------------------------------------------------------- results: pitch through the song, in the sky's colours */
-.sections-bars {
-  gap: 4px;
-}
-.sections-bars i {
-  border-radius: 4px 4px 0 0;
-  background: rgba(155, 201, 250, 0.62);
-}
-.sections-bars i.strong {
-  background: linear-gradient(180deg, #ffe58a, #ffb01f);
-}
-.sections-bars i.weak {
-  background: rgba(114, 177, 248, 0.3);
 }
 
 /* ---------------------------------------------------------------- singing screen, another pass */

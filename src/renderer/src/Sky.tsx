@@ -96,7 +96,7 @@ const settle = (value: number) => {
 }
 
 /** One soft-edged grain of snow, drawn once and stamped for every grain in the air. */
-function grain(): HTMLCanvasElement {
+export function grain(): HTMLCanvasElement {
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = 32
   const c = sheet.getContext('2d')!
@@ -114,7 +114,7 @@ function grain(): HTMLCanvasElement {
  * A snow crystal drawn once, to be stamped wherever a near flake falls.
  * Each kind has six arms alike, as real ones do, and differs in its branches.
  */
-function crystal(kind: number): HTMLCanvasElement {
+export function crystal(kind: number): HTMLCanvasElement {
   const size = 96
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = size

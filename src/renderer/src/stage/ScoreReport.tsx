@@ -12,9 +12,9 @@ import { crash, drumRoll, tick } from '../audio/fanfare'
 import { followOutput } from '../audio/output'
 import { StarIcon } from '../icons'
 import { Burst, type BurstHandle } from './Burst'
-import { Galaxy } from './Galaxy'
 import { Score3D } from './Score3D'
 import { VoicePanel } from './VoicePanel'
+import { WinterSky } from './WinterSky'
 
 interface Props {
   title: string
@@ -38,11 +38,6 @@ interface Props {
   onClose(): void
 }
 
-/**
- * The looks the results screen can take. Each has its own backdrop and its own
- * metal for the digits; the layout and the numbers are the same in all of them.
- */
-
 /** When the first digit locks, and how long after it each further digit locks (ms). */
 const FIRST_LOCK = 1500
 const LOCK_GAP = 280
@@ -50,7 +45,7 @@ const LOCK_GAP = 280
 const AUTO_NEXT_SECONDS = 8
 /** How long the score has the screen to itself before the voice page takes over. */
 const VOICE_AFTER_SECONDS = 3
-/** Scores from here up get the bigger chord and a rain of stars. */
+/** Scores from here up get the bigger chord, a fall of lit snow, and the sun at its highest. */
 const GRAND_SCORE = 85
 
 function tier(score: number): string {
@@ -114,40 +109,57 @@ function useRollingScore(target: number, instant: boolean, onLock: (index: numbe
 
 const SIZE = 300
 const CENTRE = SIZE / 2
-const RADIUS = 104
+const REACH = 100
+/** Where along an arm its pairs of branches grow, as shares of a full arm. An arm only has those it is long enough to reach. */
+const TWIGS = [0.3, 0.55, 0.8]
 
-function corner(axis: number, axes: number, share: number): [number, number] {
-  const angle = (2 * Math.PI * axis) / axes - Math.PI / 2
-  return [CENTRE + Math.cos(angle) * RADIUS * share, CENTRE + Math.sin(angle) * RADIUS * share]
-}
-
-function ring(axes: number, share: number): string {
-  return Array.from({ length: axes }, (_, axis) => corner(axis, axes, share).join(',')).join(' ')
-}
-
-/** The five-point chart: one corner per skill, further out is better. */
-function Radar({ skills }: { skills: { name: string; value: number | null }[] }) {
+/**
+ * The skills as a snow crystal: one arm for each, and the better the skill the
+ * longer its arm and the more branches it has grown. No two singers make the
+ * same one. A faint dotted line shows how far each arm could reach.
+ */
+function SkillCrystal({ skills }: { skills: { name: string; value: number | null }[] }) {
   const count = skills.length
-  const shape = skills.map((skill, axis) => corner(axis, count, Math.max((skill.value ?? 0) / 100, 0.02)).join(',')).join(' ')
+  const best = Math.max(...skills.map((skill) => skill.value ?? 0))
   return (
-    <svg className="radar" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Skill chart">
-      {[0.25, 0.5, 0.75, 1].map((share) => (
-        <polygon key={share} points={ring(count, share)} className={share === 1 ? 'radar-edge' : 'radar-ring'} />
-      ))}
-      {skills.map((_, axis) => {
-        const [x, y] = corner(axis, count, 1)
-        return <line key={axis} x1={CENTRE} y1={CENTRE} x2={x} y2={y} className="radar-ring" />
+    <svg className="skill-crystal" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Skill chart">
+      {skills.map((skill, arm) => {
+        const turn = (360 * arm) / count
+        const share = Math.min(Math.max((skill.value ?? 0) / 100, 0), 1)
+        const tip = CENTRE - REACH * share
+        return (
+          // Every arm is drawn pointing up, then turned to its place.
+          <g key={skill.name} transform={`rotate(${turn} ${CENTRE} ${CENTRE})`}>
+            <line x1={CENTRE} y1={CENTRE - 10} x2={CENTRE} y2={CENTRE - REACH} className="crystal-reach" />
+            <circle cx={CENTRE} cy={CENTRE - REACH} r="2" className="crystal-end" />
+            {skill.value != null && share > 0.04 && (
+              <g className={`crystal-arm ${skill.value >= best ? 'best' : ''}`} style={{ ['--arm' as string]: arm }}>
+                <line x1={CENTRE} y1={CENTRE} x2={CENTRE} y2={tip} className="halo" />
+                <line x1={CENTRE} y1={CENTRE} x2={CENTRE} y2={tip} />
+                {TWIGS.filter((at) => at <= share - 0.08).map((at) => {
+                  const from = CENTRE - REACH * at
+                  // Shorter toward the tip, and never longer than the arm has left.
+                  const long = Math.min(REACH * 0.2 * (1 - at * 0.45), (share - at) * REACH * 1.1)
+                  return [-1, 1].map((side) => <line key={`${at}${side}`} x1={CENTRE} y1={from} x2={CENTRE + side * long * 0.82} y2={from - long * 0.58} className="twig" />)
+                })}
+                <path d={`M${CENTRE} ${tip - 6}l4.5 6-4.5 6-4.5-6z`} className="tip" />
+              </g>
+            )}
+          </g>
+        )
       })}
-      <polygon points={shape} className="radar-shape" />
-      {skills.map((skill, axis) => {
-        const [x, edge] = corner(axis, count, 1.24)
+      <circle cx={CENTRE} cy={CENTRE} r="4.5" className="crystal-heart" />
+      {skills.map((skill, arm) => {
+        const angle = (2 * Math.PI * arm) / count - Math.PI / 2
+        const x = CENTRE + Math.cos(angle) * REACH * 1.3
+        const edge = CENTRE + Math.sin(angle) * REACH * 1.3
         // Two lines of text hang below their anchor: lift the upper labels and
-        // drop the lower ones so each clears the chart's edge by the same amount.
+        // drop the lower ones so each clears the arm's end by the same amount.
         const y = edge + (edge > CENTRE ? 10 : -6)
         return (
-          <text key={skill.name} x={x} y={y} textAnchor="middle" className="radar-label">
+          <text key={skill.name} x={x} y={y} textAnchor="middle" className="crystal-label">
             <tspan x={x}>{skill.name}</tspan>
-            <tspan x={x} dy="1.15em" className="radar-value">
+            <tspan x={x} dy="1.15em" className="crystal-value">
               {skill.value == null ? '–' : Math.round(skill.value)}
             </tspan>
           </text>
@@ -230,10 +242,11 @@ function StandingCard({ standing }: { standing: Standing }) {
 const arrive = (order: number): CSSProperties => ({ ['--order' as string]: order })
 
 /**
- * The results screen, played as a short show:
- * a drum roll while the digits spin, each digit locking with a tick, then a
- * crash and a burst of stars as the score lands, and the breakdown arriving
- * piece by piece. Click or press Space to skip straight to the end.
+ * The results screen, played as a short show on a winter night:
+ * a drum roll while the digits spin as blocks of ice, each one turning to gold
+ * with a tick as it locks, then a crash as the score lands: the ice breaks,
+ * the aurora flares, the low sun comes up behind the snow, and the breakdown
+ * arrives piece by piece. Click or press Space to skip straight to the end.
  */
 export function ScoreReport({ title, artist, singer, summary, analysis, voice, scored, off, timing, standing, upNext, onAgain, onNext, onClose }: Props) {
   const hasScore = scored && summary.notesTotal > 0
@@ -264,7 +277,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
     const y = box ? (box.top + box.height / 2) / window.innerHeight : 0.4
     burst.current?.fire(x, y, grand ? 170 : 90)
     burst.current?.rain(grand)
-    // Fireworks: more bursts around the screen, for longer after a top score.
+    // More ice breaking around the screen, for longer after a top score.
     const rounds = grand ? 14 : 5
     for (let round = 1; round <= rounds; round++) {
       fireworks.current.push(
@@ -279,7 +292,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
   const roll = useRollingScore(summary.score, skipped, (index, last) => {
     if (last) return reveal()
     if (sound.current && volume.current > 0) tick(sound.current, volume.current * 0.6, index * 2)
-    // A small puff of stars from each digit as it locks.
+    // A few chips of ice from each digit as it locks.
     const box = digits.current?.getBoundingClientRect()
     if (box && !calm) burst.current?.fire((box.left + box.width * (0.12 + index * 0.17)) / window.innerWidth, (box.top + box.height * 0.5) / window.innerHeight, 12)
   })
@@ -327,7 +340,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
     return () => clearTimeout(timer)
   }, [swapSoon])
 
-  // Taking a song's star gets a second shower, a moment after the score lands.
+  // Taking a song's star gets a second burst, a moment after the score lands.
   const won = standing != null && standing !== 'partial' && standing.record
   useEffect(() => {
     if (!won || !revealedAt || calm) return
@@ -389,9 +402,9 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
   ]
 
   return (
-    <div className={`report style-galaxy ${roll.done ? 'revealed' : 'rolling'} ${grand ? 'grand' : ''} ${won ? 'won' : ''}`} onClick={skip}>
-      <Galaxy bright={roll.done} />
-      <div className="report-rays" aria-hidden="true" />
+    <div className={`report ${roll.done ? 'revealed' : 'rolling'} ${grand ? 'grand' : ''} ${won ? 'won' : ''}`} onClick={skip}>
+      {/* The sun comes up as far as the score earned; with no score to show it stays a glow on the snow. */}
+      <WinterSky bright={roll.done} sun={hasScore && !off ? Math.min(Math.max((summary.score - 30) / (GRAND_SCORE - 30), 0.12), 1) : 0.3} />
       {/* The moment the score lands: a flash, two rings spreading out, and a glint crossing the screen. */}
       <div className="impact" aria-hidden="true">
         <i className="flash" />
@@ -448,7 +461,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
           <div className="report-score">
             {/* Each character is its own solid block so it can spin and lock on its own. */}
             <div className="score-3d" ref={digits} role="img" aria-label={`${summary.score.toFixed(3)} ${t('report.points')}`}>
-              {!flat && <Score3D text={roll.text} locked={roll.locked} revealed={roll.done} grand={grand} tone="gold" onUnavailable={noWebGL} />}
+              {!flat && <Score3D text={roll.text} locked={roll.locked} revealed={roll.done} grand={grand} onUnavailable={noWebGL} />}
               {!flat && <span className="score-unit solid">{t('report.points')}</span>}
               <div className="score-digits" aria-hidden="true" hidden={!flat}>
                 {characters.map(({ char, locked, small }, index) => (
@@ -459,7 +472,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
                 <span className="score-unit">{t('report.points')}</span>
               </div>
             </div>
-            <div className="tier-stamp" aria-hidden={!roll.done}>
+            <div className="tier-mark" aria-hidden={!roll.done}>
               {tier(summary.score)}
             </div>
 
@@ -490,13 +503,13 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
           </div>
 
           <div className="report-chart arrives" style={arrive(1)}>
-            <Radar skills={skills} />
+            <SkillCrystal skills={skills} />
           </div>
 
           <div className="report-lower">
             <ul className="technique-tiles">
               {TECHNIQUES.map((kind, index) => (
-                <li key={kind} className={`arrives ${analysis.techniques[kind] > 0 ? 'earned' : 'none'}`} style={{ ...arrive(2 + index * 0.35), ['--tone' as string]: TECHNIQUE_ART[kind].color, ['--place' as string]: index }}>
+                <li key={kind} className={`arrives ${analysis.techniques[kind] > 0 ? 'earned' : 'none'}`} style={{ ...arrive(2 + index * 0.35), ['--place' as string]: index }}>
                   <svg width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={TECHNIQUE_ART[kind].path} />
                   </svg>
