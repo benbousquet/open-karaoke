@@ -13,21 +13,14 @@ interface Props {
   revealed: boolean
   /** A top score: warmer light and a livelier idle. */
   grand: boolean
-  /** Which metal the locked digits are made of. */
-  tone: Tone
   /** Called if this machine cannot draw 3D, so the flat digits can be used instead. */
   onUnavailable(): void
 }
 
-export type Tone = 'gold' | 'chrome' | 'neon' | 'ruby'
-
-/** The look of locked digits and the colours of the two moving lights, per tone. */
-const TONES: Record<Tone, { color: string; glow: string; roughness: number; rest: number; lights: [string, string] }> = {
-  gold: { color: '#ffbf2e', glow: '#ff8a00', roughness: 0.2, rest: 0, lights: ['#ff2d6f', '#3aa0ff'] },
-  chrome: { color: '#f2f4f8', glow: '#ffffff', roughness: 0.08, rest: 0, lights: ['#ffd9a0', '#a0c8ff'] },
-  neon: { color: '#ff3df0', glow: '#ff3df0', roughness: 0.35, rest: 0.55, lights: ['#19e6ff', '#ff3df0'] },
-  ruby: { color: '#ff3b4e', glow: '#ff5a2a', roughness: 0.16, rest: 0.08, lights: ['#ffcf3a', '#ff5a8a'] },
-}
+/** Gold, for a digit that has locked: its colour, the colour it flashes as it locks, and how polished it is. */
+const GOLD = { color: '#ffbf2e', glow: '#ffa21a', roughness: 0.2 }
+/** The two lights that circle the digits: the aurora's green and the blue of ice. */
+const LIGHTS = ['#4fe3cf', '#5aa8ff'] as const
 
 /** Digits after the point are drawn at this size. */
 const SMALL = 0.5
@@ -48,18 +41,19 @@ interface Piece {
 }
 
 /**
- * The score as real 3D objects: thick, bevelled metal digits lit by moving
- * lights and reflecting a simple room.
+ * The score as real 3D objects: thick, bevelled digits lit by moving lights
+ * and reflecting a simple room.
  *
- * While rolling, each digit tumbles end over end and changes at random. When
- * it locks it is caught by a spring, which lets it rock past upright and
- * settle, turns it from steel to gold, and makes it flash. After the reveal
- * the row floats, sways and now and then does a wave of somersaults.
+ * While rolling, each digit is a block of ice that tumbles end over end and
+ * changes at random. When it locks it is caught by a spring, which lets it
+ * rock past upright and settle, turns it from ice to gold, and makes it
+ * flash. After the reveal the row floats, sways and now and then does a wave
+ * of somersaults.
  */
-export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: Props) {
+export function Score3D({ text, locked, revealed, grand, onUnavailable }: Props) {
   const host = useRef<HTMLDivElement>(null)
-  const live = useRef({ text, locked, revealed, grand, tone })
-  live.current = { text, locked, revealed, grand, tone }
+  const live = useRef({ text, locked, revealed, grand })
+  live.current = { text, locked, revealed, grand }
 
   useEffect(() => {
     const container = host.current!
@@ -83,13 +77,20 @@ export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: 
 
     const key = new THREE.DirectionalLight('#ffffff', 2.2)
     key.position.set(-2, 4, 6)
-    const pink = new THREE.PointLight('#ff2d6f', 60, 30)
-    const blue = new THREE.PointLight('#3aa0ff', 60, 30)
+    const green = new THREE.PointLight(LIGHTS[0], 60, 30)
+    const blue = new THREE.PointLight(LIGHTS[1], 60, 30)
     const sweep = new THREE.PointLight('#fff4d6', 0, 14)
-    scene.add(key, pink, blue, sweep)
+    scene.add(key, green, blue, sweep)
 
-    const steel = new THREE.MeshStandardMaterial({ color: '#c9ced9', metalness: 1, roughness: 0.3 })
-    const lockedMaterial = () => new THREE.MeshStandardMaterial({ metalness: 1 })
+    // Ice: pale, glossy, and lit a little from inside so it never goes grey.
+    const ice = new THREE.MeshStandardMaterial({ color: '#c4e3fb', metalness: 0.3, roughness: 0.08, emissive: '#1f66b4', emissiveIntensity: 0.4 })
+    // Each locked digit has gold of its own, since each flashes on its own.
+    const golds: THREE.MeshStandardMaterial[] = []
+    const lockedMaterial = () => {
+      const gold = new THREE.MeshStandardMaterial({ color: GOLD.color, emissive: GOLD.glow, metalness: 1, roughness: GOLD.roughness })
+      golds.push(gold)
+      return gold
+    }
 
     // One solid shape per character, made once and shared.
     const font = new FontLoader().parse(typeface as never)
@@ -116,7 +117,7 @@ export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: 
         const scale = point >= 0 && index >= point ? SMALL : 1
         const shape = shapes.get(char) ?? shapes.get('0')!
         const width = (char === '.' ? shapes.get('.')!.width : shapes.get('0')!.width) * scale // fixed width: no jitter while rolling
-        const mesh = new THREE.Mesh(shape.geometry, steel)
+        const mesh = new THREE.Mesh(shape.geometry, ice)
         mesh.scale.setScalar(scale)
         const home = new THREE.Vector3(x + width / 2, -(1 - scale) * 0.5, 0)
         mesh.position.copy(home)
@@ -154,6 +155,11 @@ export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: 
       last = now
       const seconds = now / 1000
       const state = live.current
+      // Nothing to draw into while the score page is put away.
+      if (container.clientWidth === 0) {
+        last = now
+        return
+      }
       if (Array.from(state.text).length !== pieces.length) build(state.text)
       if (state.revealed && revealedAt < 0) revealedAt = seconds
       const since = revealedAt < 0 ? -1 : seconds - revealedAt
@@ -183,13 +189,7 @@ export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: 
           piece.angle += piece.speed * dt
           piece.pop *= Math.exp(-dt * 7)
           piece.flash *= Math.exp(-dt * 3.2)
-          // The material follows the chosen style, so switching style recolours the digits at once.
-          const look = TONES[state.tone]
-          const material = piece.mesh.material as THREE.MeshStandardMaterial
-          material.color.set(look.color)
-          material.emissive.set(look.glow)
-          material.roughness = look.roughness
-          material.emissiveIntensity = look.rest + piece.flash * 2.4
+          ;(piece.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = piece.flash * 2.4
         }
 
         // After the reveal: a gentle bob, and every few seconds a wave of somersaults down the row.
@@ -215,11 +215,9 @@ export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: 
       camera.position.set((Math.random() - 0.5) * shake, 0.25 + (Math.random() - 0.5) * shake, fit * dolly)
       camera.lookAt(0, 0, 0)
 
-      pink.position.set(Math.cos(seconds * 0.8) * 5, 2.2, 3.5 + Math.sin(seconds * 0.8) * 2)
+      green.position.set(Math.cos(seconds * 0.8) * 5, 2.2, 3.5 + Math.sin(seconds * 0.8) * 2)
       blue.position.set(Math.cos(seconds * 0.6 + 3) * 5, -1.6, 3.5 + Math.sin(seconds * 0.6 + 3) * 2)
-      pink.color.set(TONES[state.tone].lights[0])
-      blue.color.set(TONES[state.tone].lights[1])
-      pink.intensity = state.grand ? 90 : 60
+      green.intensity = state.grand ? 90 : 60
       // A bright light sweeping across the row every few seconds.
       const pass = since > 0 ? (since % 4.2) / 1.1 : 2
       sweep.intensity = pass < 1 ? 120 * Math.sin(pass * Math.PI) : 0
@@ -233,6 +231,8 @@ export function Score3D({ text, locked, revealed, grand, tone, onUnavailable }: 
       cancelAnimationFrame(frame)
       observer.disconnect()
       for (const { geometry } of shapes.values()) geometry.dispose()
+      ice.dispose()
+      for (const gold of golds) gold.dispose()
       pmrem.dispose()
       renderer.dispose()
       renderer.domElement.remove()
