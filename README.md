@@ -457,18 +457,104 @@ saved as M4A (AAC), or as WAV.
 
 ## How it works
 
+Open Karaoke is three programs on your computer and, optionally, one small
+service on the internet. Everything that touches a song or a voice runs on
+your own machine.
+
+### The parts
+
+```mermaid
+flowchart LR
+  subgraph computer["Your computer"]
+    direction LR
+    window["The app window<br/>(React)<br/>songs, queue, singing screen"]
+    main["The app's own process<br/>(Electron main)<br/>library, queue, jobs, local server"]
+    processor["The song processor<br/>(Python, run by uv)"]
+    library[("Song library<br/>~/Music/Utabako/*.uta")]
+    window <-- "IPC" --> main
+    main -- "media over local HTTP" --> window
+    main -- "starts, reads progress" --> processor
+    processor -- "writes" --> library
+    main -- "reads" --> library
+  end
+  phone["A phone's browser<br/>the remote"]
+  relay["The relay<br/>(Cloudflare Worker)<br/>optional"]
+  phone <-- "same network: HTTP" --> main
+  phone <-. "another network: HTTPS" .-> relay
+  relay <-. "one WebSocket" .-> main
 ```
- Electron window (React)          Electron main process              Python pipeline (uv)
- ┌──────────────────────┐  IPC   ┌───────────────────────┐  spawn   ┌──────────────────────┐
- │ YouTube pane         │◄──────►│ library  queue  jobs  │─────────►│ yt-dlp   download    │
- │ library, queue, QR   │        │                       │  JSON    │ Demucs   split vocal │
- │ stage: lyrics, lane, │  HTTP  │ local HTTP server     │◄─────────│ pYIN     melody      │
- │ mic pitch, score     │◄───────│  media (this Mac)     │  lines   │ LRCLIB   lyrics      │
- └──────────────────────┘        │  phone page + API     │          │ Whisper  word timing │
-                                 └──────────▲────────────┘          └──────────┬───────────┘
-                                   phones ──┘ (QR code)                        ▼
-                                                                     ~/Music/Utabako/*.uta
+
+The dotted path is the optional internet link: the relay only carries what a
+phone and the app say to each other (names, the queue, song titles) and keeps
+nothing. Turn **Open Karaoke cloud** off in Settings and the app never
+contacts it.
+
+### Turning a video into a song
+
+```mermaid
+flowchart TD
+  video["A YouTube video you chose"] --> download["1. Download<br/>yt-dlp, ffmpeg<br/>sound, picture, thumbnail"]
+  download --> split["2. Take the vocals out<br/>Demucs"]
+  split --> backing["Backing track"]
+  split --> vocal["The singer alone"]
+  vocal --> melody["3. Map the melody<br/>pYIN pitch tracking<br/>notes you are scored against"]
+  vocal --> timing["4. Time the lyrics<br/>Whisper, word by word"]
+  words["Lyrics from LRCLIB<br/>(a public database)"] --> timing
+  timing -. "none found" .-> transcribe["Whisper writes down<br/>what it hears"]
+  transcribe -.-> timing
+  timing --> readings["Japanese: furigana<br/>from a dictionary"]
+  backing --> pack
+  melody --> pack
+  readings --> pack["5. Save the song<br/>one .uta file"]
+  pack --> library[("Your library")]
 ```
+
+Nothing in this picture leaves your computer except the two requests at the
+edges: fetching the video, and asking the lyrics database for the words.
+
+### Singing and scoring
+
+```mermaid
+flowchart LR
+  song[(".uta file")] --> player["Player<br/>backing track,<br/>guide vocal, key"]
+  song --> lane["Pitch map and lyrics<br/>on the singing screen"]
+  mic["Your microphone"] --> pitch["Pitch detection<br/>(YIN), many times a second"]
+  phoneMic["A phone used<br/>as the microphone"] -. "pitch readings only" .-> pitch
+  pitch --> delay["Microphone delay<br/>allowed for"]
+  delay --> score["Scoring<br/>your pitch against the notes"]
+  song --> score
+  score --> lane
+  score --> report["Results<br/>score, techniques,<br/>voice analysis, Song Star board"]
+  mic -. "if Record covers is on" .-> cover["Your voice, recorded<br/>and kept on this computer"]
+  player --> speakers["Speakers"]
+```
+
+The scoring code is plain TypeScript in `src/shared`, shared by everything
+that needs it, so a score means the same wherever it is worked out.
+
+### A phone joining
+
+```mermaid
+sequenceDiagram
+  participant P as Phone
+  participant R as Relay (optional)
+  participant A as The app
+  Note over P,A: On the same network
+  P->>A: Scan the QR code, open the remote
+  A-->>P: The remote's page
+  P->>A: Queue a song, pause, change key
+  A-->>P: Live updates: the queue, what is playing
+  Note over P,A: From another network (internet link switched on)
+  A->>R: Open one line, with this party's secret
+  P->>R: Open the link
+  R-->>P: The remote's page (the relay's own copy)
+  P->>R: Queue a song
+  R->>A: Passes the request on
+  A-->>R: The answer
+  R-->>P: Passes it back
+```
+
+### Where the code is
 
 | Where | What |
 | --- | --- |
@@ -680,6 +766,28 @@ MIT. See [LICENSE](LICENSE).
 - Hearing your own voice through the speakers with echo.
 - Romanisation for Japanese lyrics.
 - Signed installers: the builds are unsigned for now (see [Download](#download)).
+
+## To do
+
+- [ ] macOS signing
+- [ ] Information page
+- [ ] Improved lyrics syncing
+- [ ] Improved pitch map page fill out (filling pitch map pages with lines of lyrics more intelligently)
+- [ ] Improve the pitch map so that higher notes always appear higher, rather than overflowing to the bottom
+- [ ] Move all components to a unified UI library
+- [ ] Improve test coverage (it also needs measuring)
+- [ ] Improve the results screen UI
+- [ ] Create a feature map
+- [ ] Add `AGENTS.md`
+- [ ] Create a contribution guide
+- [ ] Improve the background (remove excess effects)
+- [ ] Stop song processing from slowing down the singing screen
+- [ ] Add AI grading (using the original as a reference: measuring similarity in addition to pitch)
+- [ ] Create AI skills for polishing `.uta` files
+- [ ] Add a theatre mode (an interface built to be controlled from the mobile client)
+- [ ] Improve the stability of the app
+- [ ] Improve the connection stability of the mobile client
+- [ ] Add a page transition for lyrics, in place of each line being replaced by the next (today it does not behave quite like a standard karaoke system)
 
 ## More about installing
 

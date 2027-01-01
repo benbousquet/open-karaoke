@@ -5,7 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
 import { efficiencyChoice, efficiencyOffered, noteEfficiencyOffered, setEfficiency, useEffects } from './efficiency'
-import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
+import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, PracticeIcon, WaveIcon } from './icons'
+import { RailVersion } from './RailVersion'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { EditorView } from './views/EditorView'
@@ -15,14 +16,16 @@ import { HistoryView } from './views/HistoryView'
 import { HomeView } from './views/HomeView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
+import { PracticeView } from './views/PracticeView'
+import { PracticeRoom } from './practice/PracticeRoom'
 import { QueuePanel } from './views/QueuePanel'
 import { SettingsView } from './views/SettingsView'
 import { WarmupView } from './views/WarmupView'
 import { needsSetup, Welcome } from './views/Welcome'
 
-type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'history' | 'settings'
+type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'practice' | 'history' | 'settings'
 
-const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, efficiency: efficiencyChoice(), phones: [] }
+const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, cloud: true, sharedCharts: false, efficiency: efficiencyChoice(), phones: [] }
 
 export function App() {
   const [state, setState] = useState<AppState>(EMPTY)
@@ -34,6 +37,10 @@ export function App() {
   // The song open in the editor, by id.
   const [editing, setEditing] = useState<string | null>(null)
   const closeEditor = useCallback(() => setEditing(null), [])
+  // The song open in the practice room, and the one being fetched for it.
+  const [practising, setPractising] = useState<LoadedSong | null>(null)
+  const [openingPractice, setOpeningPractice] = useState<string | null>(null)
+  const closePractice = useCallback(() => setPractising(null), [])
   // The first-time setup: shown until it has been finished or skipped once, and again on request.
   const [welcome, setWelcome] = useState<'first' | 'again' | null>(() => (needsSetup() ? 'first' : null))
   const browser = useRef<FindSongsHandle>(null)
@@ -106,6 +113,17 @@ export function App() {
     [attempt, openStage, singer],
   )
 
+  const openPractice = useCallback(
+    async (songId: string) => {
+      setOpeningPractice(songId)
+      browser.current?.pausePlayback()
+      const loaded = await attempt(() => window.utabako.openPractice(songId))
+      setOpeningPractice(null)
+      if (loaded) setPractising(loaded)
+    },
+    [attempt],
+  )
+
   const closeStage = useCallback(() => {
     setSong(null)
     void window.utabako.finishSong()
@@ -165,6 +183,10 @@ export function App() {
           <WaveIcon />
           {t('nav.warmup')}
         </button>
+        <button className="rail-link" aria-current={view === 'practice' ? 'page' : undefined} onClick={() => setView('practice')}>
+          <PracticeIcon />
+          {t('nav.practice')}
+        </button>
         <button className="rail-link" aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}>
           <HistoryIcon />
           {t('nav.history')}
@@ -187,6 +209,7 @@ export function App() {
           <GearIcon />
           {t('nav.settings')}
         </button>
+        <RailVersion />
       </nav>
 
       <main className="main" data-view={view}>
@@ -254,6 +277,19 @@ export function App() {
             />
           </div>
         )}
+        {view === 'practice' && (
+          <div className="view">
+            <PracticeView
+              library={state.library}
+              opening={openingPractice}
+              onOpen={(songId) => void openPractice(songId)}
+              onSongs={() => {
+                setView('songs')
+                setBrowsing(false)
+              }}
+            />
+          </div>
+        )}
         {/* Drawn only while it is open and no song is on: it reads the list afresh each time, so a song just sung is in it. */}
         {view === 'history' && !song && (
           <div className="view">
@@ -261,7 +297,7 @@ export function App() {
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>
-          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} efficiency={state.efficiency ?? { on: false }} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
+          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} sharedCharts={state.sharedCharts === true} efficiency={state.efficiency ?? { on: false }} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
         </div>
       </main>
 
@@ -317,6 +353,9 @@ export function App() {
           {notice}
         </div>
       )}
+
+      {/* The practice room holds the microphone: it closes for a song, which needs the microphone itself. */}
+      {practising && !song && view === 'practice' && <PracticeRoom key={practising.manifest.id} song={practising} onClose={closePractice} />}
 
       {song && (
         <Stage

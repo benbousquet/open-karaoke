@@ -13,12 +13,16 @@ export interface UtabakoApi {
   /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
   onState(listener: (state: AppState) => void): () => void
   getRemote(): Promise<RemoteInfo>
+  /** Switch looking for shared charts on or off. */
+  useSharedCharts(on: boolean): Promise<void>
   /** Remove a phone from the remote until the app is restarted. */
   bootPhone(id: string): Promise<void>
   /** Choose whether phones connect over the home network or through the internet relay. */
   setRemoteVia(via: RemoteVia): Promise<RemoteInfo>
   /** Called when the remote's address or the relay's state changes. */
   onRemote(listener: (remote: RemoteInfo) => void): () => void
+  /** Switch everything that uses Open Karaoke's servers on or off. */
+  setCloud(on: boolean): Promise<void>
   /** What to show when a phone cannot connect. */
   remoteHelp(): Promise<RemoteHelp>
   /** Ask Windows to let phones through its firewall. Resolves with the state afterwards. */
@@ -36,8 +40,13 @@ export interface UtabakoApi {
   startNext(): Promise<LoadedSong | null>
   singNow(songId: string, singer: string): Promise<LoadedSong>
   finishSong(): Promise<void>
-  /** The song's audio moved up or down by `semitones`. Takes a couple of seconds the first time. */
-  songInKey(songId: string, semitones: number): Promise<KeyedMedia>
+  /**
+   * The song's audio moved up or down by `semitones`, and (for practice) slowed to `tempo`
+   * percent of its speed without changing its pitch. Takes a couple of seconds the first time.
+   */
+  songInKey(songId: string, semitones: number, tempo?: number): Promise<KeyedMedia>
+  /** Open a song for practice. The queue is not touched. */
+  openPractice(songId: string): Promise<LoadedSong>
   /** Put a finished run on the song's board. Resolves with what it achieved. */
   recordScore(songId: string, singer: string, score: number, key: number, mode: ScoringMode): Promise<Standing>
   /** A song's board and latest runs, or null if nobody has a score on it. */
@@ -68,6 +77,8 @@ export interface UtabakoApi {
   recommendations(): Promise<Recommendation[]>
   /** Look for a newer version now. Says which version this is, and what was found. */
   checkForUpdates(): Promise<UpdateCheck>
+  /** Which version of the app this is. */
+  getVersion(): Promise<string>
   /** A newer version being downloaded or ready to install, or null. */
   getUpdate(): Promise<UpdateStatus | null>
   /** Calls back as a download starts, progresses and finishes. Returns an unsubscribe. */

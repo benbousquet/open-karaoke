@@ -17,13 +17,16 @@ import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
 import { DEFAULT_SCORING, SCORING_CHOICES, type ScoringChoice, type ScoringMode } from '@shared/scoring'
 import { readWavHeader } from '@shared/wav'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
-import { FFMPEG, KeyShifter, keyedName } from './keyshift'
+import { FFMPEG, isKeyedName, KeyShifter, keyedName } from './keyshift'
+import { isTempoPercent } from '@shared/tempo'
 import { Genres } from './genres'
 import { HoldLease } from './hold'
 import { Library } from './library'
 import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
+import { withChart } from './charts'
+import { cloudAllowed, readCloudSetting, setCloudAllowed } from './cloud'
 import { firewallState, openFirewall } from './firewall'
 import { lanAddress, learnRoute, otherAddresses } from './network'
 import { Relay } from './relay'
@@ -107,11 +110,14 @@ try {
 }
 /** Choices that apply to the whole room, kept between runs. */
 const settingsFile = path.join(app.getPath('userData'), 'settings.json')
-const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; efficiency: boolean; keepVideo: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', efficiency: false, keepVideo: false }
+const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; cloud: boolean; sharedCharts: boolean; efficiency: boolean; keepVideo: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', cloud: true, sharedCharts: false, efficiency: false, keepVideo: false }
 try {
-  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; efficiency?: unknown; keepVideo?: unknown }
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; cloud?: unknown; sharedCharts?: unknown; efficiency?: unknown; keepVideo?: unknown }
   settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
   settings.remoteVia = saved.remoteVia === 'internet' ? 'internet' : 'local'
+  settings.cloud = readCloudSetting(saved.cloud)
+  setCloudAllowed(settings.cloud)
+  settings.sharedCharts = saved.sharedCharts === true
   // Efficiency mode is only ever on because someone chose it.
   settings.efficiency = saved.efficiency === true
   settings.keepVideo = saved.keepVideo === true
@@ -203,9 +209,11 @@ const jobs = new JobRunner(
   pipeline,
   library.dir,
   () => publish(),
-  async (_manifest, file) => {
+  async (manifest, file) => {
     await library.register(file)
     findGenres()
+    // A chart someone has already tuned for this video replaces what was just worked out.
+    if (settings.sharedCharts && cloudAllowed()) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
   },
   // In efficiency mode the processor also runs at low priority, so that whatever else the computer is doing comes first.
   () => ({ UTABAKO_HOLD_FILE: processingHold.file, ...(settings.efficiency ? { UTABAKO_GENTLE: '1' } : {}) }),
@@ -271,8 +279,8 @@ const server = new LocalServer({
     }),
   mediaFile: (songId, name) => {
     const manifest = library.get(songId)
-    // A song's own files, or a copy of its audio rendered in another key.
-    const known = manifest && (Object.values(manifest.files).includes(name) || /^(instrumental|vocals)\.key[+-]\d{1,2}\.m4a$/.test(name))
+    // A song's own files, or a copy of its audio rendered in another key or slowed for practice.
+    const known = manifest && (Object.values(manifest.files).includes(name) || isKeyedName(name))
     if (!known) return null
     const file = path.join(library.unpackedDir(songId), name)
     return existsSync(file) ? file : null
@@ -292,7 +300,8 @@ const relay = new Relay(
 /** Where phones should go, as an address and a QR code. */
 async function remoteInfo(): Promise<RemoteInfo> {
   await learnRoute()
-  const via = settings.remoteVia
+  // With the cloud switched off, phones connect over the home network whatever was chosen before.
+  const via = cloudAllowed() ? settings.remoteVia : 'local'
   const url = via === 'internet' ? relay.url : server.remoteUrl
   const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#161618ff', light: '#ffffffff' } })
   return { url, qrDataUrl, via, internet: relay.state }
@@ -332,6 +341,8 @@ function snapshot(): AppState {
     stage: stageStatus,
     ...micState,
     scoring: settings.scoring,
+    cloud: settings.cloud,
+    sharedCharts: settings.sharedCharts,
     efficiency: { on: settings.efficiency, keepVideo: settings.keepVideo },
     phones: server.connected,
   }
@@ -384,6 +395,20 @@ async function loadForEditing(songId: string): Promise<LoadedSong> {
   return { ...loaded, melody: opened.melody }
 }
 
+/**
+ * Look for a shared chart for a song and, if one fits, save the song with it.
+ * Saved the way a hand edit is: the song as it was is kept beside it.
+ */
+async function useSharedChart(songId: string): Promise<void> {
+  const opened = await library.open(songId)
+  const source = opened.manifest.source
+  if (source.kind !== 'youtube') return
+  const song: SongEdit = { lines: opened.lyrics.lines, notes: opened.melody.notes, span: opened.manifest.span ?? null }
+  const found = await withChart(source.videoId, opened.manifest.duration, song)
+  console.log(`Shared chart for ${songId}: ${found.outcome}`)
+  if (found.song) await saveEdit(songId, found.song)
+}
+
 /** Write an edit made by hand into the song's file. The song processor does the writing; the original is kept beside it. */
 async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
   const file = library.fileOf(songId)
@@ -400,8 +425,11 @@ async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
   }
 }
 
-/** The song's audio moved up or down by `semitones`: made once per song and key, then reused. */
-async function keyedMedia(songId: string, semitones: number): Promise<KeyedMedia> {
+/**
+ * The song's audio moved up or down by `semitones`, and for practice slowed
+ * to `tempo` percent of its speed: made once per song, key and speed, then reused.
+ */
+async function keyedMedia(songId: string, semitones: number, tempo: number = 100): Promise<KeyedMedia> {
   const manifest = library.get(songId)
   if (!manifest) throw new Error('That song is not in the library.')
   const shift = Math.round(semitones)
@@ -409,12 +437,13 @@ async function keyedMedia(songId: string, semitones: number): Promise<KeyedMedia
   const { instrumental, vocals } = manifest.files
   if (!instrumental) throw new Error('This song file has no backing track.')
   const dir = library.unpackedDir(songId)
-  if (shift !== 0) {
-    await keyShifter.ensure(dir, { instrumental, vocals }, shift)
+  if (!isTempoPercent(tempo)) throw new Error('That speed is not on offer.')
+  if (shift !== 0 || tempo !== 100) {
+    await keyShifter.ensure(dir, { instrumental, vocals }, shift, false, tempo)
     // Someone adjusting the key usually presses again: have the next step ready.
-    keyShifter.warm(dir, { instrumental, vocals }, shift)
+    if (tempo === 100) keyShifter.warm(dir, { instrumental, vocals }, shift)
   }
-  const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 ? original : keyedName(role, shift))
+  const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 && tempo === 100 ? original : keyedName(role, shift, tempo))
   return { instrumental: server.mediaUrl(songId, name('instrumental', instrumental)), ...(vocals ? { vocals: server.mediaUrl(songId, name('vocals', vocals)) } : {}) }
 }
 
@@ -494,12 +523,28 @@ function registerIpc(): void {
   ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
+  ipcMain.handle('charts:use', (_event, on: boolean) => {
+    settings.sharedCharts = on === true
+    void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+    publish()
+  })
   ipcMain.handle('remote:setVia', (_event, via: RemoteVia) => {
-    settings.remoteVia = via === 'internet' ? 'internet' : 'local'
+    settings.remoteVia = via === 'internet' && cloudAllowed() ? 'internet' : 'local'
     void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
     if (settings.remoteVia === 'internet') relay.start()
     else relay.stop()
     return remoteInfo()
+  })
+  // The one switch over everything that uses Open Karaoke's servers (see ./cloud).
+  ipcMain.handle('cloud:set', async (_event, on: boolean) => {
+    settings.cloud = on === true
+    setCloudAllowed(settings.cloud)
+    void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+    // Off: the line to the relay is closed at once. On: it opens again only if the internet link was chosen.
+    if (settings.cloud && settings.remoteVia === 'internet') relay.start()
+    else relay.stop()
+    publish()
+    window?.webContents.send('remote', await remoteInfo())
   })
 
   ipcMain.handle('video:info', (_event, url: string) => {
@@ -579,7 +624,9 @@ function registerIpc(): void {
   ipcMain.handle('score:get', (_event, songId: string): SongScores | null => scores[songId] ?? null)
 
   // The song's audio in another key. Rendered once per song and key, then reused.
-  ipcMain.handle('song:key', (_event, songId: string, semitones: number): Promise<KeyedMedia> => keyedMedia(songId, semitones))
+  ipcMain.handle('song:key', (_event, songId: string, semitones: number, tempo?: number): Promise<KeyedMedia> => keyedMedia(songId, semitones, tempo ?? 100))
+  // A song opened for practice: the same as for singing, but the queue and what is "now playing" are left alone.
+  ipcMain.handle('practice:open', (_event, songId: string): Promise<LoadedSong> => load(String(songId)))
 
   // The singing screen reports what it is doing; phones show controls to match.
   ipcMain.on('stage:status', (_event, status: StageStatus) => {
@@ -597,6 +644,7 @@ function registerIpc(): void {
   ipcMain.handle('editor:save', (_event, songId: string, changes: SongEdit) => saveEdit(songId, changes))
   ipcMain.handle('update:get', () => updateStatus)
   ipcMain.handle('update:check', () => checkNow())
+  ipcMain.handle('app:version', () => app.getVersion())
 
   ipcMain.handle('mic:allow', async () => {
     return process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true
@@ -722,7 +770,7 @@ app.whenReady().then(async () => {
   await library.scan()
   await learnRoute()
   await server.start()
-  if (settings.remoteVia === 'internet') relay.start()
+  if (cloudAllowed() && settings.remoteVia === 'internet') relay.start()
   const certificate = ownCertificate()
   if (certificate) await server.startSecure(certificate).catch(() => undefined)
   registerIpc()
