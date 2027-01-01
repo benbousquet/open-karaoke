@@ -270,10 +270,9 @@ function endWatchParty(): void {
   for (const reply of watchOffers.values()) reply({ refused: 'over' })
   watchOffers.clear()
   syncRelay()
-  // A watch link also holds the remote's code. Where the line to the relay was open only for the party, the
-  // code is changed now, so a link from this party opens neither the picture nor the remote at the next one.
-  // (Where phones use the internet link the code is theirs too, and stays until the app is closed, as before.)
-  relay.renew()
+  // A watch link also holds the remote's code. The relay takes a new code whenever its line closes, so where
+  // the line was open only for the party, a link from it opens neither the picture nor the remote at the next one.
+  // (Where phones use the internet link the code is theirs too, and lasts until that link is switched off or the app closes.)
   window?.webContents.send('watch', watchInfo())
 }
 
