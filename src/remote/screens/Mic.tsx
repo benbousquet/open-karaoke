@@ -17,6 +17,8 @@ export function Mic() {
   const { state, t, mic, toast } = useRemote()
   const [on, setOn] = useState(mic.on)
   const [reading, setReading] = useState<PhoneMicReading | null>(null)
+  /** True while the microphone is being switched on or off: a second tap then waits its turn. */
+  const [busy, setBusy] = useState(false)
   useEffect(() => mic.hear(setReading), [mic])
 
   if (!PhoneMic.allowed) {
@@ -36,17 +38,23 @@ export function Mic() {
   }
 
   const toggle = async (): Promise<void> => {
-    if (mic.on) await mic.stop()
-    else if (!(await mic.start())) toast(t('micDenied'))
-    setOn(mic.on)
-    if (!mic.on) setReading(null)
+    if (busy) return
+    setBusy(true)
+    try {
+      if (mic.on) await mic.stop()
+      else if (!(await mic.start())) toast(t('micDenied'))
+    } finally {
+      setBusy(false)
+      setOn(mic.on)
+      if (!mic.on) setReading(null)
+    }
   }
   const lit = on && reading ? Math.round(reading.level * 10) : 0
 
   return (
     <>
       <div className="level">
-        <button className="go" onClick={() => void toggle()}>
+        <button className="go" disabled={busy} onClick={() => void toggle()}>
           {on ? t('micStop') : t('micStart')}
         </button>
         <div className="level-row">

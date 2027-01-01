@@ -122,6 +122,7 @@ export function App({ setup }: { setup: Setup }) {
       source.addEventListener('removed', () => {
         over = true
         source.close()
+        void mic.stop() // a removed phone stops listening, too
         setRemoved(true)
       })
       source.onerror = () => {
@@ -134,8 +135,9 @@ export function App({ setup }: { setup: Setup }) {
       over = true
       clearTimeout(retry)
       events?.close()
+      void mic.stop()
     }
-  }, [token, client])
+  }, [token, client, mic])
 
   // ---- your name
   const [singer, setSinger] = useState(savedSinger)
