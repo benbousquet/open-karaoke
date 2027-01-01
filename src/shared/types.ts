@@ -194,6 +194,14 @@ export interface KeyedMedia {
 }
 export type RemoteCommand = (typeof REMOTE_COMMANDS)[number]
 
+/** A phone that has the remote open. */
+export interface ConnectedPhone {
+  /** The id the phone made up for itself. */
+  id: string
+  /** The singer's name on that phone; empty until they give one. */
+  name: string
+}
+
 export interface AppState {
   queue: QueueItem[]
   nowPlaying: QueueItem | null
@@ -205,6 +213,8 @@ export interface AppState {
   micIds: string[]
   /** How strictly pitch is judged. */
   scoring: ScoringChoice
+  /** The phones with the remote open. Shown on this computer only; phones are not told about each other. */
+  phones: ConnectedPhone[]
 }
 
 export interface RemoteInfo {

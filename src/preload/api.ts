@@ -12,6 +12,8 @@ export interface UtabakoApi {
   /** Calls back whenever the queue, library or jobs change. Returns an unsubscribe. */
   onState(listener: (state: AppState) => void): () => void
   getRemote(): Promise<RemoteInfo>
+  /** Remove a phone from the remote until the app is restarted. */
+  bootPhone(id: string): Promise<void>
   /** What to show when a phone cannot connect. */
   remoteHelp(): Promise<RemoteHelp>
   /** Ask Windows to let phones through its firewall. Resolves with the state afterwards. */

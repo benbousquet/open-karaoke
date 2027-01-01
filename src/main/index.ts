@@ -176,6 +176,8 @@ const jobs = new JobRunner(
 const server = new LocalServer({
   remotePage: bundled('resources', 'remote', 'index.html'),
   state: () => snapshot(),
+  // Only this computer's window shows who is connected, so phones are not sent anything.
+  phonesChanged: () => window?.webContents.send('state', snapshot()),
   search,
   recommendations,
   setScoring,
@@ -248,6 +250,7 @@ function snapshot(): AppState {
     stage: stageStatus,
     ...micState,
     scoring: settings.scoring,
+    phones: server.connected,
   }
 }
 
@@ -323,6 +326,7 @@ function registerIpc(): void {
     const url = server.remoteUrl
     return { url, others: otherAddresses().map((address) => url.replace(lanAddress(), address)), firewall: await firewallState() }
   })
+  ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', async (): Promise<RemoteInfo> => {
     await learnRoute()

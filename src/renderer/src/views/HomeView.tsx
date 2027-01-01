@@ -2,7 +2,7 @@ import { t } from '@shared/i18n'
 import { featured, pages, stepRound, topScores } from '@shared/showcase'
 import type { AppState, LibrarySong } from '@shared/types'
 import { useEffect, useMemo, useState } from 'react'
-import { StarIcon } from '../icons'
+import { CloseIcon, PhoneIcon, StarIcon } from '../icons'
 import { SingerBadge } from './QueuePanel'
 
 /** How long each song, and each page of scores, stays up. */
@@ -150,6 +150,37 @@ export function HomeView({ state, singer, attempt, onSing, onNotice, onSongs }: 
               </li>
             ))}
           </ol>
+        )}
+      </section>
+
+      <section className="home-phones" aria-label={t('home.phones')}>
+        <h2>
+          <PhoneIcon />
+          {t('home.phones')}
+          <span>{state.phones.length}</span>
+        </h2>
+        {state.phones.length === 0 ? (
+          <p className="home-none">{t('home.noPhones')}</p>
+        ) : (
+          <ul>
+            {state.phones.map((phone) => (
+              <li key={phone.id}>
+                <SingerBadge name={phone.name || '?'} />
+                {phone.name || t('home.phone')}
+                <button
+                  className="icon quiet"
+                  aria-label={t('home.boot', { name: phone.name || t('home.phone') })}
+                  title={t('home.boot', { name: phone.name || t('home.phone') })}
+                  onClick={() => {
+                    void window.utabako.bootPhone(phone.id)
+                    onNotice(t('home.booted', { name: phone.name || t('home.phone') }))
+                  }}
+                >
+                  <CloseIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>

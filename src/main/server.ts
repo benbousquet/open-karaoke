@@ -4,7 +4,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import https from 'node:https'
 import path from 'node:path'
 import type { Recommendation } from '@shared/recommend'
-import { REMOTE_COMMANDS, type AppState, type LibrarySong, type PhoneMicReading, type RemoteCommand, type SearchResult } from '@shared/types'
+import { REMOTE_COMMANDS, type AppState, type ConnectedPhone, type LibrarySong, type PhoneMicReading, type RemoteCommand, type SearchResult } from '@shared/types'
 import { LOCALES, matchLocale } from '@shared/locales'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { lanAddress } from './network'
@@ -42,10 +42,15 @@ export interface ServerHooks {
   selectMics(deviceIds: string[]): void
   /** Pass a remote-control button press on to the singing screen. */
   control(command: RemoteCommand): void
+  /** A phone connected, left, or gave a new name. */
+  phonesChanged(): void
   mediaFile(songId: string, name: string): string | null
   coverFile(songId: string): string | null
 }
 
+
+/** A name a phone gave, cut to a sensible length; empty when it gave none. */
+const phoneName = (value: unknown): string => (typeof value === 'string' ? value.trim().slice(0, 40) : '')
 
 function isLoopback(request: IncomingMessage): boolean {
   const address = request.socket.remoteAddress ?? ''
@@ -134,6 +139,10 @@ export class LocalServer {
   readonly remoteToken = randomBytes(6).toString('base64url')
   private readonly mediaToken = randomBytes(16).toString('base64url')
   private readonly listeners = new Set<ServerResponse>()
+  /** Which phone each open connection belongs to, and the name it gave. */
+  private readonly phones = new Map<ServerResponse, ConnectedPhone>()
+  /** Phones the host has removed. They stay out until the app is restarted. */
+  private readonly removed = new Set<string>()
   private server = http.createServer((request, response) => {
     this.handle(request, response).catch((error: unknown) => {
       if (!response.headersSent) sendJson(response, 400, { error: error instanceof Error ? error.message : 'Bad request' })
@@ -185,6 +194,30 @@ export class LocalServer {
     for (const listener of this.listeners) listener.end()
     this.server.close()
     this.secure?.close()
+  }
+
+  /** The phones with the remote open now, in the order they joined. A phone with two tabs open counts once. */
+  get connected(): ConnectedPhone[] {
+    const seen = new Map<string, ConnectedPhone>()
+    for (const phone of this.phones.values()) seen.set(phone.id, { ...phone })
+    return [...seen.values()]
+  }
+
+  /**
+   * Remove a phone: it is told, its connections are closed, and it is kept out
+   * until the app is restarted. Songs it already queued stay in the line.
+   * (A phone is known by an id it keeps itself, so clearing its browser's data
+   * would let it back in; this is for a guest fooling around, not a lock.)
+   */
+  boot(id: string): void {
+    this.removed.add(id)
+    for (const [connection, phone] of this.phones) {
+      if (phone.id !== id) continue
+      connection.end('event: removed\ndata: {}\n\n')
+      this.listeners.delete(connection)
+      this.phones.delete(connection)
+    }
+    this.hooks.phonesChanged()
   }
 
   /** The ports phones connect to: the plain one, and the secure one if it is running. */
@@ -250,12 +283,41 @@ export class LocalServer {
     const route = parts.slice(2).join('/')
     const owner = String(request.headers['x-client'] ?? '').slice(0, 64)
 
+    // A phone the host removed is told so, and gets nothing else.
+    const asking = owner || (url.searchParams.get('client') ?? '').slice(0, 64)
+    if (asking && this.removed.has(asking)) {
+      if (route === 'events' && method === 'GET') {
+        response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+        response.end('event: removed\ndata: {}\n\n')
+        return
+      }
+      return sendJson(response, 403, { error: 'This phone was removed' })
+    }
+
     if (route === 'events' && method === 'GET') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
       response.write(`event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`)
       this.listeners.add(response)
-      request.on('close', () => this.listeners.delete(response))
+      // A phone cannot put its own headers on this kind of connection, so it says who it is in the address.
+      const phone = (url.searchParams.get('client') ?? '').slice(0, 64)
+      if (phone) {
+        this.phones.set(response, { id: phone, name: phoneName(url.searchParams.get('name')) })
+        this.hooks.phonesChanged()
+      }
+      request.on('close', () => {
+        this.listeners.delete(response)
+        if (this.phones.delete(response)) this.hooks.phonesChanged()
+      })
       return
+    }
+
+    // A phone's singer changed their name.
+    if (route === 'hello' && method === 'POST') {
+      if (!owner) return sendJson(response, 400, { error: 'Missing client id' })
+      const name = phoneName((await readJson(request)).name)
+      for (const phone of this.phones.values()) if (phone.id === owner) phone.name = name
+      this.hooks.phonesChanged()
+      return sendJson(response, 200, { ok: true })
     }
 
     if (route === 'library' && method === 'GET') {

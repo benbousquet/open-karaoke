@@ -81,6 +81,96 @@ const PILE_PEAK = 88
 /** How long a gust blows, in seconds. */
 const GUST = 4.5
 
+/** This often, a gust gathers the snow it lifts into a snowman instead of carrying it off. */
+const SNOWMAN_CHANCE = 0.6
+
+/** Eases in and out: 0 at 0, 1 at 1, level at both ends. */
+const smooth = (value: number) => {
+  const t = Math.min(Math.max(value, 0), 1)
+  return t * t * (3 - 2 * t)
+}
+/** Arrives with a small overshoot and settles: for things that pop into place. */
+const settle = (value: number) => {
+  const t = Math.min(Math.max(value, 0), 1) - 1
+  return 1 + 2.7 * t ** 3 + 1.7 * t ** 2
+}
+
+/** One soft-edged grain of snow, drawn once and stamped for every grain in the air. */
+function grain(): HTMLCanvasElement {
+  const sheet = document.createElement('canvas')
+  sheet.width = sheet.height = 32
+  const c = sheet.getContext('2d')!
+  const soft = c.createRadialGradient(16, 16, 0, 16, 16, 16)
+  soft.addColorStop(0, 'rgba(255,255,255,1)')
+  soft.addColorStop(0.28, 'rgba(240,248,255,0.85)')
+  soft.addColorStop(0.6, 'rgba(205,230,255,0.22)')
+  soft.addColorStop(1, 'rgba(205,230,255,0)')
+  c.fillStyle = soft
+  c.fillRect(0, 0, 32, 32)
+  return sheet
+}
+
+/**
+ * A snow crystal drawn once, to be stamped wherever a near flake falls.
+ * Each kind has six arms alike, as real ones do, and differs in its branches.
+ */
+function crystal(kind: number): HTMLCanvasElement {
+  const size = 96
+  const sheet = document.createElement('canvas')
+  sheet.width = sheet.height = size
+  const c = sheet.getContext('2d')!
+  c.translate(size / 2, size / 2)
+  c.strokeStyle = '#f4faff'
+  c.lineCap = 'round'
+  c.shadowColor = 'rgba(170,215,255,0.9)'
+  c.shadowBlur = 5
+  const reach = size * 0.42
+  // Where along the arm each pair of branches sits, and how long they are.
+  const branches = [
+    [
+      [0.45, 0.3],
+      [0.72, 0.2],
+    ],
+    [
+      [0.34, 0.2],
+      [0.58, 0.34],
+      [0.82, 0.14],
+    ],
+    [[0.62, 0.36]],
+  ][kind % 3]
+  for (let arm = 0; arm < 6; arm++) {
+    c.save()
+    c.rotate((arm * Math.PI) / 3)
+    c.lineWidth = 3.2
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.lineTo(0, -reach)
+    c.stroke()
+    c.lineWidth = 2.4
+    for (const [at, length] of branches) {
+      for (const side of [-1, 1]) {
+        c.beginPath()
+        c.moveTo(0, -reach * at)
+        c.lineTo(side * reach * length * 0.82, -reach * (at + length * 0.58))
+        c.stroke()
+      }
+    }
+    if (kind % 3 === 2) {
+      // A small plate at the heart of this one.
+      c.beginPath()
+      c.moveTo(0, -reach * 0.22)
+      c.lineTo(reach * 0.19, -reach * 0.11)
+      c.stroke()
+    }
+    c.restore()
+  }
+  c.fillStyle = '#ffffff'
+  c.beginPath()
+  c.arc(0, 0, 3, 0, Math.PI * 2)
+  c.fill()
+  return sheet
+}
+
 /** Stars within this many pixels of the pointer light up. */
 const REACH = 150
 /** The pointer leaves a mote of stardust behind for every this many pixels it travels. */
@@ -105,7 +195,10 @@ const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255'
  *  - Snow falls the whole time, near flakes large and soft, far ones fine. It
  *    leans with a slow wind, and with the pointer. Two drifts lie along the
  *    bottom of the window, and the falling snow piles up on them where it
- *    lands, until a gust comes through and blows the pile away.
+ *    lands, until a gust comes through and blows the pile away. More often
+ *    than not the gust gathers that snow into a snowman, ball by ball; he is
+ *    dressed, waves, and goes with the next gust.
+ *    The nearest flakes are six-armed crystals that turn as they fall.
  *
  *  - Six constellations are always there, their outlines faint. Every few
  *    seconds the sky traces one of them star to star and names it; pointing at
@@ -179,8 +272,15 @@ export function Sky({ plain = false }: { plain?: boolean }) {
     // A gust in progress: which way it blows (-1 left, 1 right) and for how long it has.
     let gust = { dir: 0, age: 0 }
     let calm = 0
-    // Snow torn off the pile by a gust, on its way out of the window.
-    const spray: { x: number; y: number; vx: number; vy: number; life: number; size: number }[] = []
+    const crystals = [crystal(0), crystal(1), crystal(2)]
+    const soft = grain()
+    // Sometimes a gust builds a snowman out of the snow it lifts.
+    //  `grow`   0-1: how much of his body has gathered (bottom ball first, head last)
+    //  `dress`  seconds since the body was whole: arms, scarf, face and hat arrive in turn
+    //  `leaving`/`gone`: the next gust is taking him, and how far along that is
+    let snowman: { x: number; grow: number; dress: number; leaving: boolean; gone: number } | null = null
+    // Snow torn off the pile by a gust. A grain with `to` is on its way into the snowman; the rest leave the window.
+    const spray: { x: number; y: number; vx: number; vy: number; life: number; size: number; age: number; to?: { x: number; y: number } }[] = []
 
     let width = 0
     let height = 0
@@ -460,7 +560,12 @@ export function Sky({ plain = false }: { plain?: boolean }) {
           total += depth
           if (depth > peak) peak = depth
         }
-        if (calm > 8 && (total / Math.max(pile.length, 1) > PILE_FULL || peak > PILE_PEAK)) gust = { dir: Math.random() < 0.5 ? -1 : 1, age: 0 }
+        if (calm > 8 && (total / Math.max(pile.length, 1) > PILE_FULL || peak > PILE_PEAK)) {
+          gust = { dir: Math.random() < 0.5 ? -1 : 1, age: 0 }
+          // A snowman already standing goes with this gust; otherwise it may build one, somewhere in the open middle.
+          if (snowman) snowman.leaving = true
+          else if (Math.random() < SNOWMAN_CHANCE) snowman = { x: width * (0.24 + Math.random() * 0.46), grow: 0, dress: 0, leaving: false, gone: 0 }
+        }
       }
       const blowing = gust.dir !== 0
       if (blowing) {
@@ -485,13 +590,17 @@ export function Sky({ plain = false }: { plain?: boolean }) {
           const lost = pile[column] * Math.min(dt * 3.2, 1)
           pile[column] -= lost
           if (spray.length < 420 && Math.random() < lost * 0.9) {
+            const building = snowman && !snowman.leaving && snowman.grow < 1
             spray.push({
               x: column * PILE_STEP,
               y: height - 6 - pile[column],
               vx: gust.dir * (260 + Math.random() * 420),
               vy: -(30 + Math.random() * 150),
-              life: 0.7 + Math.random() * 0.9,
+              life: building ? 3 : 0.7 + Math.random() * 0.9,
               size: 0.8 + Math.random() * 1.6,
+              age: 0,
+              // Bound for whichever part of him is gathering now.
+              to: building ? { x: snowman!.x + (Math.random() - 0.5) * 26, y: height - 14 - snowman!.grow * 96 - Math.random() * 18 } : undefined,
             })
           }
         }
@@ -499,6 +608,139 @@ export function Sky({ plain = false }: { plain?: boolean }) {
         // Loose snow slumps: each heap slowly levels out into its neighbours.
         for (let column = 1; column < pile.length - 1; column++) pile[column] += (pile[column - 1] + pile[column + 1] - 2 * pile[column]) * Math.min(dt * 1.5, 0.4)
       }
+      // ---- the snowman (drawn before the bank, so the bank covers his feet)
+      if (snowman) {
+        const man = snowman
+        if (man.leaving) man.gone += dt / 1.1
+        else if (man.grow < 1) man.grow = blowing ? Math.max(man.grow, smooth((gust.age - 0.5) / (GUST - 1.1))) : 1
+        else man.dress += dt
+        if (man.gone >= 1) {
+          snowman = null
+        } else {
+          if (man.leaving && spray.length < 420 && Math.random() < 0.8) {
+            spray.push({ x: man.x + (Math.random() - 0.5) * 40, y: height - 20 - Math.random() * 100, vx: gust.dir * (240 + Math.random() * 380), vy: -(20 + Math.random() * 120), life: 0.6 + Math.random() * 0.8, size: 1 + Math.random() * 1.8, age: 0 })
+          }
+          // The three balls gather one after another, each swelling smoothly as its snow arrives.
+          const bottom = smooth(man.grow / 0.46)
+          const middle = smooth((man.grow - 0.27) / 0.46)
+          const head = smooth((man.grow - 0.54) / 0.46)
+          const bottomY = -26 * bottom
+          const middleY = bottomY - 20 * bottom - 22 * middle
+          const headY = middleY - 17 * middle - 16 * head
+          // Dressing, once he is whole: arms, then scarf, then face, then the hat drops on.
+          const arms = settle(man.dress / 0.35)
+          const scarf = settle((man.dress - 0.2) / 0.35)
+          const face = smooth((man.dress - 0.4) / 0.3)
+          const hat = smooth((man.dress - 0.6) / 0.45)
+          const waving = man.dress - 1.1
+          const wave = waving > 0 && waving < 4 ? Math.sin(waving * 7) * smooth(waving / 0.4) * smooth((4 - waving) / 1.2) : 0
+
+          c.save()
+          c.translate(man.x + gust.dir * man.gone * 70, height - 8)
+          c.rotate(gust.dir * man.gone * 0.5 + Math.sin(seconds * 0.9) * 0.012)
+          c.globalAlpha = 1 - man.gone
+          const ball = (y: number, radius: number) => {
+            if (radius < 0.5) return
+            // A faint glow behind, so he sits in the night rather than on top of it.
+            const halo = c.createRadialGradient(0, y, radius * 0.7, 0, y, radius * 1.5)
+            halo.addColorStop(0, 'rgba(170,210,250,0.22)')
+            halo.addColorStop(1, 'rgba(170,210,250,0)')
+            c.fillStyle = halo
+            c.beginPath()
+            c.arc(0, y, radius * 1.5, 0, Math.PI * 2)
+            c.fill()
+            const snow = c.createRadialGradient(-radius * 0.38, y - radius * 0.42, radius * 0.08, 0, y, radius)
+            snow.addColorStop(0, '#ffffff')
+            snow.addColorStop(0.62, '#e6f1fb')
+            snow.addColorStop(1, '#9fc0e2')
+            c.fillStyle = snow
+            c.beginPath()
+            c.arc(0, y, radius, 0, Math.PI * 2)
+            c.fill()
+          }
+          const twig = (fromX: number, fromY: number, angle: number) => {
+            if (arms <= 0) return
+            c.save()
+            c.translate(fromX, fromY)
+            c.rotate(angle)
+            c.scale(arms, arms)
+            c.strokeStyle = '#6a5240'
+            c.lineWidth = 2.6
+            c.lineCap = 'round'
+            c.beginPath()
+            c.moveTo(0, 0)
+            c.lineTo(0, -30)
+            c.moveTo(0, -22)
+            c.lineTo(-7, -31)
+            c.moveTo(0, -24)
+            c.lineTo(6, -33)
+            c.stroke()
+            c.restore()
+          }
+          twig(-18, -70, -1.05)
+          twig(18, -72, 0.75 + wave * 0.45)
+          ball(bottomY, 31 * bottom)
+          ball(middleY, 23 * middle)
+          ball(headY, 16 * head)
+          if (scarf > 0) {
+            // A scarf the colour of the aurora, with one end hanging.
+            c.save()
+            c.translate(0, -87)
+            c.scale(scarf, scarf)
+            c.fillStyle = '#4fd0c0'
+            c.beginPath()
+            c.ellipse(0, 0, 17, 5.5, 0, 0, Math.PI * 2)
+            c.fill()
+            c.beginPath()
+            c.roundRect(8, -1, 8, 22, 3)
+            c.fill()
+            c.restore()
+          }
+          if (face > 0) {
+            const before = c.globalAlpha
+            c.globalAlpha = before * face
+            // Coal for eyes, smile and buttons.
+            c.fillStyle = '#12202e'
+            for (const [x, y, r] of [[-5.5, -105, 2], [5.5, -105, 2], [-6, -96.5, 1.1], [-2, -94.6, 1.1], [2, -94.6, 1.1], [6, -96.5, 1.1], [0, -76, 2], [0, -64, 2]]) {
+              c.beginPath()
+              c.arc(x, y, r, 0, Math.PI * 2)
+              c.fill()
+            }
+            // A carrot, which grows out as it appears.
+            c.fillStyle = '#ff9a3c'
+            c.beginPath()
+            c.moveTo(0, -102.5)
+            c.lineTo(15 * face, -99.5)
+            c.lineTo(0, -98)
+            c.fill()
+            c.globalAlpha = before
+          }
+          if (hat > 0) {
+            // A hat with a gold band and a little snow on top; it drops the last few pixels onto his head.
+            const before = c.globalAlpha
+            c.globalAlpha = before * Math.min(hat * 2, 1)
+            c.save()
+            c.translate(0, -(1 - settle(hat)) * 26)
+            c.fillStyle = '#10243c'
+            c.beginPath()
+            c.ellipse(0, -114, 18, 4, 0, 0, Math.PI * 2)
+            c.fill()
+            c.beginPath()
+            c.roundRect(-11, -136, 22, 23, 3)
+            c.fill()
+            c.fillStyle = '#ffcf3a'
+            c.fillRect(-11, -120, 22, 4)
+            c.fillStyle = '#ffffff'
+            c.beginPath()
+            c.ellipse(0, -136, 10, 3, 0, 0, Math.PI * 2)
+            c.fill()
+            c.restore()
+            c.globalAlpha = before
+          }
+          c.restore()
+        }
+      }
+
       let lying = false
       for (const depth of pile) if (depth > 0.3) lying = true
       if (lying) {
@@ -551,38 +793,53 @@ export function Sky({ plain = false }: { plain?: boolean }) {
           c.stroke()
           continue
         }
-        if (flake.size > 2.6) {
-          // The nearest flakes are out of focus: a soft dot rather than a hard one.
-          const soft = c.createRadialGradient(x, y, 0, x, y, flake.size * 1.7)
-          soft.addColorStop(0, 'rgba(240,248,255,0.95)')
-          soft.addColorStop(1, 'rgba(240,248,255,0)')
-          c.fillStyle = soft
-          c.beginPath()
-          c.arc(x, y, flake.size * 1.7, 0, Math.PI * 2)
-        } else {
-          c.fillStyle = '#eef7ff'
-          c.beginPath()
-          c.arc(x, y, flake.size * (1 + lift), 0, Math.PI * 2)
+        if (flake.size > 2.1) {
+          // A near flake is a crystal, turning slowly as it falls and rocking with its sway.
+          const reach = flake.size * (3.1 + lift * 2)
+          const turn = flake.phase + (still ? 0 : seconds * ((flake.phase % 1) - 0.5) * 0.9 + Math.sin(seconds * 0.6 + flake.phase) * 0.35)
+          c.save()
+          c.translate(x, y)
+          c.rotate(turn)
+          c.drawImage(crystals[Math.floor(flake.phase * 10) % 3], -reach, -reach, reach * 2, reach * 2)
+          c.restore()
+          continue
         }
-        c.fill()
+        // Further off, a flake is a soft grain: bright at the heart, fading out with no edge.
+        const reach = flake.size * (2.2 + lift * 2)
+        c.drawImage(soft, x - reach, y - reach, reach * 2, reach * 2)
       }
 
       // ---- snow the gust has lifted
-      c.fillStyle = '#f2f9ff'
       for (let index = spray.length - 1; index >= 0; index--) {
         const bit = spray[index]
         bit.life -= dt
+        bit.age += dt
+        if (bit.to) {
+          // Carried by the wind for a moment, then drawn in a curve to where the snowman is gathering.
+          const pull = smooth((bit.age - 0.15) / 0.5)
+          const dx = bit.to.x - bit.x
+          const dy = bit.to.y - bit.y
+          const far = Math.hypot(dx, dy)
+          if (far < 9 && pull > 0.5) {
+            spray.splice(index, 1)
+            continue
+          }
+          const speed = 380 + Math.min(far, 500) * 1.1
+          const ease = Math.min(dt * (2 + pull * 7), 1) * pull
+          bit.vx += ((dx / (far || 1)) * speed - bit.vx) * ease
+          bit.vy += ((dy / (far || 1)) * speed - bit.vy) * ease
+        } else {
+          bit.vy += 60 * dt
+        }
         if (bit.life <= 0 || bit.x < -20 || bit.x > width + 20) {
           spray.splice(index, 1)
           continue
         }
         bit.x += bit.vx * dt
         bit.y += bit.vy * dt
-        bit.vy += 60 * dt
-        c.globalAlpha = Math.min(bit.life * 1.4, 0.85)
-        c.beginPath()
-        c.arc(bit.x, bit.y, bit.size, 0, Math.PI * 2)
-        c.fill()
+        c.globalAlpha = Math.min(bit.life * 1.4, 0.9) * Math.min(bit.age / 0.08, 1)
+        const reach = bit.size * 2.6
+        c.drawImage(soft, bit.x - reach, bit.y - reach, reach * 2, reach * 2)
       }
 
       // ---- stardust behind the pointer

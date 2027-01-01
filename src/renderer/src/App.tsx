@@ -20,7 +20,7 @@ import { needsSetup, Welcome } from './views/Welcome'
 
 type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'settings'
 
-const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING }
+const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, phones: [] }
 
 export function App() {
   const [state, setState] = useState<AppState>(EMPTY)

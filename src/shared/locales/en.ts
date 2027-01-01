@@ -18,6 +18,11 @@ const text = {
   'home.welcome': 'Welcome',
   'home.empty': 'Your songs will go by here once you have some.',
   'home.find': 'Find a song',
+  'home.phones': 'Phones connected',
+  'home.phone': 'A phone',
+  'home.noPhones': 'No phones yet. Scan the code to join.',
+  'home.boot': 'Remove {name}',
+  'home.booted': '{name} was removed. They stay out until the app is restarted.',
   'nav.songs': 'Songs',
   'nav.galaxy': 'Galaxy',
   'galaxy.empty': 'No stars yet',
@@ -579,6 +584,7 @@ const remote = {
   micOpenSecure: 'Open the secure version',
   micDenied: 'The microphone was not allowed. Allow it for this page in your browser settings and try again.',
   micNone: 'This device has no secure address to use yet. Restart Open Karaoke on the computer.',
+  removed: 'The host removed this phone from the party.',
 }
 
 /** What the song processor reports while it works. The keys are the messages as it sends them. */

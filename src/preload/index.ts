@@ -11,6 +11,7 @@ const api: UtabakoApi = {
     return () => ipcRenderer.off('state', handler)
   },
   getRemote: () => ipcRenderer.invoke('remote:get'),
+  bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),
   openFirewall: () => ipcRenderer.invoke('remote:openFirewall'),
   videoInfo: (url) => ipcRenderer.invoke('video:info', url),

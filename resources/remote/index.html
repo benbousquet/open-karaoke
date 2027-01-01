@@ -66,6 +66,23 @@
       .panes {
         z-index: 1;
       }
+      /* Shown over everything once the host has removed this phone. */
+      .removed {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        place-items: center;
+        padding: 32px;
+        text-align: center;
+        font-size: 1.2rem;
+        font-weight: 600;
+        line-height: 1.4;
+        background: rgba(3, 10, 18, 0.92);
+      }
+      body[data-removed='true'] .removed {
+        display: grid;
+      }
       button,
       input {
         font: inherit;
@@ -1552,6 +1569,7 @@
       <button class="go" type="submit" id="key-go"></button>
     </form>
     <div class="toast" id="toast" data-shown="false" role="status"></div>
+    <div class="removed" id="removed" role="alert"></div>
 
     <script>
       // ---------------------------------------------------------------- words
@@ -1647,6 +1665,7 @@
         const name = $('name-input').value.trim()
         if (!name) return $('name-input').focus()
         localStorage.singer = name
+        send('POST', 'hello', { name }).catch(() => {}) // the computer shows who is connected
         closeSheet()
         renderHome()
         if (pending) { const run = pending; pending = null; run() }
@@ -2414,7 +2433,7 @@
       }
 
       function listen() {
-        const events = new EventSource(api('events'))
+        const events = new EventSource(`${api('events')}?client=${encodeURIComponent(client)}&name=${encodeURIComponent((localStorage.singer || '').trim())}`)
         events.addEventListener('state', (event) => {
           state = JSON.parse(event.data)
           stageHeardAt = performance.now()
@@ -2426,7 +2445,9 @@
           scoreCount = state.scoreCount
           if (state.songCount !== songCount) { songCount = state.songCount; if (screen === 'songs') SCREENS.songs.show() } // a new song finished
         })
-        events.onerror = () => { events.close(); setTimeout(listen, 2000) }
+        // The host removed this phone: say so, and stop asking.
+        events.addEventListener('removed', () => { events.close(); document.body.dataset.removed = 'true'; $('removed').textContent = t('removed') })
+        events.onerror = () => { events.close(); if (document.body.dataset.removed !== 'true') setTimeout(listen, 2000) }
       }
 
       // ---------------------------------------------------------------- the sky
