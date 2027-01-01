@@ -19,6 +19,7 @@ import { GearIcon, MicIcon, StarIcon } from '../icons'
 import { LyricsView, type LyricsHandle } from './LyricsView'
 import { PitchLane, type TrailPoint } from './PitchLane'
 import { QuickSettings } from './QuickSettings'
+import { startHeartbeat } from './heartbeat'
 import { ScoreReport } from './ScoreReport'
 import { StageStars } from './StageStars'
 
@@ -287,7 +288,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   // ---- set-up: audio, microphone, and the per-frame loop
   useEffect(() => {
     let cancelled = false
-    let frame = 0
+    let stopBeat = () => {}
     const context = new AudioContext({ latencyHint: 'interactive' })
     // Play through the speakers chosen in Settings, and move over if that choice changes mid-song.
     const unfollowOutput = followOutput(context)
@@ -323,7 +324,6 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       let last = performance.now()
       let lastHud = 0
       return (now: number) => {
-        frame = requestAnimationFrame(tick)
         const current = player.current
         if (!current) return
         const dt = Math.min((now - last) / 1000, 0.1)
@@ -443,7 +443,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
       loaded.play()
       setPhase('playing')
-      frame = requestAnimationFrame(tick)
+      // Once a frame, or from a timer if the window stops drawing: the singing is scored either way.
+      stopBeat = startHeartbeat(tick)
 
       // Scoring needs the microphone, but singing does not. The music starts
       // straight away and scoring joins in once the microphone is available,
@@ -474,7 +475,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
     return () => {
       cancelled = true
-      cancelAnimationFrame(frame)
+      stopBeat()
       window.removeEventListener('resize', onResize)
       window.removeEventListener(MIC_CHANGED, switchMic)
       player.current?.dispose()
