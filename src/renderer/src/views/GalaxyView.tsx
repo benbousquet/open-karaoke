@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Attempt } from '../App'
 import { CloseIcon, PlusIcon, StarIcon } from '../icons'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from '../starlight'
+import { effects } from '../efficiency'
 
 interface Props {
   state: AppState
@@ -159,7 +160,7 @@ export function GalaxyView({ state, singer, attempt, onSing, onNotice, onSongs }
     const root = frame.current
     if (!element || !root) return
     const c = element.getContext('2d')!
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = effects().still
     let dust = spiralDust(1)
     let dustFor = 0
     let request = 0

@@ -19,7 +19,10 @@ const api: UtabakoApi = {
     return () => ipcRenderer.off('remote', handler)
   },
   useSharedCharts: (on) => ipcRenderer.invoke('charts:use', on),
-  bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
+  bootPhone: (id, block) => ipcRenderer.invoke('phones:boot', id, block),
+  setDoor: (ask, guests) => ipcRenderer.invoke('door:set', ask, guests),
+  answerDoor: (key, letIn) => ipcRenderer.invoke('door:answer', key, letIn),
+  letEveryoneIn: () => ipcRenderer.invoke('door:letAll'),
   setCloud: (on) => ipcRenderer.invoke('cloud:set', on),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),
   openFirewall: () => ipcRenderer.invoke('remote:openFirewall'),
@@ -45,6 +48,7 @@ const api: UtabakoApi = {
   revealCover: (id) => ipcRenderer.invoke('performance:reveal', id),
   exportCover: (wav, name, title) => ipcRenderer.invoke('performance:export', wav, name, title),
   setScoring: (mode) => ipcRenderer.invoke('settings:scoring', mode),
+  setEfficiency: (on, keepVideo) => ipcRenderer.invoke('settings:efficiency', on, keepVideo),
   search: (query) => ipcRenderer.invoke('search', query),
   recommendations: () => ipcRenderer.invoke('recommend'),
   songScores: (songId) => ipcRenderer.invoke('score:get', songId),
@@ -91,7 +95,7 @@ const api: UtabakoApi = {
   },
   answerWatch: (id, reply) => ipcRenderer.send('watch:answer', id, reply),
   onWatchBye: (listener) => {
-    const handler = (_event: IpcRendererEvent, client: string) => listener(client)
+    const handler = (_event: IpcRendererEvent, client: string, removed?: 'blocked' | 'away') => listener(client, removed)
     ipcRenderer.on('watch-bye', handler)
     return () => ipcRenderer.off('watch-bye', handler)
   },

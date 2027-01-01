@@ -9,11 +9,14 @@ import { LOCALES, matchLocale } from '@shared/locales'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { assembleRemote } from '@shared/remotePage'
 import { cleanReadings, isDataOffer } from '@shared/directLink'
+import { WaitingRoom, type Knock, type Standing } from '@shared/waitingRoom'
 import { MAX_REQUEST } from '@shared/relayProtocol'
 import { watchRequest, type WatchRequest } from '@shared/watchParty'
 import { lanAddress } from './network'
 
 const PREFERRED_PORT = 4747
+/** How long a waiting phone may be gone (a reload, a dropped connection) before its request leaves the door. */
+export const GONE_AFTER_MS = 15_000
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
@@ -143,8 +146,19 @@ export class LocalServer {
   private readonly listeners = new Set<ServerResponse>()
   /** Which phone each open connection belongs to, and the name it gave. */
   private readonly phones = new Map<ServerResponse, ConnectedPhone>()
-  /** Phones the host has removed. They stay out until the app is restarted. */
+  /** Phones the host has blocked. They stay out until the app is restarted. */
   private readonly removed = new Set<string>()
+  /**
+   * The waiting room ("Ask before letting phones join"): who has been let in, who is at the door.
+   * It covers phones on the home network and phones coming through the internet link alike,
+   * because both kinds of request arrive here.
+   */
+  private readonly room = new WaitingRoom(() => randomBytes(6).toString('base64url'))
+  /** Whether someone already in may answer the door from their phone. */
+  private guestsAnswer = false
+  /** Phones waiting at the door: their open connections, which are told the answer and nothing else. */
+  private readonly outside = new Map<ServerResponse, { id: string; name: string; relayed: boolean }>()
+  private lapsing: ReturnType<typeof setInterval> | null = null
   /**
    * Requests that came through the internet relay carry this, which only the app knows.
    * A phone that is not on this network is not told this computer's local address.
@@ -199,6 +213,8 @@ export class LocalServer {
   }
 
   stop(): void {
+    if (this.lapsing) clearInterval(this.lapsing)
+    for (const waiting of this.outside.keys()) waiting.end()
     for (const listener of this.listeners) listener.end()
     this.server.close()
     this.secure?.close()
@@ -212,20 +228,119 @@ export class LocalServer {
   }
 
   /**
-   * Remove a phone: it is told, its connections are closed, and it is kept out
-   * until the app is restarted. Songs it already queued stay in the line.
+   * Remove a phone: it is told, and its connections are closed. Songs it already queued stay in the line.
+   *
+   * Blocked, it is kept out until the app is restarted. Not blocked, it is put back outside the
+   * waiting room, where it may ask again; with the waiting room off that would mean nothing
+   * (it would simply come back in), so then a removal is always a block.
    * (A phone is known by an id it keeps itself, so clearing its browser's data
    * would let it back in; this is for a guest fooling around, not a lock.)
    */
-  boot(id: string): void {
-    this.removed.add(id)
+  boot(id: string, block = true): boolean {
+    const blocked = block || !this.room.ask
+    if (blocked) {
+      this.removed.add(id)
+      this.room.block(id)
+    } else {
+      this.room.remove(id)
+    }
     for (const [connection, phone] of this.phones) {
       if (phone.id !== id) continue
-      connection.end('event: removed\ndata: {}\n\n')
+      connection.end(blocked ? 'event: removed\ndata: {}\n\n' : `event: door\ndata: ${JSON.stringify({ standing: 'away' satisfies Standing })}\n\n`)
       this.listeners.delete(connection)
+      this.relayed.delete(connection)
       this.phones.delete(connection)
     }
+    this.tellOutside(id, blocked ? 'blocked' : 'away')
+    this.doorChanged()
+    return blocked
+  }
+
+  // ---- the waiting room
+
+  /** The waiting room's settings, and who is at the door now. */
+  get door(): { ask: boolean; guests: boolean; waiting: Knock[] } {
+    return { ask: this.room.ask, guests: this.guestsAnswer, waiting: this.room.door(Date.now()) }
+  }
+
+  /**
+   * Switch "Ask before letting phones join" and "Guests can let others in".
+   * Switching asking on leaves every phone already connected in.
+   */
+  setDoor(ask: boolean, guests: boolean): void {
+    this.room.setAsk(ask, this.connected.map((phone) => phone.id))
+    this.guestsAnswer = ask && guests
+    if (!ask) {
+      // Nobody has to wait any more: those at the door come straight in.
+      for (const [connection, phone] of [...this.outside]) this.admit(connection, phone)
+    }
+    if (ask && !this.lapsing) {
+      // A request nobody answers lapses: the phone is told, and may ask again.
+      this.lapsing = setInterval(() => {
+        const gone = this.room.lapse(Date.now())
+        for (const id of gone) this.tellOutside(id, 'away')
+        if (gone.length) this.doorChanged()
+      }, 15_000)
+      this.lapsing.unref?.()
+    }
+    this.doorChanged()
+  }
+
+  /** Answer someone at the door. Returns false if that request is no longer there. */
+  answerDoor(key: string, letIn: boolean): boolean {
+    const id = this.room.answer(key, letIn, Date.now())
+    if (!id) return false
+    if (letIn) this.letIn(id)
+    else this.tellOutside(id, 'away')
+    this.doorChanged()
+    return true
+  }
+
+  /** Let in everyone at the door: for the start of a party. */
+  letEveryoneIn(): void {
+    for (const id of this.room.letEveryoneIn(Date.now())) this.letIn(id)
+    this.doorChanged()
+  }
+
+  /** A phone at the door was let in: each of its waiting connections becomes an ordinary one. */
+  private letIn(id: string): void {
+    for (const [connection, phone] of [...this.outside]) if (phone.id === id) this.admit(connection, phone)
+  }
+
+  private admit(connection: ServerResponse, phone: { id: string; name: string; relayed: boolean }): void {
+    this.outside.delete(connection)
+    connection.write(`event: door\ndata: ${JSON.stringify({ standing: 'in' satisfies Standing })}\n\n`)
+    connection.write(`event: state\ndata: ${JSON.stringify(this.phoneState(phone.relayed))}\n\n`)
+    if (phone.relayed) this.relayed.add(connection)
+    this.listeners.add(connection)
+    this.phones.set(connection, { id: phone.id, name: phone.name })
+  }
+
+  /** Tell a phone at the door that it will not be let in (for now, or at all), and close its connections. */
+  private tellOutside(id: string, standing: Standing): void {
+    for (const [connection, phone] of [...this.outside]) {
+      if (phone.id !== id) continue
+      this.outside.delete(connection)
+      connection.end(`event: door\ndata: ${JSON.stringify({ standing })}\n\n`)
+    }
+  }
+
+  /**
+   * A waiting phone's connection closed. If it has not come back in a moment (a reload does),
+   * its request leaves the door, so that requests from phones that are gone do not pile up there.
+   */
+  private leftTheDoor(id: string): void {
+    const timer = setTimeout(() => {
+      for (const phone of this.outside.values()) if (phone.id === id) return
+      if (this.room.leave(id)) this.doorChanged()
+    }, GONE_AFTER_MS)
+    timer.unref?.()
+  }
+
+  /** The door or the list of phones changed: the window is told, and so are phones that may answer the door. */
+  private doorChanged(): void {
     this.hooks.phonesChanged()
+    if (this.guestsAnswer) this.broadcast()
   }
 
   /**
@@ -234,7 +349,8 @@ export class LocalServer {
    * host has removed that phone.
    */
   directMic(client: string, readings: unknown): void {
-    if (!client || this.removed.has(client) || !Array.isArray(readings)) return
+    // A phone that is not in (blocked, put back outside, or never let in) is not heard, by whichever road its readings come.
+    if (!client || this.removed.has(client) || this.room.standing(client, Date.now()) !== 'in' || !Array.isArray(readings)) return
     this.hooks.phoneMic(client, cleanReadings(readings))
   }
 
@@ -260,7 +376,9 @@ export class LocalServer {
     const { queue, nowPlaying, jobs, library, stage, mics, micIds, scoring } = this.hooks.state()
     const secureUrl = this.securePort && !relayed ? `https://${lanAddress()}:${this.securePort}/r/${this.remoteToken}` : null
     const scoreCount = library.reduce((sum, song) => sum + song.plays, 0)
-    return { queue, nowPlaying, jobs, stage, mics, micIds, scoring, secureUrl, songCount: library.length, scoreCount }
+    // Who is at the door, for phones allowed to answer it. (Only phones already let in are ever sent this.)
+    const door = this.guestsAnswer ? this.room.door(Date.now()) : undefined
+    return { queue, nowPlaying, jobs, stage, mics, micIds, scoring, secureUrl, songCount: library.length, scoreCount, ...(door ? { door } : {}) }
   }
 
   /** Push the latest state to every connected phone. */
@@ -319,6 +437,49 @@ export class LocalServer {
         return
       }
       return sendJson(response, 403, { error: 'This phone was removed' })
+    }
+
+    // ---- the waiting room: a phone that has not been let in is told where it stands, and nothing about the party
+    if (this.room.ask) {
+      const now = Date.now()
+      if (route === 'events' && method === 'GET') {
+        const name = phoneName(url.searchParams.get('name'))
+        const viaRelay = request.headers['x-relay'] === this.relayKey
+        // On the home network a phone's address tells one device from another; through the internet
+        // link every phone arrives from the app's own line to the relay, so there is nothing to tell apart.
+        const { standing, added } = this.room.knock(asking, name, now, viaRelay ? null : (request.socket.remoteAddress ?? null))
+        if (standing !== 'in') {
+          response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
+          response.write(`event: door\ndata: ${JSON.stringify({ standing })}\n\n`)
+          // Waiting: the connection stays open until the door is answered. Anything else: that is all there is to say.
+          if (standing !== 'waiting') return void response.end()
+          this.outside.set(response, { id: asking, name, relayed: viaRelay })
+          // However this connection ends, and whether or not it was let in first, nothing is left behind.
+          request.on('close', () => {
+            const wasWaiting = this.outside.delete(response)
+            this.listeners.delete(response)
+            this.relayed.delete(response)
+            if (this.phones.delete(response)) this.hooks.phonesChanged()
+            if (wasWaiting) this.leftTheDoor(asking)
+          })
+          if (added) this.doorChanged()
+          return
+        }
+      } else {
+        const standing = this.room.standing(asking, now)
+        if (standing !== 'in') {
+          // The one thing a waiting phone may say: the name to show at the door.
+          if (route === 'hello' && method === 'POST' && standing === 'waiting') {
+            const name = phoneName((await readJson(request)).name)
+            this.room.rename(asking, name)
+            // Its waiting connections carry the name in with them when the door is opened.
+            for (const phone of this.outside.values()) if (phone.id === asking) phone.name = name
+            this.doorChanged()
+            return sendJson(response, 200, { ok: true })
+          }
+          return sendJson(response, 403, { error: 'Waiting to be let in', door: standing })
+        }
+      }
     }
 
     if (route === 'events' && method === 'GET') {
@@ -403,6 +564,8 @@ export class LocalServer {
       const asked = watchRequest(await readJson(request, MAX_REQUEST))
       if (!asked) return sendJson(response, 400, { error: 'Not a watch request' })
       const { status, body } = await this.hooks.watch(owner, asked)
+      // Removed while the answer was being made: it is not handed over.
+      if (this.removed.has(owner) || this.room.standing(owner, Date.now()) !== 'in') return sendJson(response, 403, { refused: 'removed' })
       return sendJson(response, status, body)
     }
 
@@ -420,6 +583,12 @@ export class LocalServer {
       const { mode } = await readJson(request)
       if (!this.hooks.setScoring(mode)) return sendJson(response, 400, { error: 'Unknown scoring mode' })
       return sendJson(response, 200, { ok: true })
+    }
+
+    // Someone already in answers the door, if the host allows guests to.
+    if (parts[2] === 'door' && parts.length === 5 && (parts[4] === 'in' || parts[4] === 'away') && method === 'POST') {
+      if (!this.guestsAnswer) return sendJson(response, 403, { error: 'Only the host can let phones in' })
+      return this.answerDoor(parts[3].slice(0, 64), parts[4] === 'in') ? sendJson(response, 200, { ok: true }) : sendJson(response, 404, { error: 'Already answered' })
     }
 
     if (route === 'recommended' && method === 'GET') {

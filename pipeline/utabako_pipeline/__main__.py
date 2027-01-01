@@ -274,6 +274,8 @@ def main() -> int:
 
     args = parser.parse_args()
     progress.claim_stdout()
+    if args.run is _process:
+        progress.be_gentle()
     try:
         args.run(args)
         return 0

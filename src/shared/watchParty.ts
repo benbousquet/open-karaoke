@@ -167,8 +167,16 @@ const lines = (sdp: string): string[] => sdp.split(/\r?\n/)
 export function isWatchOffer(sdp: unknown): sdp is string {
   if (typeof sdp !== 'string' || sdp.length > MAX_WATCH_DESCRIPTION || !sdp.startsWith('v=0')) return false
   const all = lines(sdp)
-  if (!all.some((line) => /^m=(audio|video) /.test(line))) return false
-  return all.some((line) => line === 'a=recvonly') && !all.some((line) => line === 'a=sendrecv' || line === 'a=sendonly')
+  if (all.some((line) => line === 'a=sendrecv' || line === 'a=sendonly')) return false
+  // Each picture or sound section has to say so itself: one that says nothing means "both ways".
+  const sections: string[][] = []
+  for (const line of all) {
+    if (line.startsWith('m=')) sections.push([line])
+    else sections.at(-1)?.push(line)
+  }
+  const media = sections.filter(([first]) => /^m=(audio|video) /.test(first ?? ''))
+  if (!media.every((section) => section.includes('a=recvonly') || section.includes('a=inactive'))) return false
+  return media.some((section) => section.includes('a=recvonly'))
 }
 
 /**

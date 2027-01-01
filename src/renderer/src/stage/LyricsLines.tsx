@@ -27,6 +27,8 @@ interface WordRef {
   element: HTMLElement
   start: number
   duration: number
+  /** The share of it last written to the page; -1 before the first. */
+  shown: number
 }
 
 /** Index of the line being sung at `time`, or the next one if between lines. */
@@ -119,6 +121,7 @@ export const LyricsLines = forwardRef<LyricsHandle, { lines: LyricLine[]; labels
       element,
       start: Number(element.dataset.start),
       duration: Number(element.dataset.duration),
+      shown: -1,
     }))
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
@@ -144,7 +147,11 @@ export const LyricsLines = forwardRef<LyricsHandle, { lines: LyricLine[]; labels
         }
         for (const word of words.current) {
           const progress = word.duration > 0 ? (time - word.start) / word.duration : time >= word.start ? 1 : 0
-          word.element.style.setProperty('--sung', String(Math.min(Math.max(progress, 0), 1)))
+          // Most words on screen are wholly sung or not yet begun: only the one being sung has anything new to say.
+          const sung = Math.min(Math.max(progress, 0), 1)
+          if (sung === word.shown) continue
+          word.shown = sung
+          word.element.style.setProperty('--sung', String(sung))
         }
 
         const line = lines[next]

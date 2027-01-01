@@ -1,0 +1,85 @@
+/* ---------------------------------------------------------------- efficiency mode
+
+   For computers that struggle (Settings, off unless chosen). The page's root
+   says `data-efficiency="on"` while it is on, and everything here hangs off
+   that, so none of it can touch the app when the mode is off.
+
+   The most expensive thing the menus did was not any one effect but two
+   together: panels that blur what is behind them, over a sky that changes on
+   every frame, so the blur was worked out again sixty times a second. Here the
+   blur goes, the panels are made a little more solid so they read the same
+   without it, and the light in the sky holds still. It is the same cold night:
+   the same colours in the same places, with less going on.
+
+   What is drawn on canvases (stars, snow, the pitch map, the score) is cut
+   down in their own code: see `effectsFor` in src/shared/efficiency.ts. */
+
+/* ---- no blur behind anything, anywhere */
+:root[data-efficiency='on'] *,
+:root[data-efficiency='on'] *::before,
+:root[data-efficiency='on'] *::after {
+  backdrop-filter: none !important;
+}
+
+/* The glass is made a little more solid, since it can no longer soften what shows through it. */
+:root[data-efficiency='on'] .rail,
+:root[data-efficiency='on'] .panel {
+  background: linear-gradient(180deg, rgba(22, 43, 66, 0.9), rgba(8, 19, 31, 0.93));
+}
+:root[data-efficiency='on'] .dialog,
+:root[data-efficiency='on'] .stage-settings,
+:root[data-efficiency='on'] .welcome {
+  background-color: #0d1c2c;
+}
+:root[data-efficiency='on'] .scrim {
+  background: rgba(2, 8, 14, 0.8);
+}
+/* Over a video or a cover, the pitch map's panel is darkened instead of blurred. */
+:root[data-efficiency='on'] .pitch-panel {
+  background-color: rgba(6, 16, 27, 0.72);
+}
+
+/* ---- the light in the sky: the same clouds and the same aurora, holding still, with soft edges of their own */
+:root[data-efficiency='on'] .app::before,
+:root[data-efficiency='on'] .app::after {
+  animation: none;
+  filter: none;
+  transform: none;
+}
+:root[data-efficiency='on'] .app::before {
+  opacity: 0.4;
+}
+:root[data-efficiency='on'] .app::after {
+  transform: skewY(-5deg);
+  opacity: 0.85;
+}
+
+/* ---- decoration that loops for ever (things that say "working" keep moving: spinners, the dots, the recording light) */
+:root[data-efficiency='on'] .brand-mark,
+:root[data-efficiency='on'] .brand-mark svg,
+:root[data-efficiency='on'] button.big.primary::after,
+:root[data-efficiency='on'] .bar-fill,
+:root[data-efficiency='on'] .report.revealed .score-digits,
+:root[data-efficiency='on'] .report.revealed .face {
+  animation: none;
+}
+
+/* ---- lyrics: a line arrives and leaves with a plain fade, not a blur that has to be worked out on every frame */
+:root[data-efficiency='on'] .lyric-line {
+  animation: efficiency-fade 180ms ease-out both;
+}
+:root[data-efficiency='on'] .lyric-line.leaving {
+  animation: efficiency-fade 160ms ease-out reverse both;
+}
+@keyframes efficiency-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- the Home page: a song or a page of scores is simply there */
+:root[data-efficiency='on'] .home-slide,
+:root[data-efficiency='on'] .home-scores ol,
+:root[data-efficiency='on'] .home-scores li {
+  animation: none;
+}

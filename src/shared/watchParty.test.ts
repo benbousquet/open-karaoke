@@ -55,6 +55,13 @@ describe('an offer to watch', () => {
   it('is refused when it would send, asks for nothing, is too long, or is not a description', () => {
     expect(isWatchOffer(offer().replace('a=recvonly', 'a=sendrecv'))).toBe(false)
     expect(isWatchOffer(offer('a=sendonly'))).toBe(false)
+    // A section that says nothing about direction means "both ways", whatever the other sections say.
+    expect(isWatchOffer(offer('m=video 9 UDP/TLS/RTP/SAVPF 97', 'a=rtpmap:97 VP8/90000'))).toBe(false)
+    expect(isWatchOffer(['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 111', 'a=recvonly', 'm=video 9 UDP/TLS/RTP/SAVPF 96', ''].join('\r\n'))).toBe(false)
+    expect(isWatchOffer(['v=0', 'a=recvonly', 'm=audio 9 UDP/TLS/RTP/SAVPF 111', ''].join('\r\n'))).toBe(false)
+    // Asking for nothing at all is not an offer to watch; a section switched off beside one that asks is fine.
+    expect(isWatchOffer(['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 111', 'a=inactive', ''].join('\r\n'))).toBe(false)
+    expect(isWatchOffer(offer('m=video 9 UDP/TLS/RTP/SAVPF 97', 'a=inactive'))).toBe(true)
     expect(isWatchOffer(['v=0', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'a=recvonly', ''].join('\r\n'))).toBe(false)
     expect(isWatchOffer(offer('a=x:' + 'y'.repeat(MAX_WATCH_DESCRIPTION)))).toBe(false)
     expect(isWatchOffer('hello')).toBe(false)

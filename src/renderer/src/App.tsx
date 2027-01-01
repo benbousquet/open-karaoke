@@ -1,9 +1,10 @@
 import { DEFAULT_SCORING } from '@shared/scoring'
 import { t } from '@shared/i18n'
 import { useLanguage } from './useLanguage'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
+import { efficiencyChoice, efficiencyOffered, noteEfficiencyOffered, setEfficiency, useEffects } from './efficiency'
 import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, PracticeIcon, WaveIcon } from './icons'
 import { RailVersion } from './RailVersion'
 import { Sky } from './Sky'
@@ -15,6 +16,7 @@ import { HistoryView } from './views/HistoryView'
 import { HomeView } from './views/HomeView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
+import { DoorCard } from './views/DoorCard'
 import { PracticeView } from './views/PracticeView'
 import { PracticeRoom } from './practice/PracticeRoom'
 import { QueuePanel } from './views/QueuePanel'
@@ -25,7 +27,7 @@ import { needsSetup, Welcome } from './views/Welcome'
 
 type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'practice' | 'history' | 'settings'
 
-const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, cloud: true, sharedCharts: false, phones: [] }
+const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, cloud: true, sharedCharts: false, efficiency: efficiencyChoice(), phones: [] }
 
 export function App() {
   const [state, setState] = useState<AppState>(EMPTY)
@@ -55,6 +57,20 @@ export function App() {
   }, [])
 
   useEffect(() => localStorage.setItem('singer', singer), [singer])
+
+  // Efficiency mode: every screen asks `effects()` what to draw, and the styles read it off the page.
+  // (`?.`-style care: a main process from before the mode existed sends no such field, which reads as off.)
+  useLayoutEffect(() => {
+    if (state !== EMPTY) setEfficiency(state.efficiency)
+  }, [state])
+  const look = useEffects()
+  // A song that the computer could not keep up with: once it is over, the mode is offered. Once, ever.
+  const [offer, setOffer] = useState(false)
+  const struggled = useCallback(() => {
+    if (efficiencyChoice().on || efficiencyOffered()) return
+    noteEfficiencyOffered()
+    setOffer(true)
+  }, [])
 
   // A newer version on its way in: the rail says so while it downloads.
   // (`?.` because a window left open across an update may have an older bridge without these.)
@@ -138,7 +154,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Sky plain={view === 'galaxy'} japanese={language === 'ja'} />
+      <Sky plain={view === 'galaxy'} japanese={language === 'ja'} look={look.sky} />
       <nav className="rail">
         {/* The mascot with the name; where the sidebar is too narrow for the name to be read, the mascot alone. */}
         <div className="brand">
@@ -283,13 +299,15 @@ export function App() {
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>
-          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} sharedCharts={state.sharedCharts === true} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
+          <SettingsView door={state.door} scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} sharedCharts={state.sharedCharts === true} efficiency={state.efficiency ?? { on: false }} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
         </div>
       </main>
 
       <QueuePanel state={state} singer={singer} onSinger={setSinger} readyCount={readyCount} onStart={startNext} onMicSetup={() => setMicSetup(true)} />
 
       {micSetup && <MicSetup onClose={() => setMicSetup(false)} />}
+      {/* Someone asking to join (the waiting room): over everything, the singing screen included. */}
+      <DoorCard door={state.door} />
       {editing && !song && <EditorView songId={editing} attempt={attempt} onNotice={setNotice} onClose={closeEditor} />}
       {welcome && (
         <Welcome
@@ -308,6 +326,30 @@ export function App() {
             if (finished) setTimeout(() => document.querySelector<HTMLInputElement>('.view:not([hidden]) input[type="search"]')?.focus(), 60)
           }}
         />
+      )}
+
+      {/* Offered, never taken: the mode is only ever switched on by someone pressing the button. */}
+      {offer && !song && (
+        <div className="scrim" onClick={() => setOffer(false)}>
+          <div className="dialog" role="alertdialog" aria-label={t('efficiency.offerTitle')} onClick={(event) => event.stopPropagation()}>
+            <h2>{t('efficiency.offerTitle')}</h2>
+            <p className="dialog-text">{t('efficiency.offer')}</p>
+            <div className="dialog-actions">
+              <button className="ghost" onClick={() => setOffer(false)}>
+                {t('efficiency.offerNo')}
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setOffer(false)
+                  void window.utabako.setEfficiency?.(true)
+                }}
+              >
+                {t('efficiency.offerYes')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {notice && (
@@ -331,6 +373,7 @@ export function App() {
           mode={state.scoring ?? DEFAULT_SCORING}
           onNext={startNext}
           onClose={closeStage}
+          onStruggling={struggled}
         />
       )}
 

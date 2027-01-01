@@ -361,6 +361,19 @@ switched on, it has not been tried on many phones yet, and it only helps when
 the phone is on the same network as the computer. The rules it keeps are in
 `src/shared/directLink.ts`.
 
+**Asking before a phone joins.** In Settings, "Ask before letting phones join"
+(off by default) turns scanning the code into a request. The phone shows
+"Waiting to be let in" and is told nothing about the party; the computer shows
+who is asking in a small card over whatever is on screen, with **Let in** and
+**Turn away**, and **Let everyone in** when several are waiting. With "Guests
+can let others in" switched on too, anyone already in can answer from their
+phone. A phone that has been let in stays in for the rest of the party (until
+the app is closed); the host can put one back outside, where it may ask again,
+or block it. A request nobody answers lapses after three minutes, and a phone
+that asks three times in ten minutes has to wait. It works the same over the
+home network and through the internet link, because both end up at the
+computer's own server, which keeps the list (`src/shared/waitingRoom.ts`).
+
 ### Watch party
 
 Friends in other homes can watch. Under the code for phones, **Watch party**
@@ -444,6 +457,26 @@ at the top of `src/shared/autoDelay.ts`.
 
 Use headphones or keep the speakers away from the microphone: the pitch
 detector hears whatever the microphone hears.
+
+### Efficiency mode
+
+For a computer that struggles, **Settings → Efficiency mode** (off unless you
+choose it). With it on:
+
+- **Songs are not prepared while someone is singing.** A song being made
+  pauses when singing starts and carries on from where it was afterwards;
+  songs added meanwhile wait in line. The Songs page, the queue and the phone
+  remote say "waiting for the singing to finish".
+- **Most of the decoration is switched off.** The sky keeps a third of its
+  stars and a quarter of its snow and is drawn ten times a second; nothing
+  blurs what is behind it; the pitch map loses its glows and sparks; the score
+  at the end is flat digits over a still sky. A song's cover stands in for its
+  video, unless you choose to keep the video.
+
+Everything still works, and it is still the same winter night. If a song
+stutters badly the app offers the mode afterwards, once; it never switches it
+on by itself. What the mode changes is written down in one place,
+`src/shared/efficiency.ts`.
 
 ### Covers and history
 

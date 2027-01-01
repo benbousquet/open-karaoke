@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from '../starlight'
+import { effects } from '../efficiency'
 
 interface Star {
   x: number
@@ -33,7 +34,7 @@ export function StageStars({ energy }: { energy: RefObject<number> }) {
   useEffect(() => {
     const element = canvas.current!
     const c = element.getContext('2d')!
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = effects().still
     const random = seeded(2024)
     const stars: Star[] = Array.from({ length: 170 }, () => ({
       x: random(),

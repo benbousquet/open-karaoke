@@ -52,6 +52,15 @@ const TRAIL_GAP_SECONDS = 0.12
 const TRAIL_JUMP_ROWS = 2.5
 /** How long a technique badge takes to pop in. */
 const POP_MS = 460
+/** How much decoration the map is drawn with (efficiency mode leaves the glows and sparks out: see `effectsFor`). */
+export interface LaneLook {
+  glow: boolean
+  sparks: boolean
+  /** The most canvas pixels per screen pixel. */
+  pixelRatio: number
+}
+const FULL_LOOK: LaneLook = { glow: true, sparks: true, pixelRatio: Infinity }
+
 const GLYPHS = Object.fromEntries(Object.entries(TECHNIQUE_ART).map(([kind, art]) => [kind, new Path2D(art.path)])) as Record<string, Path2D>
 
 /**
@@ -84,6 +93,7 @@ export class PitchLane {
     private readonly canvas: HTMLCanvasElement,
     private readonly melody: Melody,
     lines: { start: number }[] = [],
+    private readonly look: LaneLook = FULL_LOOK,
   ) {
     this.context = canvas.getContext('2d')!
     this.pages = buildPages(melody.notes, lines)
@@ -96,7 +106,7 @@ export class PitchLane {
   }
 
   resize(): void {
-    const ratio = window.devicePixelRatio || 1
+    const ratio = Math.min(window.devicePixelRatio || 1, this.look.pixelRatio)
     this.width = this.canvas.clientWidth
     this.height = this.canvas.clientHeight
     this.canvas.width = Math.round(this.width * ratio)
@@ -217,7 +227,7 @@ export class PitchLane {
       c.stroke()
       c.globalAlpha = 1
 
-      if (pop < 1) {
+      if (pop < 1 && this.look.sparks) {
         // Rays and a ring flying outward.
         c.save()
         c.translate(x, y)
@@ -247,7 +257,7 @@ export class PitchLane {
       c.scale(scale, scale)
       // The medal: a coloured disc lit from above, with a pale rim and a soft glow.
       c.shadowColor = art.color
-      c.shadowBlur = pop < 1 ? 22 : 10
+      c.shadowBlur = this.look.glow ? (pop < 1 ? 22 : 10) : 0
       const face = c.createLinearGradient(0, -RADIUS, 0, RADIUS)
       face.addColorStop(0, '#ffffff')
       face.addColorStop(0.28, art.color)
@@ -413,7 +423,7 @@ export class PitchLane {
         c.strokeStyle = '#fff'
         c.lineWidth = 2
         c.shadowColor = 'rgba(179, 214, 251, 0.9)'
-        c.shadowBlur = 12
+        c.shadowBlur = this.look.glow ? 12 : 0
         c.beginPath()
         c.roundRect(left - 1, top - 1, length + 2, barHeight + 2, 5)
         c.stroke()
@@ -473,7 +483,7 @@ export class PitchLane {
       const y = this.y(magnetise(sungNow, this.targetNear(now, page), keeper.mode))
       c.fillStyle = voice === 0 ? '#fff' : VOICE_COLORS[voice % VOICE_COLORS.length]
       c.shadowColor = VOICE_COLORS[voice % VOICE_COLORS.length]
-      c.shadowBlur = 16
+      c.shadowBlur = this.look.glow ? 16 : 0
       c.beginPath()
       c.moveTo(cursorX - 13, y - 7)
       c.lineTo(cursorX, y)
@@ -497,7 +507,7 @@ export class PitchLane {
       }
 
       const last = trail[trail.length - 1]
-      if (voice === 0 && earning && !extra.marks && last && last.credit >= 0.5 && this.sparks.length < 90 && Math.random() < 0.55) {
+      if (this.look.sparks && voice === 0 && earning && !extra.marks && last && last.credit >= 0.5 && this.sparks.length < 90 && Math.random() < 0.55) {
         this.sparks.push({
           x: cursorX,
           y: earning.y,

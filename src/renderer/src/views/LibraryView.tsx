@@ -58,7 +58,7 @@ function JobRow({ job }: { job: Job }) {
             <div className="bar">
               <div className="bar-fill" style={{ transform: `scaleX(${pct / 100})` }} />
             </div>
-            <div className="song-meta">{job.status === 'waiting' ? t('job.waiting') : `${progressText(job.progress?.message) ?? t('job.starting')} ${pct}%`}</div>
+            <div className="song-meta">{job.held ? t('job.held') : job.status === 'waiting' ? t('job.waiting') : `${progressText(job.progress?.message) ?? t('job.starting')} ${pct}%`}</div>
           </>
         )}
       </div>

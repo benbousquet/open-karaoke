@@ -2,6 +2,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { MAX_DESCRIPTION } from '@shared/directLink'
 import { cleanIceServers, DEFAULT_ICE_SERVERS, MAX_WATCH_DESCRIPTION, REFUSAL_STATUS, REFUSALS, watchLink, type IceServer, type Refusal, type WatchInfo, type WatchReply, type WatchRequest } from '@shared/watchParty'
+import { mayProcess } from '@shared/efficiency'
 import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
@@ -20,6 +21,7 @@ import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { FFMPEG, isKeyedName, KeyShifter, keyedName } from './keyshift'
 import { isTempoPercent } from '@shared/tempo'
 import { Genres } from './genres'
+import { HoldLease } from './hold'
 import { Library } from './library'
 import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
@@ -110,14 +112,17 @@ try {
 }
 /** Choices that apply to the whole room, kept between runs. */
 const settingsFile = path.join(app.getPath('userData'), 'settings.json')
-const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; cloud: boolean; sharedCharts: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', cloud: true, sharedCharts: false }
+const settings: { scoring: ScoringChoice; remoteVia: RemoteVia; cloud: boolean; sharedCharts: boolean; efficiency: boolean; keepVideo: boolean } = { scoring: DEFAULT_SCORING, remoteVia: 'local', cloud: true, sharedCharts: false, efficiency: false, keepVideo: false }
 try {
-  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; cloud?: unknown; sharedCharts?: unknown }
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown; cloud?: unknown; sharedCharts?: unknown; efficiency?: unknown; keepVideo?: unknown }
   settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
   settings.remoteVia = saved.remoteVia === 'internet' ? 'internet' : 'local'
   settings.cloud = readCloudSetting(saved.cloud)
   setCloudAllowed(settings.cloud)
   settings.sharedCharts = saved.sharedCharts === true
+  // Efficiency mode is only ever on because someone chose it.
+  settings.efficiency = saved.efficiency === true
+  settings.keepVideo = saved.keepVideo === true
 } catch {
   // first run: the relaxed game
 }
@@ -127,6 +132,16 @@ function setScoring(mode: unknown): boolean {
   settings.scoring = known
   void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
   publish()
+  return true
+}
+
+/** Switch efficiency mode on or off, or choose whether it keeps the video behind the lyrics. */
+function setEfficiency(on: unknown, keepVideo?: unknown): boolean {
+  if (typeof on !== 'boolean') return false
+  settings.efficiency = on
+  if (typeof keepVideo === 'boolean') settings.keepVideo = keepVideo
+  void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+  if (!holdProcessing()) publish()
   return true
 }
 
@@ -202,7 +217,24 @@ const jobs = new JobRunner(
     // A chart someone has already tuned for this video replaces what was just worked out.
     if (features.sharedCharts && settings.sharedCharts && cloudAllowed()) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
   },
+  // In efficiency mode the processor also runs at low priority, so that whatever else the computer is doing comes first.
+  () => ({ UTABAKO_HOLD_FILE: processingHold.file, ...(settings.efficiency ? { UTABAKO_GENTLE: '1' } : {}) }),
 )
+/** Pauses the song being made while a song is sung in efficiency mode. */
+const processingHold = new HoldLease(path.join(app.getPath('userData'), 'processing-hold'))
+
+/**
+ * Hold the song processor back, or let it go, to match what is happening now
+ * (see `mayProcess`). Returns true if that changed anything, in which case the
+ * window and the phones have been told.
+ */
+function holdProcessing(): boolean {
+  const held = !mayProcess(settings.efficiency, stageStatus.phase)
+  if (held === jobs.held) return false
+  processingHold.set(held)
+  jobs.setHeld(held) // tells everyone: the songs being prepared now say they are waiting
+  return true
+}
 
 /** Offers of a direct link that the window has yet to answer. */
 const directOffers = new Map<string, (answer: string | null) => void>()
@@ -269,10 +301,11 @@ function endWatchParty(): void {
   watchKey = null
   for (const reply of watchOffers.values()) reply({ refused: 'over' })
   watchOffers.clear()
+  // A watch link also holds the remote's code, and the relay takes a new code whenever its line closes. So the
+  // line is closed here even where phones use the internet link: the party's link then opens neither the picture
+  // nor the remote. (Those phones scan the new code to come back.)
+  relay.stop()
   syncRelay()
-  // A watch link also holds the remote's code. The relay takes a new code whenever its line closes, so where
-  // the line was open only for the party, a link from it opens neither the picture nor the remote at the next one.
-  // (Where phones use the internet link the code is theirs too, and lasts until that link is switched off or the app closes.)
   window?.webContents.send('watch', watchInfo())
 }
 
@@ -337,6 +370,19 @@ const server = new LocalServer({
   },
 })
 
+/**
+ * The waiting room's two switches, kept between runs: whether phones have to ask to join,
+ * and whether guests already in may answer. Who has been let in is not kept: each run of
+ * the app is a new party.
+ */
+const doorFile = path.join(app.getPath('userData'), 'door.json')
+try {
+  const saved = JSON.parse(readFileSync(doorFile, 'utf8')) as { ask?: unknown; guests?: unknown }
+  server.setDoor(saved.ask === true, saved.guests === true)
+} catch {
+  // never set: phones join without asking
+}
+
 // The line to the internet relay, for phones that are not on this network. Off unless chosen.
 const relay = new Relay(
   () => ({ origin: `http://127.0.0.1:${server.port}`, token: server.remoteToken, key: server.relayKey }),
@@ -370,6 +416,7 @@ function describe(entry: QueueEntry): QueueItem {
     thumbnail: manifest?.files.cover ? server.coverUrl(entry.songId) : entry.thumbnail,
     status: manifest ? 'ready' : job?.status === 'failed' || !job ? 'failed' : 'processing',
     progress: manifest ? null : (job?.progress ?? null),
+    ...(!manifest && job && job.status !== 'failed' && jobs.held ? { held: true } : {}),
     error: manifest ? null : (job?.error ?? (job ? null : 'This song is no longer available.')),
   }
 }
@@ -387,10 +434,12 @@ function snapshot(): AppState {
     })),
     jobs: jobs.list(),
     stage: stageStatus,
+    door: server.door,
     ...micState,
     scoring: settings.scoring,
     cloud: settings.cloud,
     sharedCharts: features.sharedCharts && settings.sharedCharts,
+    efficiency: { on: settings.efficiency, keepVideo: settings.keepVideo },
     phones: server.connected,
   }
 }
@@ -567,6 +616,20 @@ function registerIpc(): void {
     answer?.(typeof sdp === 'string' && sdp.length <= MAX_DESCRIPTION ? sdp : null)
   })
   ipcMain.on('direct:mic', (_event, client: string, readings: unknown) => server.directMic(String(client).slice(0, 64), readings))
+  // Remove a phone. Blocked, it stays out until the app is restarted; otherwise it may ask to come back in.
+  ipcMain.handle('phones:boot', (_event, id: string, block?: boolean) => {
+    const client = String(id).slice(0, 64)
+    const blocked = server.boot(client, block !== false)
+    // A phone that was removed stops watching too: the picture goes straight to it, not through the server.
+    window?.webContents.send('watch-bye', client, blocked ? 'blocked' : 'away')
+  })
+  // The waiting room: whether phones have to ask, who may answer, and the answers themselves.
+  ipcMain.handle('door:set', (_event, ask: boolean, guests: boolean) => {
+    server.setDoor(ask === true, guests === true)
+    void fs.writeFile(doorFile, JSON.stringify({ ask: ask === true, guests: ask === true && guests === true })).catch(() => undefined)
+  })
+  ipcMain.handle('door:answer', (_event, key: string, letIn: boolean) => server.answerDoor(String(key).slice(0, 64), letIn === true))
+  ipcMain.handle('door:letAll', () => server.letEveryoneIn())
 
   // The watch party (see src/shared/watchParty.ts). Off until the host starts one, and never with the cloud switched off.
   ipcMain.handle('watch:get', () => watchInfo())
@@ -589,7 +652,6 @@ function registerIpc(): void {
     if (typeof sdp === 'string' && sdp.length <= MAX_WATCH_DESCRIPTION) answer?.({ sdp })
     else answer?.({ refused: REFUSALS.find((why) => why === refused) ?? 'busy' })
   })
-  ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
   ipcMain.handle('charts:use', (_event, on: boolean) => {
@@ -683,6 +745,7 @@ function registerIpc(): void {
     return result.standing
   })
   ipcMain.handle('settings:scoring', (_event, mode: ScoringChoice) => setScoring(mode))
+  ipcMain.handle('settings:efficiency', (_event, on: boolean, keepVideo?: boolean) => setEfficiency(on, keepVideo))
   ipcMain.handle('search', (_event, query: string) => {
     const text = String(query ?? '').trim().slice(0, 120)
     return text.length < 2 ? [] : search(text)
@@ -698,7 +761,8 @@ function registerIpc(): void {
   // The singing screen reports what it is doing; phones show controls to match.
   ipcMain.on('stage:status', (_event, status: StageStatus) => {
     stageStatus = status
-    server.broadcast()
+    // Efficiency mode: songs are not processed while one is being sung.
+    if (!holdProcessing()) server.broadcast()
   })
 
   ipcMain.on('mic:devices', (_event, mics: MicDevice[], micIds: string[]) => {
@@ -741,6 +805,8 @@ async function addMissingFurigana(): Promise<void> {
     const manifest = library.get(song.id)
     const file = library.fileOf(song.id)
     if (!manifest || !file || manifest.language !== 'ja' || manifest.hasFurigana !== undefined) continue
+    // Not while a song is being sung in efficiency mode: this can wait.
+    while (jobs.held) await new Promise((resolve) => setTimeout(resolve, 3000))
     try {
       await pipeline.run(['furigana', '--song', file], () => undefined).done
       await library.register(file)
@@ -884,6 +950,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   relay.stop()
+  processingHold.set(false)
   jobs.stopAll()
   server.stop()
 })

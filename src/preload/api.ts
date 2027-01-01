@@ -16,8 +16,17 @@ export interface UtabakoApi {
   getRemote(): Promise<RemoteInfo>
   /** Switch looking for shared charts on or off. */
   useSharedCharts(on: boolean): Promise<void>
-  /** Remove a phone from the remote until the app is restarted. */
-  bootPhone(id: string): Promise<void>
+  /**
+   * Remove a phone from the remote. Blocked (the default), it stays out until the app is restarted;
+   * with `block` false and the waiting room on, it is put back outside and may ask again.
+   */
+  bootPhone(id: string, block?: boolean): Promise<void>
+  /** The waiting room's switches: whether phones have to ask to join, and whether guests already in may answer. */
+  setDoor(ask: boolean, guests: boolean): Promise<void>
+  /** Let in, or turn away, someone at the door. Resolves false if that request was already answered or lapsed. */
+  answerDoor(key: string, letIn: boolean): Promise<boolean>
+  /** Let in everyone at the door. */
+  letEveryoneIn(): Promise<void>
   /** Choose whether phones connect over the home network or through the internet relay. */
   setRemoteVia(via: RemoteVia): Promise<RemoteInfo>
   /** Called when the remote's address or the relay's state changes. */
@@ -70,6 +79,8 @@ export interface UtabakoApi {
   exportCover(wav: ArrayBuffer, name: string, title: string): Promise<CoverSaved>
   /** Choose easy or hard scoring for everyone, or none. */
   setScoring(mode: ScoringChoice): Promise<boolean>
+  /** Switch efficiency mode on or off; `keepVideo` (left out: unchanged) says whether it still shows a song's video. */
+  setEfficiency(on: boolean, keepVideo?: boolean): Promise<boolean>
   /** Look for new songs on YouTube. Takes a few seconds. */
   search(query: string): Promise<SearchResult[]>
   /** New songs by artists sung lately or already in the library. */
@@ -112,7 +123,7 @@ export interface UtabakoApi {
   onWatchOffer(listener: (id: string, client: string, name: string, sdp: string) => void): () => void
   answerWatch(id: string, reply: WatchReply): void
   /** Calls back when a viewer's page says it is leaving. Returns an unsubscribe. */
-  onWatchBye(listener: (client: string) => void): () => void
+  onWatchBye(listener: (client: string, removed?: 'blocked' | 'away') => void): () => void
   /** Calls back when someone presses a button on a phone remote. Returns an unsubscribe. */
   onRemoteCommand(listener: (command: RemoteCommand) => void): () => void
   /** Open a song for editing by hand: all its notes, and its lines as they are sung. */
