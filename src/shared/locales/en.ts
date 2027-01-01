@@ -590,6 +590,10 @@ const remote = {
   micOpenSecure: 'Open the secure version',
   micDenied: 'The microphone was not allowed. Allow it for this page in your browser settings and try again.',
   micNone: 'This device has no secure address to use yet. Restart Open Karaoke on the computer.',
+  micDirect: 'Send straight to the computer over Wi-Fi (experimental)',
+  micDirectOn: 'Connected straight to the computer.',
+  micDirectTrying: 'Looking for the computer on this Wi-Fi…',
+  micDirectOff: 'No direct connection was made, so your singing goes through the internet link as before.',
   removed: 'The host removed this phone from the party.',
 }
 

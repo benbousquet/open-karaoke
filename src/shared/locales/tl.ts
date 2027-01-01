@@ -587,6 +587,10 @@ export const tl: Locale = {
     micOpenSecure: 'Buksan ang secure na bersyon',
     micDenied: 'Hindi pinayagan ang mic. Payagan ito para sa page na ito sa settings ng browser mo at subukan ulit.',
     micNone: 'Wala pang secure na address na magagamit ang device na ito. I-restart ang Open Karaoke sa computer.',
+    micDirect: 'Ipadala nang direkta sa computer sa Wi-Fi (pang-eksperimento)',
+    micDirectOn: 'Direktang nakakonekta sa computer.',
+    micDirectTrying: 'Hinahanap ang computer sa Wi-Fi na ito…',
+    micDirectOff: 'Walang direktang koneksyon, kaya dadaan pa rin sa internet link ang pagkanta mo.',
     removed: 'Inalis ng host ang phone na ito sa party.',
   },
   progress: {

@@ -7,6 +7,8 @@ import { KeySheet } from './components/KeySheet'
 import { NameSheet } from './components/NameSheet'
 import { Side } from './components/Side'
 import { createSend, EMPTY_STATE, errorText, eventsPath, type Answers, type PhoneState } from './lib/api'
+import { CODE } from '@shared/relayProtocol'
+import { DirectLink } from './lib/directLink'
 import { keepFor } from './lib/keep'
 import { PhoneMic } from './lib/phoneMic'
 import { moveItem } from './lib/queue'
@@ -67,7 +69,21 @@ export function App({ setup }: { setup: Setup }) {
   const [removed, setRemoved] = useState(false)
   const send = useMemo(() => createSend(token, client, () => latestWords.current('error')), [token, client])
   const recommended = useMemo(() => keepFor(KEEP_RECOMMENDED, () => send<Answers['recommended']>('GET', 'recommended').then((data) => data.rows || [])), [send])
-  const mic = useMemo(() => new PhoneMic((readings) => void send('POST', 'mic', { readings }).catch(() => undefined)), [send])
+  // Experimental: when the page came through the internet link (its address then holds a party's code, not the
+  // computer's own token), microphone readings can go straight to the computer over the Wi-Fi instead.
+  const direct = useMemo(
+    () =>
+      CODE.test(token) && DirectLink.possible
+        ? new DirectLink((offer) =>
+            send<Answers['direct']>('POST', 'direct', { sdp: offer })
+              .then((answer) => answer.sdp ?? null)
+              .catch(() => null),
+          )
+        : null,
+    [send, token],
+  )
+  // Readings go down the direct link when there is one, and the usual way otherwise.
+  const mic = useMemo(() => new PhoneMic((readings) => void (direct?.send(readings) || send('POST', 'mic', { readings }).catch(() => undefined))), [send, direct])
 
   // ---- which screen is open
   const wide = useMedia('(min-width: 700px)')
@@ -123,6 +139,7 @@ export function App({ setup }: { setup: Setup }) {
         over = true
         source.close()
         void mic.stop() // a removed phone stops listening, too
+        direct?.close()
         setRemoved(true)
       })
       source.onerror = () => {
@@ -136,8 +153,9 @@ export function App({ setup }: { setup: Setup }) {
       clearTimeout(retry)
       events?.close()
       void mic.stop()
+      direct?.close()
     }
-  }, [token, client, mic])
+  }, [token, client, mic, direct])
 
   // ---- your name
   const [singer, setSinger] = useState(savedSinger)
@@ -228,7 +246,7 @@ export function App({ setup }: { setup: Setup }) {
     else delete flags.removed
   }, [slid, nameOpen, keyOpen, removed])
 
-  const remote: Remote = { t, language, languages, setLanguage, state, heardAt, send, mine, picks, mic, toast, control, add: (...args) => void add(...args), askKey, moveTo }
+  const remote: Remote = { t, language, languages, setLanguage, state, heardAt, send, mine, picks, mic, direct, toast, control, add: (...args) => void add(...args), askKey, moveTo }
 
   return (
     <RemoteContext.Provider value={remote}>

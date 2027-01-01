@@ -587,6 +587,10 @@ export const ja: Locale = {
     micOpenSecure: '安全版を開く',
     micDenied: 'マイクが許可されませんでした。ブラウザの設定でこのページのマイクを許可して、もう一度お試しください。',
     micNone: '安全なアドレスがまだありません。パソコンの Open Karaoke を再起動してください。',
+    micDirect: 'Wi-Fiでパソコンに直接送る（試験的）',
+    micDirectOn: 'パソコンに直接つながっています。',
+    micDirectTrying: 'このWi-Fiでパソコンを探しています…',
+    micDirectOff: '直接はつながらなかったので、これまでどおりインターネット経由で送ります。',
     removed: 'ホストがこのスマホをパーティーから外しました。',
   },
   progress: {

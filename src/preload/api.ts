@@ -62,6 +62,14 @@ export interface UtabakoApi {
   reportStage(status: StageStatus): void
   /** Calls back with pitch readings while a phone is being used as the microphone. Returns an unsubscribe. */
   onPhoneMic(listener: (client: string, readings: PhoneMicReading[]) => void): () => void
+  /**
+   * Experimental direct link (see src/shared/directLink.ts). Calls back when a
+   * phone offers one: answer with `answerDirect`, passing null if none can be made.
+   */
+  onDirectOffer(listener: (id: string, client: string, sdp: string) => void): () => void
+  answerDirect(id: string, sdp: string | null): void
+  /** Pass on microphone readings that arrived over a phone's direct link. */
+  directMic(client: string, readings: PhoneMicReading[]): void
   /** Calls back when someone presses a button on a phone remote. Returns an unsubscribe. */
   onRemoteCommand(listener: (command: RemoteCommand) => void): () => void
   /** Open a song for editing by hand: all its notes, and its lines as they are sung. */

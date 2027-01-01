@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { MAX_DESCRIPTION } from '@shared/directLink'
 import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
@@ -175,6 +176,9 @@ const jobs = new JobRunner(
   },
 )
 
+/** Offers of a direct link that the window has yet to answer. */
+const directOffers = new Map<string, (answer: string | null) => void>()
+
 const server = new LocalServer({
   remotePage: bundled('resources', 'remote', 'index.html'),
   state: () => snapshot(),
@@ -206,6 +210,15 @@ const server = new LocalServer({
   control: (command) => window?.webContents.send('remote-command', command),
   selectMics: (deviceIds) => window?.webContents.send('mic-select', deviceIds),
   phoneMic: (client, readings) => window?.webContents.send('phone-mic', client, readings),
+  // Only the window can hold a direct link (it is the part of the app with WebRTC), so the offer is passed to it.
+  directOffer: (client, sdp) =>
+    new Promise((resolve) => {
+      if (!window) return resolve(null)
+      const id = randomUUID()
+      directOffers.set(id, resolve)
+      setTimeout(() => directOffers.delete(id) && resolve(null), 8000)
+      window.webContents.send('direct-offer', id, client, sdp)
+    }),
   mediaFile: (songId, name) => {
     const manifest = library.get(songId)
     // A song's own files, or a copy of its audio rendered in another key.
@@ -344,6 +357,13 @@ function registerIpc(): void {
     const url = server.remoteUrl
     return { url, others: otherAddresses().map((address) => url.replace(lanAddress(), address)), firewall: await firewallState() }
   })
+  // Experimental direct link: the window's answer to a phone's offer, and the readings that then arrive over it.
+  ipcMain.on('direct:answer', (_event, id: string, sdp: string | null) => {
+    const answer = directOffers.get(String(id))
+    directOffers.delete(String(id))
+    answer?.(typeof sdp === 'string' && sdp.length <= MAX_DESCRIPTION ? sdp : null)
+  })
+  ipcMain.on('direct:mic', (_event, client: string, readings: unknown) => server.directMic(String(client).slice(0, 64), readings))
   ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())

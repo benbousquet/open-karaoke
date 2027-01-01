@@ -56,6 +56,13 @@ const api: UtabakoApi = {
     ipcRenderer.on('phone-mic', handler)
     return () => ipcRenderer.off('phone-mic', handler)
   },
+  onDirectOffer: (listener) => {
+    const handler = (_event: IpcRendererEvent, id: string, client: string, sdp: string) => listener(id, client, sdp)
+    ipcRenderer.on('direct-offer', handler)
+    return () => ipcRenderer.off('direct-offer', handler)
+  },
+  answerDirect: (id, sdp) => ipcRenderer.send('direct:answer', id, sdp),
+  directMic: (client, readings) => ipcRenderer.send('direct:mic', client, readings),
   onRemoteCommand: (listener) => {
     const handler = (_event: IpcRendererEvent, command: RemoteCommand) => listener(command)
     ipcRenderer.on('remote-command', handler)
