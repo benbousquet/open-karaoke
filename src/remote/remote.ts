@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react'
 import type { RemoteCommand } from '@shared/types'
 import type { PhoneState, Send } from './lib/api'
+import type { DirectLink } from './lib/directLink'
 import type { PhoneMic } from './lib/phoneMic'
 import type { Pick } from './lib/storage'
 import type { LanguageOption, Translate } from './lib/words'
@@ -49,6 +50,8 @@ export interface Remote {
   mine: ReadonlySet<string>
   picks: Pick[]
   mic: PhoneMic
+  /** Experimental: microphone readings straight to the computer. Null where it would gain nothing (the page came from the computer itself). */
+  direct: DirectLink | null
   toast(message: string): void
   /** Press one of the remote-control buttons. */
   control(command: RemoteCommand): void

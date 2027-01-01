@@ -36,6 +36,7 @@ export interface Answers {
   recommended: { rows: Recommendation[] }
   key: { key?: number }
   queue: { id: string }
+  direct: { sdp?: string }
 }
 
 /** The token in the page's own address: /r/<token>. */

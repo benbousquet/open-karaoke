@@ -346,6 +346,18 @@ serves the remote over https with a certificate it makes for itself. The phone
 warns about it once; choose to continue. The delay for phone microphones is
 the `phoneMicDelayMs` setting (220 ms by default).
 
+Through the internet link there is no warning, because the relay's page is a
+proper https page; but the numbers then travel out to the internet and back,
+which makes them about a sixth of a second late. **Experimental:** the
+Microphone screen of a remote opened that way has a switch, "Send straight to
+the computer over Wi-Fi". With it on, the phone and the computer make a direct
+connection across the home network (a WebRTC data channel, introduced through
+the relay) and the numbers go down that instead. If no connection can be made,
+or it drops, they go through the internet link as before. It is off unless
+switched on, it has not been tried on many phones yet, and it only helps when
+the phone is on the same network as the computer. The rules it keeps are in
+`src/shared/directLink.ts`.
+
 ### The results backdrop
 
 The results play in front of a galaxy: drifting clouds of colour, a spiral

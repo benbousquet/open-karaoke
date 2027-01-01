@@ -587,6 +587,10 @@ export const yue: Locale = {
     micOpenSecure: '開安全版本',
     micDenied: '未允許用麥克風。喺瀏覽器設定度允許呢一頁用咪，然後再試過。',
     micNone: '呢部裝置暫時未有安全網址可以用。請喺電腦重新開過 Open Karaoke。',
+    micDirect: '經 Wi-Fi 直接傳去電腦（實驗性）',
+    micDirectOn: '已經直接連到電腦。',
+    micDirectTrying: '喺呢個 Wi-Fi 度搵緊電腦…',
+    micDirectOff: '直接連唔到，歌聲照舊經互聯網連結傳送。',
     removed: '主人已經將呢部手機移出派對。',
   },
   progress: {

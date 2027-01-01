@@ -2,10 +2,13 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { midiName } from '@shared/pitch'
 import type { PhoneMicReading } from '@shared/types'
 import { httpsAddress } from '../lib/api'
+import type { DirectState } from '../lib/directLink'
 import { PhoneMic } from '../lib/phoneMic'
 import { useRemote } from '../remote'
 
 const BARS = Array.from({ length: 10 }, (_, index) => index)
+/** Where this phone keeps its choice about the direct link. */
+const DIRECT_CHOICE = 'directLink'
 const LINK: CSSProperties = { display: 'grid', placeItems: 'center', textDecoration: 'none' }
 
 /**
@@ -14,7 +17,7 @@ const LINK: CSSProperties = { display: 'grid', placeItems: 'center', textDecorat
  * one this screen points to the secure copy of the remote instead.
  */
 export function Mic() {
-  const { state, t, mic, toast } = useRemote()
+  const { state, t, mic, direct, toast } = useRemote()
   const [on, setOn] = useState(mic.on)
   const [reading, setReading] = useState<PhoneMicReading | null>(null)
   /** True while the microphone is being switched on or off: a second tap then waits its turn. */
@@ -37,17 +40,31 @@ export function Mic() {
     )
   }
 
+  // Experimental, and this phone's own choice: send readings straight to the computer.
+  const [wantDirect, setWantDirect] = useState(() => localStorage.getItem(DIRECT_CHOICE) === 'on')
+  const [directState, setDirectState] = useState<DirectState>(direct?.state ?? 'off')
+  useEffect(() => direct?.watch(setDirectState), [direct])
+
   const toggle = async (): Promise<void> => {
     if (busy) return
     setBusy(true)
     try {
-      if (mic.on) await mic.stop()
-      else if (!(await mic.start())) toast(t('micDenied'))
+      if (mic.on) {
+        direct?.close()
+        await mic.stop()
+      } else if (!(await mic.start())) toast(t('micDenied'))
+      else if (wantDirect) void direct?.connect()
     } finally {
       setBusy(false)
       setOn(mic.on)
       if (!mic.on) setReading(null)
     }
+  }
+  const chooseDirect = (wanted: boolean): void => {
+    localStorage.setItem(DIRECT_CHOICE, wanted ? 'on' : 'off')
+    setWantDirect(wanted)
+    if (!wanted) direct?.close()
+    else if (mic.on) void direct?.connect()
   }
   const lit = on && reading ? Math.round(reading.level * 10) : 0
 
@@ -69,6 +86,15 @@ export function Mic() {
         </div>
       </div>
       <p className="note">{on ? t('micOn') : t('micOff')}</p>
+      {direct && (
+        <div className="level">
+          <label className="choice">
+            <input type="checkbox" checked={wantDirect} onChange={(event) => chooseDirect(event.target.checked)} />
+            <span>{t('micDirect')}</span>
+          </label>
+          {on && wantDirect && directState !== 'off' && <p className="note">{t(directState === 'on' ? 'micDirectOn' : directState === 'trying' ? 'micDirectTrying' : 'micDirectOff')}</p>}
+        </div>
+      )}
     </>
   )
 }

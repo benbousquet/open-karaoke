@@ -587,6 +587,10 @@ export const zhHant: Locale = {
     micOpenSecure: '開啟安全版本',
     micDenied: '麥克風未獲得允許。請在瀏覽器設定中允許此頁面使用麥克風，然後再試一次。',
     micNone: '這台裝置目前還沒有可用的安全網址。請在電腦上重新啟動 Open Karaoke。',
+    micDirect: '透過 Wi-Fi 直接傳送到電腦（實驗性）',
+    micDirectOn: '已直接連線到電腦。',
+    micDirectTrying: '正在這個 Wi-Fi 上尋找電腦…',
+    micDirectOff: '無法直接連線，歌聲仍像之前一樣經由網際網路連結傳送。',
     removed: '主人已把這支手機移出派對。',
   },
   progress: {

@@ -587,6 +587,10 @@ export const fr: Locale = {
     micOpenSecure: 'Ouvrir la version sécurisée',
     micDenied: 'Le micro n’a pas été autorisé. Autorise-le pour cette page dans les réglages de ton navigateur et réessaie.',
     micNone: 'Cet appareil n’a pas encore d’adresse sécurisée à utiliser. Redémarre Open Karaoke sur l’ordinateur.',
+    micDirect: 'Envoyer directement à l’ordinateur par Wi-Fi (expérimental)',
+    micDirectOn: 'Connecté directement à l’ordinateur.',
+    micDirectTrying: 'Recherche de l’ordinateur sur ce Wi-Fi…',
+    micDirectOff: 'Pas de connexion directe : votre voix passe par le lien internet, comme avant.',
     removed: 'L’hôte a retiré ce téléphone de la soirée.',
   },
   progress: {

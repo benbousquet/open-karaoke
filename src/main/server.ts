@@ -8,6 +8,7 @@ import { REMOTE_COMMANDS, type AppState, type ConnectedPhone, type LibrarySong, 
 import { LOCALES, matchLocale } from '@shared/locales'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
 import { assembleRemote } from '@shared/remotePage'
+import { cleanReadings, isDataOffer } from '@shared/directLink'
 import { lanAddress } from './network'
 
 const PREFERRED_PORT = 4747
@@ -39,6 +40,11 @@ export interface ServerHooks {
   removeOwn(id: string, owner: string): boolean
   /** Pitch readings from a phone being used as the microphone. */
   phoneMic(client: string, readings: PhoneMicReading[]): void
+  /**
+   * A phone offers a direct link for its microphone readings (experimental;
+   * see src/shared/directLink.ts). Resolves to the answer, or null if no link can be made.
+   */
+  directOffer(client: string, sdp: string): Promise<string | null>
   /** Choose which of the Mac's microphones are in use (none = the system's default). */
   selectMics(deviceIds: string[]): void
   /** Pass a remote-control button press on to the singing screen. */
@@ -215,6 +221,16 @@ export class LocalServer {
     this.hooks.phonesChanged()
   }
 
+  /**
+   * Readings that reached the computer over a phone's direct link instead of
+   * as a request. They are treated the same: made safe, and dropped if the
+   * host has removed that phone.
+   */
+  directMic(client: string, readings: unknown): void {
+    if (!client || this.removed.has(client) || !Array.isArray(readings)) return
+    this.hooks.phoneMic(client, cleanReadings(readings))
+  }
+
   /** The ports phones connect to: the plain one, and the secure one if it is running. */
   get ports(): number[] {
     return this.securePort ? [this.port, this.securePort] : [this.port]
@@ -361,16 +377,17 @@ export class LocalServer {
 
     if (route === 'mic' && method === 'POST') {
       const body = await readJson(request)
-      const readings = (Array.isArray(body.readings) ? body.readings : []).slice(0, 20).map((reading: unknown): PhoneMicReading => {
-        const { midi, level } = (reading ?? {}) as Record<string, unknown>
-        return {
-          midi: typeof midi === 'number' && midi > 20 && midi < 110 ? midi : null,
-          level: typeof level === 'number' ? Math.min(Math.max(level, 0), 1) : 0,
-        }
-      })
       if (!owner) return sendJson(response, 400, { error: 'Missing client id' })
-      this.hooks.phoneMic(owner, readings)
+      this.hooks.phoneMic(owner, cleanReadings(Array.isArray(body.readings) ? body.readings : []))
       return sendJson(response, 200, { ok: true })
+    }
+
+    // Experimental: a phone asks to send its microphone readings straight to this computer.
+    if (route === 'direct' && method === 'POST') {
+      const { sdp } = await readJson(request)
+      if (!isDataOffer(sdp)) return sendJson(response, 400, { error: 'Not an offer of a direct link' })
+      const answer = await this.hooks.directOffer(owner, sdp)
+      return answer ? sendJson(response, 200, { sdp: answer }) : sendJson(response, 503, { error: 'No direct link' })
     }
 
     if (route === 'microphone' && method === 'POST') {
