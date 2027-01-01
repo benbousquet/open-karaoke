@@ -11,6 +11,7 @@
     "postinstall": "node node_modules/electron/install.js",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:remote": "vite build --config vite.remote.config.ts",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc -p cloud/tsconfig.json",
     "relay:dev": "cd cloud && bunx wrangler dev --local",

@@ -1,0 +1,1559 @@
+/* Night Sky: the same deep space as the big screen, whatever the phone's own theme. */
+:root {
+  color-scheme: dark;
+  --bg: #040d16;
+  --card: rgba(255, 255, 255, 0.09);
+  --fill: rgba(208, 230, 252, 0.14);
+  --hairline: rgba(208, 230, 252, 0.16);
+  --text: #f3f8fe;
+  --text-2: #b0c7de;
+  --accent: #ffb81f;
+  --on-accent: #2a1a00;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.35 -apple-system, 'Hiragino Sans', system-ui, sans-serif;
+}
+/* Behind the remote: the same sky as the computer's own window (`.app` in
+   src/renderer/src/styles.css). Clouds of colour with the solstice sun under
+   the horizon, a soft light that slowly breathes, a ribbon of aurora along
+   the top, and the star canvas over them (src/renderer/src/Sky.tsx). The
+   clouds lean a little with the stars: the sky sets --sky-x and --sky-y here. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 52% at 82% 14%, rgba(70, 146, 235, 0.55) 0%, rgba(70, 146, 235, 0.26) 34%, rgba(70, 146, 235, 0.08) 60%, transparent 78%),
+    radial-gradient(52% 50% at 8% 92%, rgba(40, 118, 255, 0.42) 0%, rgba(40, 118, 255, 0.18) 38%, rgba(40, 118, 255, 0.05) 62%, transparent 80%),
+    radial-gradient(44% 40% at 58% 106%, rgba(80, 210, 225, 0.2) 0%, rgba(80, 210, 225, 0.07) 46%, transparent 76%),
+    /* The solstice sun, just under the horizon. */
+    radial-gradient(26% 20% at 74% 104%, rgba(255, 206, 110, 0.26) 0%, rgba(255, 190, 90, 0.08) 55%, transparent 100%),
+    linear-gradient(160deg, #061321, #03080d 70%);
+  background-position:
+    var(--sky-x, 0) var(--sky-y, 0),
+    calc(var(--sky-x, 0) * -1) calc(var(--sky-y, 0) * -1),
+    0 0,
+    0 0;
+}
+.backdrop::before,
+.backdrop::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.backdrop::before {
+  left: 46%;
+  top: -34vmax;
+  width: 80vmax;
+  height: 80vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(108, 172, 247, 0.5), transparent 60%);
+  filter: blur(60px);
+  opacity: 0.55;
+  translate: var(--sky-x, 0) var(--sky-y, 0);
+  animation: breathe-sky 22s ease-in-out infinite alternate;
+}
+@keyframes breathe-sky {
+  to {
+    opacity: 0.25;
+    transform: translate3d(-6vmax, 4vmax, 0) scale(1.12);
+  }
+}
+.backdrop::after {
+  left: -10%;
+  right: -10%;
+  top: -6%;
+  height: 46%;
+  background:
+    radial-gradient(60% 34% at 30% 42%, rgba(96, 236, 208, 0.16), transparent 70%),
+    radial-gradient(54% 28% at 68% 30%, rgba(110, 190, 255, 0.16), transparent 72%);
+  filter: blur(26px);
+  transform: skewY(-6deg);
+  animation: aurora 26s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  from {
+    transform: skewY(-6deg) translateX(-3%);
+    opacity: 0.7;
+  }
+  to {
+    transform: skewY(-3deg) translateX(4%);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop::before,
+  .backdrop::after {
+    animation: none;
+  }
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.panes {
+  z-index: 1;
+}
+/* Shown over everything once the host has removed this phone. */
+.removed {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  place-items: center;
+  padding: 32px;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.4;
+  background: rgba(3, 10, 18, 0.92);
+}
+body[data-removed='true'] .removed {
+  display: grid;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ---- two panes: the remote's home, and whichever list is open.
+        On a phone the list slides over the home; on a tablet they sit side by side. */
+.panes {
+  position: relative;
+  height: 100%;
+}
+.pane {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  background: transparent;
+}
+/* A list slides in over the home screen. Both are see-through, so the one
+   sky shows behind every screen as it does on the computer; the home screen
+   fades out underneath as the list arrives, so the two never show at once. */
+.detail {
+  transition: transform 380ms var(--ease-out);
+}
+body[data-open='false'] .detail {
+  transform: translateX(104%);
+  transition-duration: 280ms;
+}
+.home {
+  transition: opacity 220ms var(--ease-out);
+}
+@media (max-width: 699px) {
+  body[data-open='true'] .home {
+    opacity: 0;
+    pointer-events: none;
+    /* Out of reach of the keyboard and screen readers too, once it has faded. */
+    visibility: hidden;
+    transition:
+      opacity 220ms var(--ease-out),
+      visibility 0s 220ms;
+  }
+}
+@media (min-width: 700px) {
+  .panes {
+    display: grid;
+    grid-template-columns: minmax(300px, 38%) 1fr;
+  }
+  .pane {
+    position: static;
+  }
+  .home {
+    border-right: 1px solid var(--hairline);
+  }
+  .detail,
+  body[data-open='false'] .detail {
+    transform: none;
+    box-shadow: none;
+  }
+  .back {
+    display: none !important;
+  }
+}
+
+/* ---- home */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.brand {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  /* A gold galaxy on a tile of night sky, as on the app icon. */
+  background: linear-gradient(140deg, #235790, #0d2540 55%, #051321);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(174, 210, 251, 0.22),
+    0 6px 18px -4px rgba(114, 177, 248, 0.85);
+  color: #eaf6ff;
+  font-style: normal;
+  font-size: 1rem;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--fill);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pill.me {
+  padding-left: 5px;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: hsl(var(--hue, 342) 90% 12%);
+  background: linear-gradient(140deg, hsl(var(--hue, 342) 95% 76%), hsl(calc(var(--hue, 342) + 40) 85% 60%));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* The song in progress, with its transport buttons. */
+/* A rim of colour and a glow underneath mark this as the live controls. */
+.deck {
+  padding: 14px;
+  border-radius: 20px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(rgba(12, 31, 50, 0.72), rgba(7, 19, 31, 0.78)) padding-box,
+    linear-gradient(135deg, #ffd66b, #72b1f8 55%, #3aa0ff) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 16px 36px -16px rgba(114, 177, 248, 0.95);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.deck-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.deck-title {
+  margin: 2px 0 12px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deck[data-idle='true'] .deck-title {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.transport {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr 1fr;
+  gap: 8px;
+}
+.key {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 62px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 16%, transparent), color-mix(in srgb, var(--text) 8%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 5px rgba(0, 0, 0, 0.18);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition:
+    transform 120ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+.key:active {
+  transform: scale(0.95);
+}
+.key.main {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 10px 24px -8px rgba(255, 184, 31, 0.95);
+  color: var(--on-accent);
+}
+.key:disabled {
+  opacity: 0.35;
+}
+
+/* The menu: big tiles, one per thing you can do. */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.tile {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  min-height: 116px;
+  padding: 14px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(160deg, hsl(var(--hue) 90% 60% / 0.26), rgba(255, 255, 255, 0.06) 62%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12),
+    0 12px 26px -16px hsl(var(--hue) 90% 55%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  text-align: left;
+  transition: transform 120ms var(--ease-out);
+}
+.tile:active {
+  transform: scale(0.97);
+}
+/* On a phone, Songs is the way in to everything, so it gets the full width. */
+@media (max-width: 699px) {
+  .tile[data-id='songs'] {
+    grid-column: 1 / -1;
+    grid-auto-flow: column;
+    justify-content: start;
+    align-content: center;
+    align-items: center;
+    gap: 14px;
+    min-height: 86px;
+  }
+  .tile[data-id='songs'] .glyph {
+    width: 50px;
+    height: 50px;
+    border-radius: 15px;
+  }
+}
+.tile .glyph {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #fff;
+  background: linear-gradient(140deg, hsl(var(--hue) 95% 66%), hsl(calc(var(--hue) + 40) 85% 50%));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 8px 16px -6px hsl(var(--hue) 90% 50% / 0.9);
+}
+.tile b {
+  display: block;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+.tile small {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+}
+.tile[aria-current='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.tile .dot {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- detail pane */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -10px;
+  color: var(--accent);
+}
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+.field {
+  position: relative;
+  margin-bottom: 6px;
+}
+.field svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-2);
+  pointer-events: none;
+}
+.field input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 34px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(2, 8, 15, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.16);
+  outline: none;
+  -webkit-appearance: none;
+}
+.field input::placeholder {
+  color: var(--text-2);
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Each row is a pane of glass, easing in as the list arrives. */
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  margin-bottom: 8px;
+  padding: 9px 12px 9px 9px;
+  border-radius: 16px;
+  /* Smoked a little underneath: the sky is right behind, and words must stay easy to read over it. */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)), rgba(6, 16, 27, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
+}
+/* Rows ease in when a screen is opened, but not every time its contents refresh. */
+.fresh li {
+  animation: row-in 320ms var(--ease-out) both;
+}
+.fresh li:nth-child(2) { animation-delay: 40ms; }
+.fresh li:nth-child(3) { animation-delay: 80ms; }
+.fresh li:nth-child(4) { animation-delay: 120ms; }
+.fresh li:nth-child(n + 5) { animation-delay: 160ms; }
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+li.empty {
+  background: none;
+  box-shadow: none;
+}
+li + li .text::before {
+  display: none;
+}
+li + li .text::before {
+  content: '';
+  position: absolute;
+  inset: -8.5px -60px auto 0;
+  border-top: 1px solid var(--hairline);
+}
+.art {
+  flex: none;
+  width: 76px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 7px;
+  background: var(--fill);
+}
+.art.blank {
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(140deg, #2f67a0, #72b1f8 55%, #ff7ab0);
+}
+.text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.meta {
+  font-size: 0.8125rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meta .length {
+  margin-left: 8px;
+  opacity: 0.75;
+}
+.act {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  transition: transform 120ms var(--ease-out);
+}
+.act span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 6px 16px -6px rgba(255, 184, 31, 0.95);
+  color: var(--on-accent);
+  transition: background-color 200ms var(--ease-out);
+}
+.act:active {
+  transform: scale(0.9);
+}
+.act.done span {
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--accent);
+}
+.act.plain span {
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--text-2);
+}
+.position {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.empty {
+  padding: 56px 24px;
+  text-align: center;
+  color: var(--text-2);
+}
+.empty b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.0625rem;
+  color: var(--text);
+}
+.skeleton li > * {
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+.skeleton .line {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--fill);
+}
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* ---- sound: a stepper and a ten-step meter per volume */
+.level {
+  padding: 14px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: linear-gradient(var(--card), var(--card)), rgba(6, 16, 27, 0.62);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.12);
+}
+.level-name {
+  font-weight: 700;
+}
+.level-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.level-row .key {
+  width: 62px;
+  font-size: 1.5rem;
+}
+.meter {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  height: 26px;
+}
+.meter i {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--fill);
+  transition: background-color 150ms var(--ease-out);
+}
+.meter i.on {
+  background: var(--accent);
+}
+.key-readout {
+  flex: 1;
+  text-align: center;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  color: var(--text-2);
+  font-size: 0.875rem;
+  padding: 2px 4px;
+}
+
+/* ---- settings: a pair of language buttons and a checklist of microphones */
+.level-row .key[aria-pressed] {
+  flex: 1;
+  width: auto;
+  font-size: 1rem;
+}
+/* A choice with many answers (the languages) runs onto as many rows as it needs. */
+.level-row.wrap {
+  flex-wrap: wrap;
+}
+.level-row.wrap .key[aria-pressed] {
+  flex: 1 1 28%;
+  min-width: 0;
+  white-space: nowrap;
+}
+.key[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 4px;
+  border-bottom: 1px solid rgba(208, 230, 252, 0.1);
+}
+.choice input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.choice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice + .note {
+  margin-top: 10px;
+}
+/* Headings inside a list, and the labels that say what can be sung right now. */
+li.head {
+  display: block;
+  min-height: 0;
+  margin: 16px 4px 7px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--accent);
+  animation: none;
+}
+li.head:first-child {
+  margin-top: 2px;
+}
+li.head.major {
+  margin: 28px 4px 0;
+  font-size: 1.0625rem;
+  color: var(--text);
+}
+li.head.major + li.head {
+  margin-top: 6px;
+}
+li.head + li .text::before {
+  display: none;
+}
+.tag {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.55;
+  vertical-align: 1px;
+}
+.tag.ready {
+  color: #7ff0d8;
+  box-shadow: inset 0 0 0 1px rgba(69, 227, 197, 0.4);
+  background: rgba(69, 227, 197, 0.12);
+}
+.tag.fresh {
+  color: #c0dcfc;
+  box-shadow: inset 0 0 0 1px rgba(150, 197, 250, 0.45);
+  background: rgba(114, 177, 248, 0.18);
+}
+li.waiting > * {
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+li.waiting .line {
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+}
+li.waiting .art {
+  background: rgba(255, 255, 255, 0.1);
+}
+/* The top score on a song, in a row's small print. */
+.best {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.best svg {
+  color: var(--accent);
+  fill: currentColor;
+  stroke: none;
+}
+.best b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.meta .length + .best,
+.meta .best + .length {
+  margin-left: 10px;
+}
+
+/* ---- name sheet and messages */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.4);
+  transition: opacity 250ms var(--ease-out);
+}
+.tile b,
+.deck-title,
+h1,
+.brand {
+  font-family: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', -apple-system, sans-serif;
+}
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 6;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px);
+  border-radius: 22px 22px 0 0;
+  background: linear-gradient(180deg, #1d3b59, #0c1d2e);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  transition: transform 380ms var(--ease-out);
+}
+body[data-sheet='closed'] .scrim {
+  opacity: 0;
+  pointer-events: none;
+}
+body[data-sheet='closed'] .sheet {
+  transform: translateY(105%);
+  transition-duration: 260ms;
+}
+/* The key sheet has its own switch, so it and the name sheet never show together. */
+#key-sheet {
+  transform: translateY(105%);
+}
+body[data-keysheet='open'] #key-sheet {
+  transform: none;
+}
+body[data-keysheet='open'] .scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+#key-sheet .level-row {
+  margin: 8px 0 4px;
+}
+#key-sheet .key {
+  width: 76px;
+  min-height: 58px;
+  font-size: 1.5rem;
+}
+.grabber {
+  width: 36px;
+  height: 5px;
+  margin: 0 auto 14px;
+  border-radius: 99px;
+  background: var(--fill);
+}
+.sheet h2 {
+  margin: 0 0 4px;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+.sheet p {
+  margin: 0 0 14px;
+  color: var(--text-2);
+}
+.sheet input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  font-size: 1.0625rem;
+  outline: none;
+}
+.go {
+  width: 100%;
+  height: 50px;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 10px 24px -8px rgba(255, 184, 31, 0.9);
+  color: var(--on-accent);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 22px);
+  z-index: 7;
+  translate: -50% 0;
+  max-width: 88%;
+  padding: 10px 16px;
+  border-radius: 99px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 300ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+}
+.toast[data-shown='false'] {
+  transform: translateY(140%);
+  opacity: 0;
+}
+/* No drop shadows: glass is shown by its edge, lit by the sky behind it. */
+.brand i,
+.badge,
+.glyph,
+.act span,
+.level,
+.toast,
+.sheet {
+  box-shadow: none;
+}
+.deck {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.key,
+.tile {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
+}
+.key.main,
+.go {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail,
+  .sheet,
+  .toast {
+    transition: opacity 200ms ease;
+  }
+
+  .skeleton li > *,
+  li {
+    animation: none;
+  }
+}
+
+/* ---- queue rows: a face that slides aside, with its options behind it */
+li.q {
+  position: relative;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  box-shadow: none;
+}
+.q-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  padding: 9px 12px 9px 4px;
+  border-radius: 16px;
+  /* Solid underneath, so the options stay hidden until uncovered. */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)), #0d2034;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(208, 230, 252, 0.12);
+  touch-action: pan-y; /* the browser scrolls up and down; sideways is ours */
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The number is also the handle: grab it to pick the row up at once. */
+.grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  width: 34px;
+  align-self: stretch;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  touch-action: none;
+  cursor: grab;
+}
+.grip::after {
+  content: '';
+  width: 14px;
+  height: 7px;
+  margin-top: -8px;
+  border-top: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.45;
+}
+.q-actions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding-left: 8px;
+}
+.q-actions button {
+  min-width: 76px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.16);
+}
+.q-actions .next {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+  color: #2a1a00;
+}
+.q-actions .remove {
+  background: linear-gradient(180deg, #ff6f8b, #d92a4f);
+  color: #fff;
+}
+li.q.dragging {
+  z-index: 5;
+}
+li.q.dragging .q-face {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)), #122b45;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+li.q.dragging .grip {
+  cursor: grabbing;
+  color: var(--accent);
+}
+.sorting li.q:not(.dragging) {
+  transition: transform 180ms var(--ease-out);
+}
+.tip {
+  margin-top: 6px;
+  text-align: center;
+}
+.side li.q {
+  padding: 0;
+}
+.side .q-face {
+  min-height: 58px;
+}
+
+/* ================= iPad =================
+   A phone shows one thing at a time. A tablet has room to show three:
+   the controls and menu down the left, the songs as a grid of artwork
+   in the middle, and (when held sideways) the queue down the right. */
+.side {
+  display: none;
+}
+@media (min-width: 700px) {
+  body {
+    font-size: 1.0625rem;
+  }
+  .panes {
+    display: grid;
+    grid-template-columns: 318px minmax(0, 1fr);
+  }
+  .pane {
+    position: static;
+    min-height: 0;
+    padding: calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  /* The sidebar and queue are glass; the middle is open sky. */
+  .home,
+  .side {
+    background: linear-gradient(180deg, rgba(29, 55, 83, 0.46), rgba(9, 21, 34, 0.56));
+    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    border-right: 1px solid var(--hairline);
+  }
+  .detail,
+  body[data-open='false'] .detail {
+    transform: none;
+    background: transparent;
+    box-shadow: none;
+  }
+  .back {
+    display: none !important;
+  }
+
+  .top {
+    flex-wrap: wrap;
+    row-gap: 10px;
+    margin-bottom: 18px;
+  }
+  .brand {
+    flex-basis: 100%;
+    font-size: 1.5rem;
+  }
+  .deck {
+    padding: 16px;
+  }
+  .deck-title {
+    font-size: 1.25rem;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .transport {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .key {
+    min-height: 64px;
+    font-size: 0.75rem;
+  }
+  .key.main {
+    order: -1;
+    grid-column: 1 / -1;
+    min-height: 60px;
+    font-size: 0.9375rem;
+  }
+
+  /* The menu: a list down the side, each entry a full-width row. */
+  /* Eight rows have to fit under the deck on an iPad held sideways (about 820 points tall). */
+  .tiles {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    margin-top: 12px;
+  }
+  .tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 54px;
+    padding: 6px 12px;
+    border-radius: 16px;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .tile .glyph {
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+  .tile small {
+    display: block;
+  }
+  .tile .dot {
+    position: static;
+    margin-left: auto;
+  }
+  .tile[aria-current='true'] {
+    background: linear-gradient(90deg, hsl(var(--hue) 90% 60% / 0.3), rgba(255, 255, 255, 0.06));
+    box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.16);
+  }
+
+  /* The middle: title and search share a line, then the content. */
+  .detail {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    column-gap: 24px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+  .bar {
+    margin-bottom: 18px;
+  }
+  h1 {
+    font-size: 2.25rem;
+  }
+  .field {
+    justify-self: end;
+    align-self: start;
+    width: min(100%, 400px);
+    margin-top: 2px;
+  }
+  .field input {
+    height: 44px;
+  }
+  #sound,
+  #list {
+    grid-column: 1 / -1;
+    align-self: start;
+  }
+  #sound {
+    max-width: 560px;
+  }
+
+  /* Songs become cards: artwork on top, name and the add button beneath. */
+  #list[data-screen='songs'],
+  #list[data-screen='picks'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+  }
+  #list[data-screen='songs'] li:not(.head),
+  #list[data-screen='picks'] li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'art art' 'text act';
+    align-items: center;
+    gap: 10px 8px;
+    margin: 0;
+    padding: 10px 10px 8px;
+    border-radius: 18px;
+  }
+  #list[data-screen] li .art {
+    grid-area: art;
+    width: 100%;
+    border-radius: 11px;
+  }
+  #list[data-screen] li .text {
+    grid-area: text;
+    padding-left: 2px;
+  }
+  #list[data-screen] li .act {
+    grid-area: act;
+    margin-right: -4px;
+  }
+  #list[data-screen] li.empty,
+  #list[data-screen] li.head {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  #list[data-screen='queue'] {
+    max-width: 640px;
+  }
+  #list[data-screen='queue'] li {
+    min-height: 68px;
+  }
+}
+
+/* Held sideways there is room for the queue to stay on screen all the time. */
+@media (min-width: 1000px) {
+  .panes {
+    grid-template-columns: 318px minmax(0, 1fr) 300px;
+  }
+  .side {
+    display: block;
+    border-right: 0;
+    border-left: 1px solid var(--hairline);
+  }
+  .side h2 {
+    margin: 6px 0 14px;
+    font: 700 1.375rem ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', -apple-system, sans-serif;
+    letter-spacing: -0.015em;
+  }
+  .side-now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 12px;
+    border-radius: 16px;
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(rgba(12, 31, 50, 0.72), rgba(7, 19, 31, 0.78)) padding-box,
+      linear-gradient(135deg, #ffd66b, #72b1f8 55%, #3aa0ff) border-box;
+  }
+  .side li {
+    min-height: 58px;
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  /* The queue has its own column here, so it leaves the menu. */
+  .tile[data-id='queue'] {
+    display: none;
+  }
+}
+/* ---- room for longer languages
+   Spanish, French and Tagalog run a third longer than English, and a label
+   that fitted by luck then gets cut or spills. So nothing below relies on
+   a word being short: each place lets its words wrap or take more room. */
+/* The line under "Now singing" may run to two lines; it is never cut off mid-word. */
+.deck-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: balance;
+}
+/* On a phone the four transport buttons share one row by the width of
+   their words, not in fixed fractions. (A tablet stacks them in its sidebar.) */
+@media (max-width: 699px) {
+  .transport {
+    display: flex;
+  }
+  .transport .key {
+    flex: 1 1 auto;
+    min-width: min-content;
+    padding-inline: 8px;
+  }
+  .transport .key.main {
+    flex-grow: 1.6;
+  }
+}
+.transport .key {
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* A tile's hint may take two lines, split evenly, and no more. */
+.tile small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
+}
+/* The languages: an even grid, two across on a phone and more on a tablet. */
+.level-row.wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+.level-row.wrap .key[aria-pressed] {
+  width: auto;
+  padding-inline: 6px;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+/* A row of choices (the scoring modes): each as wide as its word needs. */
+.level-row:not(.wrap) .key[aria-pressed] {
+  flex: 1 1 auto;
+  min-width: min-content;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+/* A microphone's name is shown whole, on two lines if it must be. */
+.choice {
+  padding-block: 8px;
+}
+.choice span {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+/* The options behind a queue entry: up to four must fit beside each other,
+   so a long label goes onto two lines instead of widening its button. */
+.q-actions button {
+  min-width: 60px;
+  max-width: 78px;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  line-height: 1.15;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* ---- the Sound page */
+.sound-page {
+  display: grid;
+  gap: 10px;
+}
+.sound-page .level {
+  margin-bottom: 0;
+}
+/* Each card: its name on the left, its reading on the right. */
+.level-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.level-head .level-name {
+  margin-right: auto;
+}
+.level-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.sound-page[data-live='false'] .level-value {
+  color: var(--text-2);
+}
+/* What is playing, and where it has got to. */
+.now-level {
+  background:
+    linear-gradient(rgba(12, 31, 50, 0.72), rgba(7, 19, 31, 0.78)) padding-box,
+    linear-gradient(135deg, #ffd66b, #72b1f8 55%, #3aa0ff) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: none;
+}
+.now-song {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.now-title {
+  font-size: 1.125rem;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now-singer {
+  min-height: 1.2em;
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+.sound-page[data-live='false'] .now-title {
+  font-weight: 500;
+  color: var(--text-2);
+}
+.key.skip-wait {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.pos-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.pos-row .key.skip {
+  flex: none;
+  width: 56px;
+  min-height: 56px;
+  border-radius: 50%;
+}
+.skip-icon {
+  display: grid;
+}
+.skip-icon text {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.pos {
+  flex: 1;
+  min-width: 0;
+}
+.pos-line {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.pos-line i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #72b1f8, #ff7fb0 60%, #ffcf3a);
+  transition: width 250ms linear;
+}
+.pos-times {
+  display: flex;
+  justify-content: space-between;
+  min-height: 1.2em;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+/* The meters: taller, rounder, and lit in a warm run from left to right. */
+.sound-page .meter {
+  height: 30px;
+  gap: 4px;
+}
+.sound-page .meter i {
+  border-radius: 5px;
+  transition:
+    background-color 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
+  scale: 1 0.62;
+}
+.sound-page .meter i.on {
+  scale: 1 1;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+}
+/* The key as a place on a scale: six steps either side of the original. */
+.key-scale {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 4px;
+}
+.key-scale i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fill);
+  transition:
+    background-color 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
+}
+.key-scale i.home {
+  width: 3px;
+  height: 22px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 38%, transparent);
+}
+.key-scale i.between {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.key-scale i.on {
+  scale: 1.9;
+  background: var(--accent);
+}
+.key-scale i.home.on {
+  scale: 1;
+  background: var(--accent);
+}
+/* One tap back to the song's own key; only there when the key has been moved. */
+.reset {
+  padding: 3px 11px;
+  border-radius: 99px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent);
+}
+.sound-page .level-row .key {
+  width: 58px;
+}
+.sound-page .key:disabled {
+  opacity: 0.3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pos-line i,
+  .sound-page .meter i,
+  .key-scale i {
+    transition: none;
+  }
+}
+/* The search box says less in small type rather than trailing off. */
+#search::placeholder {
+  font-size: 0.9375rem;
+}
+/* Chinese in a Chinese face: left to the default, the characters are drawn in their Japanese forms. */
+:root:lang(zh-Hans) body,
+:root:lang(zh-Hans) .tile b,
+:root:lang(zh-Hans) .deck-title,
+:root:lang(zh-Hans) h1 {
+  font-family: -apple-system, 'PingFang SC', 'Noto Sans CJK SC', system-ui, sans-serif;
+}
+:root:lang(zh-TW) body,
+:root:lang(zh-TW) .tile b,
+:root:lang(zh-TW) .deck-title,
+:root:lang(zh-TW) h1 {
+  font-family: -apple-system, 'PingFang TC', 'Noto Sans CJK TC', system-ui, sans-serif;
+}
+:root:lang(zh-HK) body,
+:root:lang(zh-HK) .tile b,
+:root:lang(zh-HK) .deck-title,
+:root:lang(zh-HK) h1 {
+  font-family: -apple-system, 'PingFang HK', 'Noto Sans CJK HK', system-ui, sans-serif;
+}
+
+/* React draws into #root; this keeps it out of the layout, so everything
+   above sits in the page exactly as if it were written straight into <body>. */
+#root {
+  display: contents;
+}

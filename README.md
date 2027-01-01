@@ -418,7 +418,7 @@ detector hears whatever the microphone hears.
 | `src/main/` | App start-up, the library of song files, the job runner, the queue, the local server. |
 | `src/renderer/src/` | The window. `stage/` is the singing screen, `audio/` is playback and microphone pitch detection. |
 | `src/shared/` | Types and logic used on both sides, including scoring. |
-| `resources/remote/index.html` | The phone page: one self-contained file. |
+| `src/remote/` | The phone page, in React: `screens/` and `components/` are what is shown, `lib/` is its plain logic. The build writes it into one self-contained file, `resources/remote/index.html`, which the app serves. It shows the same sky as the window (`src/renderer/src/Sky.tsx`). |
 
 ### Lyrics timing
 
@@ -579,7 +579,7 @@ MIT. See [LICENSE](LICENSE).
 | `src/renderer` | The app's screens (React) | In the app window |
 | `src/main` | The app's own process: the song library, the queue, updates, and the small server phones talk to | On the computer |
 | `src/preload` | The narrow bridge between those two | On the computer |
-| `resources/remote` | The phone remote's page | In a phone's browser |
+| `src/remote` | The phone remote's page (built into `resources/remote`) | In a phone's browser |
 | `cloud` | The internet relay for the remote (a Cloudflare Worker) | On Cloudflare |
 | `src/shared` | Code used by more than one of the above: scoring, lyrics, languages, what the relay carries | Everywhere |
 | `pipeline` | The song processor (Python): vocals out, lyrics timed, pitch mapped | On the computer |
