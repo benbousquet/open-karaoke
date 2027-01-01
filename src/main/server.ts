@@ -7,6 +7,7 @@ import type { Recommendation } from '@shared/recommend'
 import { REMOTE_COMMANDS, type AppState, type ConnectedPhone, type LibrarySong, type PhoneMicReading, type RemoteCommand, type SearchResult } from '@shared/types'
 import { LOCALES, matchLocale } from '@shared/locales'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
+import { assembleRemote } from '@shared/remotePage'
 import { lanAddress } from './network'
 
 const PREFERRED_PORT = 4747
@@ -57,8 +58,6 @@ function isLoopback(request: IncomingMessage): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
 }
 
-/** JSON that is safe to write inside a <script>: a "<" in any word cannot end the script early. */
-const inScript = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c')
 
 /**
  * The phone page, with every language's words written into it.
@@ -68,17 +67,7 @@ const inScript = (value: unknown): string => JSON.stringify(value).replace(/</g,
  * of the phone's own languages (`accept`, the Accept-Language header) that is
  * spoken here; the phone can change it and remembers its choice.
  */
-async function remotePage(file: string, accept: string): Promise<string> {
-  const wanted = accept
-    .split(',')
-    .map((part) => part.split(';')[0].trim())
-    .filter(Boolean)
-  const html = await fs.readFile(file, 'utf8')
-  return html
-    .replace(/\/\*__WORDS__\*\/.*$/m, () => inScript(Object.fromEntries(LOCALES.map((locale) => [locale.code, locale.remote]))))
-    .replace(/\/\*__LANGUAGES__\*\/.*$/m, () => inScript(LOCALES.map(({ code, name, tag }) => ({ code, name, tag }))))
-    .replace(/\/\*__DEFAULT__\*\/'en'/, () => inScript(matchLocale(wanted)))
-}
+const remotePage = async (file: string, accept: string): Promise<string> => assembleRemote(await fs.readFile(file, 'utf8'), accept)
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' })
@@ -143,6 +132,12 @@ export class LocalServer {
   private readonly phones = new Map<ServerResponse, ConnectedPhone>()
   /** Phones the host has removed. They stay out until the app is restarted. */
   private readonly removed = new Set<string>()
+  /**
+   * Requests that came through the internet relay carry this, which only the app knows.
+   * A phone that is not on this network is not told this computer's local address.
+   */
+  readonly relayKey = randomBytes(24).toString('base64url')
+  private readonly relayed = new Set<ServerResponse>()
   private server = http.createServer((request, response) => {
     this.handle(request, response).catch((error: unknown) => {
       if (!response.headersSent) sendJson(response, 400, { error: error instanceof Error ? error.message : 'Bad request' })
@@ -238,17 +233,18 @@ export class LocalServer {
   }
 
   /** What phones are allowed to see: the line-up, not the whole library. */
-  private phoneState() {
+  private phoneState(relayed = false) {
     const { queue, nowPlaying, jobs, library, stage, mics, micIds, scoring } = this.hooks.state()
-    const secureUrl = this.securePort ? `https://${lanAddress()}:${this.securePort}/r/${this.remoteToken}` : null
+    const secureUrl = this.securePort && !relayed ? `https://${lanAddress()}:${this.securePort}/r/${this.remoteToken}` : null
     const scoreCount = library.reduce((sum, song) => sum + song.plays, 0)
     return { queue, nowPlaying, jobs, stage, mics, micIds, scoring, secureUrl, songCount: library.length, scoreCount }
   }
 
   /** Push the latest state to every connected phone. */
   broadcast(): void {
-    const payload = `event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`
-    for (const listener of this.listeners) listener.write(payload)
+    const local = `event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`
+    const far = `event: state\ndata: ${JSON.stringify(this.phoneState(true))}\n\n`
+    for (const listener of this.listeners) listener.write(this.relayed.has(listener) ? far : local)
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -304,12 +300,15 @@ export class LocalServer {
 
     if (route === 'events' && method === 'GET') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
-      response.write(`event: state\ndata: ${JSON.stringify(this.phoneState())}\n\n`)
+      const viaRelay = request.headers['x-relay'] === this.relayKey
+      if (viaRelay) this.relayed.add(response)
+      response.write(`event: state\ndata: ${JSON.stringify(this.phoneState(viaRelay))}\n\n`)
       this.listeners.add(response)
       this.phones.set(response, { id: asking, name: phoneName(url.searchParams.get('name')) })
       this.hooks.phonesChanged()
       request.on('close', () => {
         this.listeners.delete(response)
+        this.relayed.delete(response)
         if (this.phones.delete(response)) this.hooks.phonesChanged()
       })
       return

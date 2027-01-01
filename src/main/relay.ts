@@ -7,9 +7,8 @@
  * the relay a phone can do what a phone on the Wi-Fi can do, and nothing more:
  * only the remote's page, its requests and song pictures are carried.
  */
-import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { CODE, hostPath, MAX_RESPONSE, SECRET, type ToHost, type ToRelay } from '@shared/relayProtocol'
+import { createHash, randomBytes } from 'node:crypto'
+import { codeFromDigest, hostPath, MAX_RESPONSE, type ToHost, type ToRelay } from '@shared/relayProtocol'
 
 /** Where the relay lives. `UTABAKO_RELAY` points a test copy at one running on this machine. */
 export const RELAY = process.env.UTABAKO_RELAY ?? 'https://open-karaoke-relay.bengineer.workers.dev'
@@ -21,25 +20,15 @@ interface Identity {
   secret: string
 }
 
-const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
-
-/** A new party: a code for the QR code (60 bits, unguessable) and the secret that proves this computer owns it. */
+/**
+ * A new party: the secret that proves this computer answers for it, and the
+ * code (for the QR code) that is made from that secret. It lasts until the app
+ * is closed, like the local remote's own address: a code from an earlier
+ * evening opens nothing.
+ */
 export function newIdentity(): Identity {
-  const code = [...randomBytes(12)].map((byte) => BASE32[byte % 32]).join('')
-  return { code, secret: randomBytes(32).toString('base64url') }
-}
-
-/** The saved party, or a new one if there is none or it is damaged. */
-export function loadIdentity(file: string): Identity {
-  try {
-    const saved = JSON.parse(readFileSync(file, 'utf8')) as Partial<Identity>
-    if (typeof saved.code === 'string' && CODE.test(saved.code) && typeof saved.secret === 'string' && SECRET.test(saved.secret)) return { code: saved.code, secret: saved.secret }
-  } catch {
-    // none yet, or unreadable: make one
-  }
-  const made = newIdentity()
-  writeFileSync(file, JSON.stringify(made), { mode: 0o600 })
-  return made
+  const secret = randomBytes(32).toString('base64url')
+  return { code: codeFromDigest(createHash('sha256').update(secret).digest()), secret }
 }
 
 /** Answers that are text travel as they are; anything else (pictures) as base64. */
@@ -57,16 +46,14 @@ export class Relay {
   state: RelayState = 'off'
 
   /**
-   * @param file    where this computer's party code and secret are kept
-   * @param local   the local server's address and the remote's token there
+   * @param local   the local server's address, the remote's token there, and the key that marks a request as relayed
    * @param changed called whenever `state` changes
    */
   constructor(
-    private readonly file: string,
-    private readonly local: () => { origin: string; token: string },
+    private readonly local: () => { origin: string; token: string; key: string },
     private readonly changed: () => void,
   ) {
-    this.identity = existsSync(file) ? loadIdentity(file) : loadIdentity(file)
+    this.identity = newIdentity()
   }
 
   /** The address for the QR code. */
@@ -107,9 +94,7 @@ export class Relay {
     // The secret travels as the WebSocket's "protocol", which keeps it out of the address.
     const socket = new WebSocket(`${RELAY.replace(/^http/, 'ws')}/host/${this.identity.code}`, [this.identity.secret])
     this.socket = socket
-    let opened = false
     socket.addEventListener('open', () => {
-      opened = true
       this.wait = 1000
       this.set('on')
       this.beat = setInterval(() => {
@@ -130,23 +115,15 @@ export class Relay {
         // not something we understand: ignore it
       }
     })
-    socket.addEventListener('close', (event) => {
+    socket.addEventListener('close', () => {
       if (this.socket !== socket) return
       this.cleanUp()
       if (!this.wanted) return this.set('off')
-      // Refused before it ever opened, with no way in: most likely the code is taken. Start a new party.
-      if (!opened && event.code !== 1006 && event.code !== 1001) this.renew()
       this.set('connecting')
       this.retry = setTimeout(() => this.connect(), this.wait)
       this.wait = Math.min(this.wait * 2, 30_000)
     })
     socket.addEventListener('error', () => undefined)
-  }
-
-  /** Give this computer a new code and secret (after the relay refused the old ones). */
-  private renew(): void {
-    this.identity = newIdentity()
-    writeFileSync(this.file, JSON.stringify(this.identity), { mode: 0o600 })
   }
 
   private send(message: ToRelay): void {
@@ -159,7 +136,7 @@ export class Relay {
       this.streams.delete(message.id)
       return
     }
-    const { origin, token } = this.local()
+    const { origin, token, key } = this.local()
     const url = new URL(message.path, 'http://relay.invalid')
     const path = hostPath(url.pathname, url.search, this.identity.code, token)
 
@@ -168,7 +145,7 @@ export class Relay {
       try {
         const response = await fetch(origin + path, {
           method: message.method,
-          headers: { 'X-Client': message.client, 'Accept-Language': message.language, ...(message.body == null ? {} : { 'Content-Type': 'application/json' }) },
+          headers: { 'X-Relay': key, 'X-Client': message.client, 'Accept-Language': message.language, ...(message.body == null ? {} : { 'Content-Type': 'application/json' }) },
           body: message.body ?? undefined,
         })
         const type = response.headers.get('content-type') ?? 'application/octet-stream'
@@ -187,7 +164,7 @@ export class Relay {
     const stop = new AbortController()
     this.streams.set(message.id, stop)
     try {
-      const response = await fetch(origin + path, { headers: { 'Accept-Language': message.language }, signal: stop.signal })
+      const response = await fetch(origin + path, { headers: { 'X-Relay': key, 'Accept-Language': message.language }, signal: stop.signal })
       const reader = response.body!.getReader()
       const decoder = new TextDecoder()
       for (;;) {

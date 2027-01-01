@@ -222,8 +222,7 @@ const server = new LocalServer({
 
 // The line to the internet relay, for phones that are not on this network. Off unless chosen.
 const relay = new Relay(
-  path.join(app.getPath('userData'), 'relay.json'),
-  () => ({ origin: `http://127.0.0.1:${server.port}`, token: server.remoteToken }),
+  () => ({ origin: `http://127.0.0.1:${server.port}`, token: server.remoteToken, key: server.relayKey }),
   () => void remoteInfo().then((remote) => window?.webContents.send('remote', remote)),
 )
 

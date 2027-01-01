@@ -4,16 +4,31 @@
  * A phone on any network opens https://<this>/r/<code>. The computer running
  * the app holds one WebSocket open to the same party. Every request from a
  * phone is handed to the computer and its answer handed back; nothing about a
- * party is kept here once it is over, and nothing is read on the way through.
+ * party is kept here, and nothing is read on the way through.
+ *
+ * Every party shares this one address, so nothing a party's computer sends is
+ * ever served as a page or a script: the remote's page is the relay's own
+ * copy, a computer's answers go out only as data (JSON) or as a picture, and
+ * the page may not register a service worker. Otherwise one party's computer
+ * could run code in another party's phones.
  */
 import { DurableObject } from 'cloudflare:workers'
-import { ANSWER_WITHIN, CODE, MAX_PHONES, MAX_REQUEST, MAX_RESPONSE, METHODS, SECRET, type Method, type ToHost, type ToRelay } from '../../src/shared/relayProtocol'
+import { ANSWER_WITHIN, CODE, codeFromDigest, MAX_PHONES, MAX_REQUEST, MAX_RESPONSE, METHODS, SECRET, type Method, type ToHost, type ToRelay } from '../../src/shared/relayProtocol'
+import { assembleRemote } from '../../src/shared/remotePage'
+// The remote's page, as this version of the relay was deployed with it.
+import remoteHtml from '../../resources/remote/index.html'
 
 interface Env {
   PARTY: DurableObjectNamespace<Party>
 }
 
-const text = (status: number, message: string) => new Response(message, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
+/** On anything that is not the page: nothing in it may run, load or be framed. */
+const INERT = "default-src 'none'; sandbox; frame-ancestors 'none'"
+/** On the page: its own inline script and style, pictures from here and from YouTube's thumbnails, and nothing else. */
+const PAGE = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; connect-src 'self'; media-src 'self' blob:; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+const text = (status: number, message: string) =>
+  new Response(message, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': INERT } })
 
 /** The party a request belongs to: named in the address, or for pictures remembered in a cookie. */
 function partyOf(request: Request, url: URL): string | null {
@@ -29,6 +44,8 @@ function partyOf(request: Request, url: URL): string | null {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
+    // No page here has a service worker, and none may be given one.
+    if (request.headers.has('Service-Worker')) return text(403, 'Not allowed')
     if (url.pathname === '/') return text(200, 'Open Karaoke relay. Scan the code in the app to join a party.')
     const code = partyOf(request, url)
     if (!code) return text(404, 'Not found')
@@ -37,6 +54,32 @@ export default {
 }
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+
+/** A request's body as text, or false if it is bigger than a phone has any reason to send. Stops reading at the limit. */
+async function limited(request: Request): Promise<string | false> {
+  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_REQUEST) return false
+  if (!request.body) return ''
+  const reader = request.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > MAX_REQUEST) {
+      await reader.cancel()
+      return false
+    }
+    parts.push(value)
+  }
+  const whole = new Uint8Array(size)
+  let at = 0
+  for (const part of parts) {
+    whole.set(part, at)
+    at += part.length
+  }
+  return new TextDecoder().decode(whole)
+}
 
 export class Party extends DurableObject<Env> {
   /** Phone requests waiting for the host's answer. */
@@ -71,13 +114,10 @@ export class Party extends DurableObject<Env> {
       if (request.headers.get('Upgrade') !== 'websocket') return text(426, 'Expected a WebSocket')
       const secret = request.headers.get('Sec-WebSocket-Protocol') ?? ''
       if (!SECRET.test(secret)) return text(400, 'Bad secret')
-      // The first computer to claim a code owns it; only the same secret may claim it again.
-      const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-      const owner = await this.ctx.storage.get<string>('owner')
-      if (owner && owner !== digest) return text(403, 'This party belongs to another computer')
-      if (!owner) await this.ctx.storage.put('owner', digest)
-      // A party unused for a month is forgotten, so its code can be claimed afresh.
-      await this.ctx.storage.setAlarm(Date.now() + 30 * 24 * 3600 * 1000)
+      // A code is made from its secret, so only the holder of the secret can answer for it,
+      // with nothing kept here to say so and no way for a code to pass to anyone else later.
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))
+      if (codeFromDigest(digest) !== code) return text(403, 'This party belongs to another computer')
       for (const old of this.ctx.getWebSockets('host')) old.close(1012, 'Replaced by a newer connection')
       const pair = new WebSocketPair()
       this.ctx.acceptWebSocket(pair[1], ['host'])
@@ -88,6 +128,22 @@ export class Party extends DurableObject<Env> {
     if (!METHODS.includes(request.method as Method)) return text(405, 'Method not allowed')
     if (!this.host) return first === 'r' ? offline() : text(503, 'The computer is not connected')
     const language = (request.headers.get('Accept-Language') ?? '').slice(0, 200)
+
+    // The remote's page: the relay's own copy, never anything the computer sent.
+    if (first === 'r') {
+      if (request.method !== 'GET') return text(405, 'Method not allowed')
+      return new Response(assembleRemote(remoteHtml, language), {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+          'Content-Security-Policy': PAGE,
+          // Pictures are asked for without the party's code, so the page leaves it in a cookie.
+          'Set-Cookie': `party=${code}; Path=/cover; Max-Age=86400; Secure; HttpOnly; SameSite=Lax`,
+        },
+      })
+    }
     const id = `${++this.next}`
 
     // Its live connection: held open, fed by the host.
@@ -103,8 +159,8 @@ export class Party extends DurableObject<Env> {
     }
 
     // Anything else: one question, one answer.
-    const body = request.method === 'POST' ? await request.text() : null
-    if (body && body.length > MAX_REQUEST) return text(413, 'Request too large')
+    const body = request.method === 'POST' ? await limited(request) : null
+    if (body === false) return text(413, 'Request too large')
     const answer = await new Promise<Extract<ToRelay, { t: 'res' }> | null>((resolve) => {
       this.waiting.set(id, resolve)
       setTimeout(() => resolve(null), ANSWER_WITHIN)
@@ -112,10 +168,13 @@ export class Party extends DurableObject<Env> {
     })
     this.waiting.delete(id)
     if (!answer) return text(504, 'The computer did not answer')
-    const headers = new Headers({ 'Content-Type': answer.type, 'Cache-Control': answer.cache ?? 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' })
-    // Pictures are asked for without the party's code, so the page leaves it in a cookie.
-    if (first === 'r') headers.append('Set-Cookie', `party=${code}; Path=/cover; Max-Age=86400; Secure; HttpOnly; SameSite=Lax`)
-    return new Response(answer.base64 ? bytes(answer.body) : answer.body, { status: answer.status, headers })
+    // Whatever the computer says it is sending, it goes out as data or as a picture, and nothing else.
+    const type = first === 'api' ? 'application/json; charset=utf-8' : /^image\/(jpeg|png|webp)$/.test(answer.type) ? answer.type : null
+    if (!type || (first === 'api') === answer.base64) return text(502, 'The computer sent something unexpected')
+    const status = Number.isInteger(answer.status) && answer.status >= 200 && answer.status <= 599 ? answer.status : 502
+    const cache = first === 'cover' && status === 200 ? 'private, max-age=3600' : 'no-store'
+    const headers = { 'Content-Type': type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': INERT }
+    return new Response(answer.base64 ? bytes(answer.body) : answer.body, { status, headers })
   }
 
   /** Forget a phone's live connection, and tell the host if it was the phone that left. */
@@ -158,11 +217,6 @@ export class Party extends DurableObject<Env> {
 
   webSocketError(): void {
     this.webSocketClose()
-  }
-
-  async alarm(): Promise<void> {
-    if (!this.host) await this.ctx.storage.deleteAll()
-    else await this.ctx.storage.setAlarm(Date.now() + 30 * 24 * 3600 * 1000)
   }
 }
 

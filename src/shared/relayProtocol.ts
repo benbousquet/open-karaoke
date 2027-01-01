@@ -30,6 +30,15 @@ export type ToRelay =
 
 /** A party's code: what is in the QR code, and all a phone needs to join. */
 export const CODE = /^[a-z2-7]{12}$/
+
+const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
+/**
+ * The code that belongs to a secret: twelve letters taken from the SHA-256 of
+ * the secret. Only the holder of the secret can answer for its code, for ever,
+ * with nothing kept anywhere to say so; and a code cannot be claimed by
+ * anyone else once a party is over.
+ */
+export const codeFromDigest = (digest: Uint8Array): string => [...digest.slice(0, 12)].map((byte) => BASE32[byte % 32]).join('')
 /** The host's own secret for its code: nobody else may answer for that party. */
 export const SECRET = /^[A-Za-z0-9_-]{32,64}$/
 
@@ -42,12 +51,12 @@ export const ANSWER_WITHIN = 20_000
 export const MAX_PHONES = 60
 
 /**
- * The paths a phone may ask for, as the host's own server knows them, or null.
- * `/r/<code>` is the remote's page, `/api/<code>/…` its requests, `/cover/<id>` a song's picture.
- * Nothing else on the host can be reached through the relay.
+ * The paths the relay passes to the host, as the host's own server knows them, or null.
+ * `/api/<code>/…` are the remote's requests, `/cover/<id>` a song's picture.
+ * Nothing else on the host can be reached through the relay; the remote's page
+ * itself is the relay's own copy, never the host's.
  */
 export function hostPath(pathname: string, search: string, code: string, token: string): string | null {
-  if (pathname === `/r/${code}`) return `/r/${token}`
   if (pathname.startsWith(`/api/${code}/`)) {
     const rest = pathname.slice(`/api/${code}/`.length)
     // A route, then perhaps the id of a queue entry, then perhaps what to do to it.

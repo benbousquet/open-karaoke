@@ -8,5 +8,7 @@
     "bindings": [{ "name": "PARTY", "class_name": "Party" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }],
+  // The remote's page is bundled in as text, so the relay serves its own copy of it.
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
   "observability": { "enabled": false }
 }
