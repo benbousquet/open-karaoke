@@ -14,7 +14,7 @@ import { startStandIn } from './standin'
 
 const standIn = await startStandIn()
 const provider = standIn.origin
-const relay = await startRelay({ migrations: ['0002_accounts.sql'], vars: standIn.vars })
+const relay = await startRelay({ migrations: ['0001_charts.sql', '0002_accounts.sql'], vars: standIn.vars })
 const { origin } = relay
 
 /** Follow a sign-in as a browser would, up to the address the relay finally sends it to. */
@@ -137,9 +137,14 @@ try {
   check('with every session under it', left[0].accounts === 0 && left[0].sessions === 0 && (await fetch(`${origin}/account`, { headers: bearer(github.token) })).status === 401)
 
   // ---- limits
+  const asPicture = await fetch(`${origin}/auth/github/start?party=abcdefgh2345`, { redirect: 'manual', headers: { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'image' } })
+  check('a sign-in asked for as a picture on some other page is turned away', asPicture.status === 400 && !asPicture.headers.get('Location'))
+  const lastSession = await appSignIn('google', '1001')
   let refused = 0
   for (let tries = 0; tries < 35; tries++) if ((await fetch(`${origin}/account`, { method: 'PATCH', headers: bearer(google.token), body: JSON.stringify({ nickname: `N${tries}` }) })).status === 429) refused++
   check('changes to an account are rate-limited', refused > 0 && refused < 35)
+  check('a flood of changes does not stop the owner signing out', (await fetch(`${origin}/auth/signout`, { method: 'POST', headers: bearer(lastSession.token) })).status === 200 && (await fetch(`${origin}/account`, { headers: bearer(lastSession.token) })).status === 401)
+  check('or deleting the account', (await fetch(`${origin}/account`, { method: 'DELETE', headers: bearer(google.token) })).status === 200)
   let stopped = 0
   for (let tries = 0; tries < 25; tries++) if ((await fetch(`${origin}/auth/exchange`, { method: 'POST', body: '{}' })).status === 429) stopped++
   check('so is collecting a session', stopped > 0)

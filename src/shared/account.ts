@@ -188,9 +188,29 @@ export const LIMITS = {
   signIn: { name: 'signin', max: 40, seconds: 600 },
   /** Swapping the app's one-time code for a session, per network address. */
   exchange: { name: 'exchange', max: 20, seconds: 600 },
-  /** Changing a nickname, signing out, deleting: per account. */
+  /** Changing a nickname: per account. */
   account: { name: 'account', max: 30, seconds: 3600 },
+  /**
+   * Deleting the account: per account, counted apart from nickname changes so
+   * that nothing else done with a session can use up the owner's chance to delete.
+   * Signing out is not limited at all: it only ever removes the session that asks.
+   */
+  remove: { name: 'remove', max: 5, seconds: 3600 },
 } as const satisfies Record<string, Limit>
+
+/**
+ * What a network address is counted as. An IPv4 address is itself. An IPv6
+ * address is its first 64 bits: one home or phone is handed that whole range,
+ * so counting each address in it apart would be no limit at all.
+ */
+export function networkOf(address: string): string {
+  if (!address.includes(':')) return address
+  const [head, tail = ''] = address.toLowerCase().split('%')[0].split('::')
+  const front = head ? head.split(':') : []
+  const back = tail ? tail.split(':') : []
+  const groups = address.includes('::') ? [...front, ...Array<string>(Math.max(0, 8 - front.length - back.length)).fill('0'), ...back] : front
+  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':') + '::/64'
+}
 
 /** The window `now` (milliseconds) falls in, and when that window ends (seconds since 1970). */
 export function limitWindow(limit: Limit, now: number): { start: number; end: number } {

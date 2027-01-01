@@ -12,9 +12,11 @@ const NAMES: Record<Provider, string> = { github: 'GitHub', google: 'Google', ap
  * sign out and delete.
  *
  * An account is only for publishing. Everything else in the app works without
- * one, and the section says so before offering anything.
+ * one, and the section says so before offering anything. With Open Karaoke
+ * cloud switched off the app does not contact its servers, so nothing here can
+ * be done and the section only says so.
  */
-export function AccountSetting() {
+export function AccountSetting({ cloud }: { cloud: boolean }) {
   const [state, setState] = useState<AccountState | null>(null)
   const [nickname, setNickname] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -26,7 +28,8 @@ export function AccountSetting() {
     const stop = window.utabako.onAccount?.(setState)
     void window.utabako.getAccount?.().then(setState, () => undefined)
     return stop
-  }, [])
+    // Asked again when the cloud is switched back on.
+  }, [cloud])
   const signedInAs = state?.account?.nickname
   useEffect(() => setNickname(signedInAs ?? ''), [signedInAs])
 
@@ -56,6 +59,10 @@ export function AccountSetting() {
         </div>
       </div>
 
+      {!cloud ? (
+        <p className="account-note">{t('settings.account.cloudOff')}</p>
+      ) : (
+        <>
       {!account && state.signingIn && (
         <div className="account-actions">
           <span role="status">{t('settings.account.waiting')}</span>
@@ -136,6 +143,8 @@ export function AccountSetting() {
         <button onClick={() => void window.utabako.openPolicy('privacy')}>{t('settings.account.privacy')}</button>
         <button onClick={() => void window.utabako.openPolicy('terms')}>{t('settings.account.terms')}</button>
       </div>
+        </>
+      )}
     </section>
   )
 }

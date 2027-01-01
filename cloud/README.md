@@ -36,6 +36,23 @@ deploys it. Deploying bundles the remote's page as it is in the checkout, so
 deploy after changing the remote. `wrangler` writes a `.wrangler` folder here
 that names your Cloudflare account; it is ignored by git and must stay so.
 
+## Shared charts
+
+The relay also answers `GET /charts/<video id>?seconds=<length>` with the best
+shared chart for that YouTube video, for a recording of that length: someone's
+fine-tuned lyric timings and pitch map (`../src/shared/chart.ts`). A chart
+holds no lyric text, audio or video. The app asks only when **Shared charts**
+is switched on in Settings.
+
+Charts live in the same D1 database as accounts ("Switching it on", below),
+which is not made yet; until it is, every lookup answers "no chart".
+Charts cannot be uploaded from the app yet. To add one by hand:
+
+```bash
+bun scripts/chart/export.ts "<song>.uta" --sql > chart.sql
+```
+
+then, in this folder, `bunx wrangler d1 execute open-karaoke --remote --file chart.sql`.
 ## Accounts
 
 An account is only needed to publish something. It is a sign-in with GitHub,
@@ -71,10 +88,14 @@ runs the checks: every sign-in, what is kept, and what must be refused.
 Run these in this folder. `<relay>` is the relay's public address, for example
 the `workers.dev` address `wrangler deploy` prints.
 
-1. **The database.**
+1. **The database** (one, for shared charts and accounts).
 
    ```bash
    bunx wrangler d1 create open-karaoke
+   ```
+
+   ```bash
+   bunx wrangler d1 execute open-karaoke --remote --file migrations/0001_charts.sql
    ```
 
    ```bash

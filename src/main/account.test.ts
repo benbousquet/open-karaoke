@@ -106,17 +106,20 @@ describe('the app’s account', () => {
     expect(changes).toBeGreaterThan(0)
   })
 
-  it('takes nothing from a page that is not the end of its own sign-in', async () => {
+  it('is not ended by a page that is not the end of its own sign-in', async () => {
     const account = make()
     browser = async (address) => {
       const port = new URL(address).searchParams.get('port')
       expect((await fetch(`http://127.0.0.1:${port}/signed-in?code=short`)).status).toBe(404)
       expect((await fetch(`http://127.0.0.1:${port}/other?code=${randomToken()}`)).status).toBe(404)
-      // A code the relay never issued for this app's challenge.
-      await fetch(`http://127.0.0.1:${port}/signed-in?code=${randomToken()}`)
+      // A code the relay never issued for this app's challenge: refused, and the app goes on waiting.
+      expect((await fetch(`http://127.0.0.1:${port}/signed-in?code=${randomToken()}`)).status).toBe(400)
+      expect(account.state()).toMatchObject({ account: null, signingIn: true })
+      // Then the real one arrives.
+      await signsIn(address)
     }
-    expect(await account.signIn('github', 'All <done>')).toBe(false)
-    expect(account.state().account).toBeNull()
+    expect(await account.signIn('github', 'All <done>')).toBe(true)
+    expect(account.state().account?.nickname).toBe('Singer 1234')
   })
 
   it('can be cancelled while the browser is open', async () => {
@@ -169,5 +172,22 @@ describe('the app’s account', () => {
     expect(await account.remove()).toBe(true)
     expect(account.state().account).toBeNull()
     expect(existsSync(path.join(folder, 'account.bin'))).toBe(false)
+  })
+
+  it('asks the relay nothing while Open Karaoke cloud is switched off', async () => {
+    let cloud = true
+    const account = new Account(path.join(folder, 'account.bin'), origin, vault(), (address) => browser(address), () => changes++, () => cloud)
+    await account.signIn('github', 'All <done>')
+    cloud = false
+    let opened = 0
+    browser = async () => void opened++
+    expect(await account.signIn('google', 'x')).toBe(false)
+    expect(opened).toBe(0)
+    expect(await account.rename('Other')).toBe(false)
+    expect(await account.remove()).toBe(false)
+    await account.signOut()
+    // Still signed in here and there: nothing was sent, so nothing is pretended.
+    expect((await account.refresh()).account?.nickname).toBe('Singer 1234')
+    expect(relay.sessions.size).toBe(1)
   })
 })

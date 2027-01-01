@@ -99,6 +99,8 @@ export function authorizeAddress(provider: Provider, env: ProviderEnv, signIn: P
 }
 
 const WITHIN = 8000
+/** A Worker sends no User-Agent of its own, and GitHub refuses requests without one. */
+const AGENT = 'open-karaoke-relay'
 
 async function askJson(address: string, init: RequestInit): Promise<Record<string, unknown> | null> {
   try {
@@ -122,12 +124,12 @@ export async function identify(provider: Provider, env: ProviderEnv, code: strin
   const secret = provider === 'github' ? env.GITHUB_CLIENT_SECRET! : provider === 'google' ? env.GOOGLE_CLIENT_SECRET! : await appleSecret(env, client, now)
   if (!secret) return null
   const form = new URLSearchParams({ client_id: client, client_secret: secret, code, code_verifier: signIn.verifier, redirect_uri: signIn.redirect, grant_type: 'authorization_code' })
-  const token = await askJson(at.token, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() })
+  const token = await askJson(at.token, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': AGENT }, body: form.toString() })
   if (!token) return null
 
   if (provider === 'github') {
     if (typeof token.access_token !== 'string' || !at.user) return null
-    const user = await askJson(at.user, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token.access_token}`, 'User-Agent': 'open-karaoke-relay' } })
+    const user = await askJson(at.user, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token.access_token}`, 'User-Agent': AGENT } })
     return providerUser(user?.id)
   }
   return idTokenSubject(jwtClaims(token.id_token), { issuers: at.issuers ?? [], audience: client, nonce: signIn.nonce, now })

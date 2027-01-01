@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { base64url, CHALLENGE, cleanNickname, cookie, fromBase64url, idTokenSubject, isProvider, jwtClaims, LIMITS, limitWindow, pkceChallenge, providerUser, randomToken, returnAddress, sameSecret, setCookie, sha256Hex, signInTarget, startingNickname, TOKEN } from './account'
+import { base64url, CHALLENGE, cleanNickname, cookie, fromBase64url, idTokenSubject, isProvider, jwtClaims, LIMITS, limitWindow, networkOf, pkceChallenge, providerUser, randomToken, returnAddress, sameSecret, setCookie, sha256Hex, signInTarget, startingNickname, TOKEN } from './account'
 
 const jwt = (claims: unknown) => `${base64url(new TextEncoder().encode('{"alg":"none"}'))}.${base64url(new TextEncoder().encode(JSON.stringify(claims)))}.sig`
 
@@ -149,5 +149,15 @@ describe('rate limits', () => {
     expect(first).toEqual({ start: 1_200_000, end: 1_200_600 })
     expect(limitWindow(limit, 1_200_599_999)).toEqual(first)
     expect(limitWindow(limit, 1_200_600_000).start).toBe(1_200_600)
+  })
+
+  it('counts a whole IPv6 range as one network, and an IPv4 address as itself', () => {
+    expect(networkOf('203.0.113.7')).toBe('203.0.113.7')
+    expect(networkOf('2001:db8:12:3400:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:12:3400::/64')
+    expect(networkOf('2001:0DB8:0012:3400::1')).toBe('2001:db8:12:3400::/64')
+    expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(networkOf('::1')).toBe('0:0:0:0::/64')
+    expect(networkOf('2001:db8:12:3400:1::2')).toBe(networkOf('2001:db8:12:3400:ffff::9'))
+    expect(networkOf('2001:db8:12:3401::2')).not.toBe(networkOf('2001:db8:12:3400::2'))
   })
 })

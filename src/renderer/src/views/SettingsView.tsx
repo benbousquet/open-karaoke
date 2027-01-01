@@ -1,5 +1,4 @@
 import { Mascot } from '../Mascot'
-import type { UpdateCheck } from '@shared/types'
 import { useState, type ReactNode } from 'react'
 import { AUTO_DELAY_KEY } from '@shared/autoDelay'
 import { LANGUAGES, getLanguage, setLanguage, t } from '@shared/i18n'
@@ -8,7 +7,7 @@ import { loadMicDelay } from '../audio/calibrate'
 import { playTestSound } from '../audio/output'
 import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
-import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, TapeIcon, TargetIcon } from '../icons'
+import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon } from '../icons'
 import { AccountSetting } from './AccountSetting'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
@@ -29,7 +28,7 @@ function Head({ icon, title, children }: { icon: ReactNode; title: string; child
 }
 
 /** The app's settings: language, scoring, speakers and microphones. */
-export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: ScoringChoice; onMicSetup(): void; onSetup(): void }) {
+export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; sharedCharts: boolean; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -78,6 +77,40 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="setting">
+        <Head icon={<StarIcon />} title={t('settings.charts')}>
+          {t('settings.charts.hint')}
+        </Head>
+        <div className="language" role="group" aria-label={t('settings.charts')}>
+          {[false, true].map((on) => (
+            <button key={String(on)} aria-pressed={sharedCharts === on} disabled={!cloud} onClick={() => void window.utabako.useSharedCharts?.(on)}>
+              {t(on ? 'settings.charts.on' : 'settings.charts.off')}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="setting stacked">
+        <div className="setting-row split">
+          <Head icon={<GlobeIcon />} title={t('settings.cloud')}>
+            {t('settings.cloud.hint')}
+          </Head>
+          <div className="language" role="group" aria-label={t('settings.cloud')}>
+            {[true, false].map((on) => (
+              <button key={String(on)} aria-pressed={cloud === on} onClick={() => void window.utabako.setCloud?.(on)}>
+                {t(on ? 'settings.cloud.on' : 'settings.cloud.off')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ul className="cloud-list" data-off={!cloud || undefined}>
+          <li>{t('settings.cloud.relay')}</li>
+          <li>{t('settings.cloud.charts')}</li>
+          <li>{t('settings.cloud.scores')}</li>
+        </ul>
+        <p className="setting-reading">{t(cloud ? 'settings.cloud.keeps' : 'settings.cloud.offNow')}</p>
       </section>
 
       <section className="setting stacked">
@@ -139,9 +172,7 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
         </div>
       </section>
 
-      <AccountSetting />
-
-      <VersionLine />
+      <AccountSetting cloud={cloud} />
 
       <p className="settings-foot">
         <button className="ghost" onClick={onSetup}>
@@ -149,34 +180,5 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
         </button>
       </p>
     </div>
-  )
-}
-
-
-/** Which version this is, and a button that looks for a newer one. */
-function VersionLine() {
-  const [found, setFound] = useState<UpdateCheck | null>(null)
-  const [checking, setChecking] = useState(false)
-  const check = async () => {
-    setChecking(true)
-    // (`?.` because a window left open across an update may have an older bridge without this.)
-    const result = await window.utabako.checkForUpdates?.().catch(() => null)
-    setFound(result ?? null)
-    setChecking(false)
-  }
-  const said: Record<UpdateCheck['state'], string> = {
-    latest: t('settings.update.latest'),
-    available: t('settings.update.available', { version: found?.version ?? '' }),
-    failed: t('settings.update.failed'),
-    unpackaged: t('settings.update.unpackaged'),
-  }
-  return (
-    <p className="settings-version">
-      {found && <b>{t('settings.update.version', { version: found.current })}</b>}
-      <button className="secondary" disabled={checking} onClick={() => void check()}>
-        {t(checking ? 'settings.update.checking' : 'settings.update.check')}
-      </button>
-      <span role="status">{found && !checking ? said[found.state] : ''}</span>
-    </p>
   )
 }

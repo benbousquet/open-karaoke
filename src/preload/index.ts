@@ -29,7 +29,9 @@ const api: UtabakoApi = {
   renameAccount: (nickname) => ipcRenderer.invoke('account:rename', nickname),
   deleteAccount: () => ipcRenderer.invoke('account:delete'),
   openPolicy: (page) => ipcRenderer.invoke('account:policy', page),
+  useSharedCharts: (on) => ipcRenderer.invoke('charts:use', on),
   bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
+  setCloud: (on) => ipcRenderer.invoke('cloud:set', on),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),
   openFirewall: () => ipcRenderer.invoke('remote:openFirewall'),
   videoInfo: (url) => ipcRenderer.invoke('video:info', url),
@@ -42,7 +44,8 @@ const api: UtabakoApi = {
   startNext: () => ipcRenderer.invoke('stage:next'),
   singNow: (songId, singer) => ipcRenderer.invoke('stage:sing', songId, singer),
   finishSong: () => ipcRenderer.invoke('stage:finish'),
-  songInKey: (songId, semitones) => ipcRenderer.invoke('song:key', songId, semitones),
+  songInKey: (songId, semitones, tempo) => ipcRenderer.invoke('song:key', songId, semitones, tempo),
+  openPractice: (songId) => ipcRenderer.invoke('practice:open', songId),
   recordScore: (songId, singer, score, key, mode) => ipcRenderer.invoke('score:record', songId, singer, score, key, mode),
   performances: () => ipcRenderer.invoke('performance:list'),
   savePerformance: (draft, wav) => ipcRenderer.invoke('performance:save', draft, wav),
@@ -58,6 +61,7 @@ const api: UtabakoApi = {
   songScores: (songId) => ipcRenderer.invoke('score:get', songId),
   getUpdate: () => ipcRenderer.invoke('update:get'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  getVersion: () => ipcRenderer.invoke('app:version'),
   onUpdate: (listener) => {
     const handler = (_event: IpcRendererEvent, status: UpdateStatus | null) => listener(status)
     ipcRenderer.on('update', handler)

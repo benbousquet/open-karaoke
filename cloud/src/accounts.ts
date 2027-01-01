@@ -17,7 +17,7 @@
  *
  * Signing in is needed only to publish. Nothing else on the relay asks for it.
  */
-import { cleanNickname, cookie, HANDOFF_SECONDS, isProvider, LIMITS, limitWindow, pkceChallenge, randomToken, returnAddress, sameSecret, SESSION_COOKIE, SESSION_SECONDS, setCookie, sha256Hex, SIGN_IN_COOKIE, SIGN_IN_SECONDS, signInTarget, startingNickname, TOKEN, PROVIDERS, type AccountInfo, type Limit, type Provider, type SignInTarget } from '../../src/shared/account'
+import { cleanNickname, cookie, HANDOFF_SECONDS, isProvider, LIMITS, limitWindow, networkOf, pkceChallenge, randomToken, returnAddress, sameSecret, SESSION_COOKIE, SESSION_SECONDS, setCookie, sha256Hex, SIGN_IN_COOKIE, SIGN_IN_SECONDS, signInTarget, startingNickname, TOKEN, PROVIDERS, type AccountInfo, type Limit, type Provider, type SignInTarget } from '../../src/shared/account'
 import { json, jsonBody, page, redirect, text } from './http'
 import { authorizeAddress, identify, isConfigured, type ProviderEnv } from './providers'
 
@@ -37,7 +37,7 @@ export const originOf = (url: URL, env: AccountEnv): string => (env.PUBLIC_ORIGI
 
 /** A stand-in for a network address in the limits table: a fingerprint, not the address. */
 async function addressKey(request: Request): Promise<string> {
-  return (await sha256Hex(`address:${request.headers.get('CF-Connecting-IP') ?? 'unknown'}`)).slice(0, 24)
+  return (await sha256Hex(`address:${networkOf(request.headers.get('CF-Connecting-IP') ?? 'unknown')}`)).slice(0, 24)
 }
 
 /** Count one more of `limit` for `who`; false once they are over it for now. */
@@ -79,10 +79,10 @@ export async function sessionOf(request: Request, env: AccountEnv, now = Date.no
  * The app's bearer token is proof by itself. A cookie is sent by the browser
  * whoever asks, so a change made with one must come from the relay's own page.
  */
-export function ownRequest(request: Request, url: URL, session: Session): boolean {
+export function ownRequest(request: Request, url: URL, env: AccountEnv, session: Session): boolean {
   if (session.via === 'bearer') return true
   const site = request.headers.get('Sec-Fetch-Site')
-  return request.headers.get('Origin') === url.origin && (site == null || site === 'same-origin')
+  return request.headers.get('Origin') === originOf(url, env) && (site == null || site === 'same-origin')
 }
 
 async function newSession(db: D1Database, accountId: string, now: number): Promise<string> {
@@ -127,6 +127,10 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
     if (method !== 'GET') return text(405, 'Method not allowed')
     const provider = parts[1]
     if (!isProvider(provider) || !isConfigured(provider, env)) return problem(404, 'That way of signing in is not available.')
+    // A sign-in is a page the browser goes to. Anything else (a picture or a script on some
+    // other site, say) is turned away before it is counted, so it cannot use up a network's sign-ins.
+    const mode = request.headers.get('Sec-Fetch-Mode')
+    if (mode != null && mode !== 'navigate') return text(400, 'Open this address in the browser itself.')
     if (!(await within(db, LIMITS.signIn, await addressKey(request), now))) return problem(429, 'Too many sign-ins from this network. Wait a few minutes.')
     const callback = `${originOf(url, env)}/auth/${provider}/callback`
 
@@ -213,13 +217,15 @@ export async function accounts(request: Request, url: URL, env: AccountEnv): Pro
     return response
   }
   if (!session) return signOut ? withCookie(json(200, { ok: true }), gone) : json(401, { error: 'Not signed in' })
-  if (!ownRequest(request, url, session)) return json(403, { error: 'Not allowed from here' })
-  if (!(await within(db, LIMITS.account, session.account.id, now))) return tooMany()
+  if (!ownRequest(request, url, env, session)) return json(403, { error: 'Not allowed from here' })
 
+  // Signing out is never refused for being too frequent: it removes only the session that asks.
   if (signOut) {
     await db.prepare('delete from session where token_hash = ?1').bind(session.tokenHash).run()
     return withCookie(json(200, { ok: true }), session.via === 'cookie' ? gone : [])
   }
+
+  if (!(await within(db, method === 'DELETE' ? LIMITS.remove : LIMITS.account, session.account.id, now))) return tooMany()
 
   if (method === 'PATCH') {
     const nickname = cleanNickname((await jsonBody(request))?.nickname)

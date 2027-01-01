@@ -55,6 +55,7 @@ export class Account {
    * @param vault   the operating system's secure store
    * @param browse  opens an address in the system browser
    * @param changed called whenever `state()` would answer differently
+   * @param allowed whether the app may talk to Open Karaoke's servers at all (the cloud switch, src/main/cloud.ts)
    */
   constructor(
     private readonly file: string,
@@ -62,6 +63,7 @@ export class Account {
     private readonly vault: Vault,
     private readonly browse: (address: string) => Promise<void>,
     private readonly changed: () => void,
+    private readonly allowed: () => boolean = () => true,
   ) {}
 
   /**
@@ -99,6 +101,8 @@ export class Account {
   }
 
   private async ask(method: string, path: string, body?: unknown): Promise<Response> {
+    // With Open Karaoke cloud switched off, nothing is asked of its servers.
+    if (!this.allowed()) throw new Error('Open Karaoke cloud is switched off')
     return fetch(this.relay + path, {
       method,
       headers: { ...(this.kept ? { Authorization: `Bearer ${this.kept.token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
@@ -160,71 +164,63 @@ export class Account {
   async signIn(provider: Provider, landing: string): Promise<boolean> {
     await this.load()
     this.cancel()
+    if (!this.allowed()) return false
     const verifier = randomToken()
     const challenge = await pkceChallenge(verifier)
-    let code: string
-    try {
-      code = await new Promise<string>((resolve, reject) => {
-        // Only this computer can reach it, and only for as long as the sign-in takes.
-        const server = http.createServer((request, response) => {
-          const url = new URL(request.url ?? '/', 'http://127.0.0.1')
-          const given = url.searchParams.get('code') ?? ''
-          if (request.method !== 'GET' || url.pathname !== '/signed-in' || !TOKEN.test(given)) {
-            response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found')
-            return
-          }
-          response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
-          response.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Karaoke</title>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#061422;color:#eaf6ff;font:600 1.1rem/1.5 system-ui;text-align:center;padding:32px"><p>${escapeHtml(landing)}</p>`)
-          finish()
-          resolve(given)
-        })
-        const timer = setTimeout(() => {
-          finish()
-          reject(new Error('Sign-in took too long'))
-        }, SIGN_IN_WITHIN)
-        const finish = (): void => {
-          clearTimeout(timer)
-          server.close()
-          server.closeIdleConnections()
-          if (this.signingIn === mine) this.signingIn = null
-        }
-        const mine = {
-          stop: () => {
-            finish()
-            reject(new Error('Sign-in was cancelled'))
-          },
-        }
-        this.signingIn = mine
-        server.once('error', (error) => {
-          finish()
-          reject(error)
-        })
-        server.listen(0, '127.0.0.1', () => {
-          const { port } = server.address() as { port: number }
-          this.changed()
-          this.browse(`${this.relay}/auth/${provider}/start?port=${port}&challenge=${challenge}`).catch((error: unknown) => {
-            finish()
-            reject(error instanceof Error ? error : new Error(String(error)))
-          })
-        })
-      })
-    } catch {
-      this.changed()
-      return false
-    }
-    try {
-      const response = await this.ask('POST', '/auth/exchange', { code, verifier })
-      const answer = (await response.json()) as { token?: unknown; account?: unknown }
-      if (response.ok && typeof answer.token === 'string' && TOKEN.test(answer.token) && isAccount(answer.account)) {
+    const page = (text: string) =>
+      `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Karaoke</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#061422;color:#eaf6ff;font:600 1.1rem/1.5 system-ui;text-align:center;padding:32px"><p>${escapeHtml(text)}</p>`
+    const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }
+
+    /** Swap a one-time code for a session. Only the code the relay made for this very sign-in will do. */
+    const exchange = async (code: string): Promise<boolean> => {
+      try {
+        const response = await this.ask('POST', '/auth/exchange', { code, verifier })
+        const answer = (await response.json()) as { token?: unknown; account?: unknown }
+        if (!response.ok || typeof answer.token !== 'string' || !TOKEN.test(answer.token) || !isAccount(answer.account)) return false
         await this.keep({ token: answer.token, account: answer.account })
         return true
+      } catch {
+        return false
       }
-    } catch {
-      // the relay could not be reached to finish: not signed in
     }
+
+    const signedIn = await new Promise<boolean>((resolve) => {
+      // Only this computer can reach it, and only for as long as the sign-in takes.
+      const server = http.createServer((request, response) => {
+        const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+        const given = url.searchParams.get('code') ?? ''
+        if (request.method !== 'GET' || url.pathname !== '/signed-in' || !TOKEN.test(given)) {
+          response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found')
+          return
+        }
+        // A code that is not this sign-in's own changes nothing: the app goes on waiting for the real one,
+        // so nothing else on this computer can end a sign-in by knocking on the door.
+        void exchange(given).then((ok) => {
+          if (!ok) return response.writeHead(400, { 'Content-Type': 'text/plain' }).end('This is not the sign-in Open Karaoke is waiting for.')
+          response.writeHead(200, headers).end(page(landing))
+          finish(true)
+        })
+      })
+      const timer = setTimeout(() => finish(false), SIGN_IN_WITHIN)
+      const finish = (ok: boolean): void => {
+        clearTimeout(timer)
+        server.close()
+        server.closeIdleConnections()
+        if (this.signingIn === mine) this.signingIn = null
+        resolve(ok)
+      }
+      const mine = { stop: () => finish(false) }
+      this.signingIn = mine
+      server.once('error', () => finish(false))
+      server.listen(0, '127.0.0.1', () => {
+        const { port } = server.address() as { port: number }
+        this.changed()
+        this.browse(`${this.relay}/auth/${provider}/start?port=${port}&challenge=${challenge}`).catch(() => finish(false))
+      })
+    })
     this.changed()
-    return false
+    return signedIn
   }
 
   /** Give up on a sign-in that is waiting for the browser. */
@@ -235,7 +231,8 @@ export class Account {
   /** End the session here and on the relay. Signed out here even if the relay cannot be told. */
   async signOut(): Promise<void> {
     await this.load()
-    if (!this.kept) return
+    // Signing out has to reach the relay to end the session there, so it waits for the cloud to be switched back on.
+    if (!this.kept || !this.allowed()) return
     await this.ask('POST', '/auth/signout').catch(() => undefined)
     await this.keep(null)
   }
