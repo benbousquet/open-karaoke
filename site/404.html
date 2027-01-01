@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found: Open Karaoke</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#081226" />
+    <!-- This page is shown for any address that does not exist, however deep, so
+         its own files are named from the top of the site rather than relatively. -->
+    <link rel="icon" type="image/png" href="/media/favicon.png" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <script type="module">
+      import { startSky } from '/js/sky.js'
+      startSky(document.getElementById('sky'), document.getElementById('ground'))
+    </script>
+  </head>
+  <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="aurora" aria-hidden="true"></div>
+
+    <header class="top">
+      <a class="top-brand" href="/" aria-label="Open Karaoke, home">
+        <img src="/media/icon-192.webp" width="36" height="36" alt="" />
+        <span>Open Karaoke</span>
+      </a>
+    </header>
+
+    <main class="lost" id="main">
+      <img class="lost-pose" src="/media/poses/unplugged.webp" width="360" height="360" alt="" />
+      <p class="label">404</p>
+      <h1>There is no page at this address</h1>
+      <p class="hero-sub">
+        The link may be old or mistyped. Everything about Open Karaoke is on one page, and the downloads are on GitHub.
+      </p>
+      <div class="hero-actions">
+        <a class="button gold big" href="/">Go to the page</a>
+        <a class="button big" href="https://github.com/benbousquet/open-karaoke/releases/latest">Download</a>
+      </div>
+    </main>
+
+    <canvas id="ground" aria-hidden="true"></canvas>
+  </body>
+</html>
