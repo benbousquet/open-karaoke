@@ -7464,3 +7464,10 @@ button.link {
 .rail-version p:empty {
   display: none;
 }
+
+/* A split row that opens a card has nothing above it to be set off from. */
+.settings .setting.stacked > .setting-row.split:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  box-shadow: none;
+}
