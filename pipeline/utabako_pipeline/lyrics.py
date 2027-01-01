@@ -86,6 +86,9 @@ class Found:
     # length matches ours closely enough to be sure it is the same song.
     title: str | None = None
     artist: str | None = None
+    # True when the times were made against this very recording (the video's
+    # own captions), not another one of the same song.
+    this_recording: bool = False
 
 
 # ---------------------------------------------------------------- text helpers
@@ -218,6 +221,9 @@ CAPTIONS_ON_SINGING = 0.7
 CAPTIONS_LIKE_LYRICS = 0.5
 # A caption is not counted as on screen for longer than this: many stay up through the break after a line.
 LONGEST_CAPTION_SECONDS = 12.0
+# Captions come up a little before their line is sung. They are moved by no more than this to meet the voice:
+# they were timed against this very video, so a larger disagreement is Whisper's mistake, not theirs.
+MOST_CAPTION_SHIFT = 1.0
 # A pause this long between two captions is marked, so the line before it is not stretched across it.
 CAPTION_GAP_SECONDS = 0.3
 
@@ -362,8 +368,8 @@ def from_captions(
             bounds=list(bounds),
             raw_starts=list(starts),
             raw_bounds=list(bounds),
-            # Captions are timed against this very video.
             same_length=True,
+            this_recording=True,
         )
         return found, language
     return None
@@ -788,7 +794,8 @@ def settle_line_times(
     phrases = phrase_starts(spans or [])
     # A different edit: each section has its own offset, and Whisper's word for where the lines are is taken.
     # (`merge_timing` then puts each line on the voice, or on Whisper's start, as for any song.)
-    parts = sections(found, aligned)
+    # (Captions are of this recording: there is no other edit for them to be of.)
+    parts = [] if found.this_recording else sections(found, aligned)
     if not found.same_length and drifts(found, aligned):
         print("the lyrics database's recording runs at a different speed; its line times are not used")
         found.starts, found.bounds = None, []
@@ -815,6 +822,8 @@ def settle_line_times(
         lead = WHISPER_LATENESS
     shift = _check_offset(found, offset - lead if offset is not None else None, spans or [], phrases, duration, music_start)
     shift = _rescue_offset(found, shift, spans or [], phrases, music_start)
+    if found.this_recording and shift is not None and abs(shift) > MOST_CAPTION_SHIFT:
+        shift = None
     if shift is not None:
         if abs(shift) < MIN_OFFSET_SECONDS:
             shift = 0.0
@@ -1054,7 +1063,7 @@ def build(
                 print(f"word alignment unavailable: {error}")
         shift = settle_line_times(found, aligned, spans, duration, music[0] if music else None)
         if shift:
-            print(f"lyrics database is {shift:+.2f} s off this recording; all lines shifted")
+            print(f"{'the captions are' if kind == 'captions' else 'lyrics database is'} {shift:+.2f} s off this recording; all lines shifted")
         # With trusted line times the released track's place in this recording is known:
         # at the offset measured, or exactly on it when none was needed.
         # (Captions say nothing of the released track: they were timed against the video.)

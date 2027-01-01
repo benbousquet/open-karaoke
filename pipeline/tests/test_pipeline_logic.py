@@ -712,3 +712,24 @@ def test_a_video_address_is_only_made_from_a_well_formed_id():
     assert video_url("-yIEMduRXk_") == "https://www.youtube.com/watch?v=-yIEMduRXk_"
     for bad in ["--exec=rm -rf", "short", "abcdefghijk&x=1", "https://example.com/", None, 12345678901]:
         assert video_url(bad) is None
+
+
+def test_captions_are_never_treated_as_another_edit_of_the_song():
+    # Whisper puts the second half 8.8 s early. For the database that means a different edit; captions
+    # were timed against this very video, so they stay where they are.
+    raw = [13.0 + 7.0 * i for i in range(10)] + [105.0 + 7.0 * i for i in range(10)]
+    sung = [t + 0.1 for t in raw[:10]] + [t - 8.8 for t in raw[10:]]
+    found = _found(raw)
+    found.this_recording = True
+    lyrics.settle_line_times(found, _aligned(sung), _repetitive(raw, sung), duration=294.0, music_start=0.5)
+    assert all(abs(start - at) <= 0.5 for start, at in zip(found.starts, raw))
+
+
+def test_captions_are_moved_a_little_to_meet_the_voice_but_not_far():
+    raw = [10.0 + 6.0 * i for i in range(12)]
+    for late, moved in [(0.5, True), (3.0, False)]:
+        found = _found(raw)
+        found.this_recording = True
+        sung = [t + late for t in raw]
+        lyrics.settle_line_times(found, _aligned(sung), [(t, t + 3.0) for t in sung], duration=120.0, music_start=0.5)
+        assert (abs(found.starts[0] - raw[0]) > 0.2) == moved
