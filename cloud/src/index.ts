@@ -19,6 +19,7 @@ import { assembleRemote } from '../../src/shared/remotePage'
 import remoteHtml from '../../resources/remote/index.html'
 import { accounts, tidy, type AccountEnv } from './accounts'
 import { charts } from './charts'
+import { scores } from './scores'
 import { INERT, limited, text } from './http'
 import { privacy, terms, type PagesEnv } from './pages'
 
@@ -51,6 +52,7 @@ export default {
     if (url.pathname === '/privacy' && request.method === 'GET') return privacy(env)
     if (url.pathname === '/terms' && request.method === 'GET') return terms(env)
     if (url.pathname === '/charts' || url.pathname.startsWith('/charts/')) return charts(request, url, env)
+    if (url.pathname === '/tickets' || url.pathname === '/scores' || url.pathname.startsWith('/scores/')) return scores(request, url, env)
     const code = partyOf(request, url)
     if (!code) return text(404, 'Not found')
     return env.PARTY.get(env.PARTY.idFromName(code)).fetch(request)

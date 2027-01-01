@@ -37,6 +37,7 @@ describe('accepting a chart', () => {
     expect(acceptChart('hello')).toEqual({ refused: 'not a chart' })
     expect(acceptChart({ ...chart, videoId: 'nope' })).toEqual({ refused: 'not a chart' })
     expect(acceptChart({ ...chart, notes: chart.notes.slice(0, 3) })).toEqual({ refused: 'too few notes' })
+    expect(acceptChart({ ...chart, notes: chart.notes.map(([t, , p]) => [t, 0, p]) })).toEqual({ refused: 'not a chart' })
     expect(acceptChart({ ...chart, notes: [...chart.notes].reverse() })).toEqual({ refused: 'out of order' })
     expect(acceptChart({ ...chart, notes: [...chart.notes, [400, 1, 60]] })).toEqual({ refused: 'past the end' })
     expect(acceptChart({ ...chart, span: { start: 0, end: 400 } })).toEqual({ refused: 'past the end' })

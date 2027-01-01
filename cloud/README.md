@@ -91,6 +91,58 @@ bun scripts/chart/export.ts "<song>.uta" --sql > chart.sql
 
 then, in this folder, `bunx wrangler d1 execute open-karaoke --remote --file chart.sql`.
 
+## Public scores
+
+A public score is a **pitch trace**: the line a singer's voice drew through a
+song, one number every fiftieth of a second (`../src/shared/trace.ts`). It is
+not a recording and no sound can be got back out of it; no audio is ever sent.
+With it go the name to show, the key and the scoring mode.
+
+| | Who | |
+|---|---|---|
+| `POST /tickets` | anyone | A start ticket for a song about to be sung against a shared chart |
+| `POST /scores` | signed in | Publish: the trace and its ticket |
+| `GET /scores/<video id>[?chart=<id>]` | anyone | The board for a video's chart, best first |
+| `GET /scores/replay/<score id>` | anyone | One score's trace and the notes it was sung against |
+| `DELETE /scores/<score id>` | its owner | Take it off the board |
+
+How a score is kept honest (the board is for fun, so cheating is discouraged,
+not made impossible):
+
+- **The relay works the score out itself.** The app's own number is never
+  sent. The trace is put through the same code the app scores with
+  (`ScoreKeeper` in `../src/shared/scoring.ts`, by way of `rescore`), against
+  the exact chart version the singer had, in their key.
+- **A start ticket** is asked for as the song begins and handed back with the
+  trace. The singing the trace covers must fit in the time since: a score
+  cannot be made faster than the song can be sung. A ticket is tied to no
+  account (nobody need be signed in to start singing), works once, and only
+  its SHA-256 is kept.
+- **Only a song sung through** goes on the board, and a trace that sits
+  exactly on the notes, or never wavers, is refused (`looksSung`).
+- **Every score has a replay** anyone can look at: the pitch line over the
+  chart's notes.
+
+A board is per chart, so it compares like with like. Each singer has one place
+per chart and mode; a better run replaces it. One account can publish under
+several singers' names. Scores go when their account is deleted, and are
+hidden with their chart when it is withdrawn or its video taken down.
+
+In the app nothing about this happens by itself. **Public scores** in Settings
+(off by default) decides whether a ticket is asked for when a song with a
+shared chart begins, which names the chart to the relay; publishing is a
+button on the results screen, with a sheet that says what is sent. On the
+internet remote a signed-in phone is offered its own turn's score, which goes
+to its own account: the phone collects the run from the computer and hands it
+to the relay itself.
+
+```bash
+bun cloud/test/scores.e2e.ts
+```
+
+runs the checks on this machine (it sings a ten-second song and really waits
+for it).
+
 ## Accounts
 
 An account is only needed to publish something. It is a sign-in with GitHub,
@@ -142,6 +194,10 @@ the `workers.dev` address `wrangler deploy` prints.
 
    ```bash
    bunx wrangler d1 execute open-karaoke --remote --file migrations/0003_chart_sharing.sql
+   ```
+
+   ```bash
+   bunx wrangler d1 execute open-karaoke --remote --file migrations/0004_scores.sql
    ```
 
    Put the id the first command prints into the `d1_databases` line in
@@ -214,7 +270,7 @@ sessions, unfinished sign-ins and counts that have run out.
 
 `DELETE /account` removes the account and everything under it in one batch
 (`deleteAccount` in `src/accounts.ts`). Anything added later that belongs to an
-account must be added there too. Charts the account shared are the one thing
+account must be added there too (its scores and their traces are). Charts the account shared are the one thing
 that stays, as the terms say: they keep being handed out, with no name on them. To remove an account by hand:
 
 ```bash

@@ -24,6 +24,9 @@ import { PitchLane, type TrailPoint } from './PitchLane'
 import { QuickSettings } from './QuickSettings'
 import { startHeartbeat } from './heartbeat'
 import { ScoreReport } from './ScoreReport'
+import { PublicBoard, PublishScore } from '../views/PublicScores'
+import { TraceRecorder } from '@shared/trace'
+import type { TurnInfo } from '@shared/types'
 import { StageStars } from './StageStars'
 
 type Phase = 'loading' | 'playing' | 'paused' | 'results' | 'error'
@@ -105,6 +108,16 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   const [result, setResult] = useState<{ summary: ScoreSummary; analysis: Analysis; voice: VoiceReport; timing: TimingChange[]; run: RunRecord } | null>(null)
   // What the finished run did to the song's board; 'partial' when it stopped too early to count.
   const [standing, setStanding] = useState<Standing | 'partial' | null>(null)
+  /** The pitch line of this run: what a public score is made of, if the singer chooses to publish it. Never sound. */
+  const traced = useRef(new TraceRecorder())
+  /** This run, if it can be published; and which of the sheets about public scores is open. */
+  const [turn, setTurn] = useState<TurnInfo | null>(null)
+  const [sheet, setSheet] = useState<'publish' | 'board' | null>(null)
+  const [publishNote, setPublishNote] = useState('')
+  // As the song begins: its start ticket is asked for, if public scores are switched on (the main process decides).
+  useEffect(() => {
+    void window.utabako.startTurn?.(song.manifest.id)
+  }, [song.manifest.id])
   const [guide, setGuide] = useState(() => stored('guideVolume', 0))
   const [backing, setBacking] = useState(() => stored('backingVolume', 1))
   // How long the microphone runs behind the music, in milliseconds.
@@ -325,6 +338,12 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     }
     if (!scoringNow.current || !micWasOn.current || summary.notesTotal === 0 || summary.score <= 0) return
     if (scrubbed.current || summary.notesTotal < melody.notes.length * FULL_RUN_SHARE) return setStanding('partial')
+    // Sung through: the run is kept (on this computer) so that its singer can choose to publish it.
+    // Nothing is sent by this. It comes to nothing unless public scores are on and the song has a start ticket.
+    void window.utabako
+      .finishTurn?.({ songId: song.manifest.id, singer: singer || t('common.you'), key: keyNow.current, mode: keeper.current.mode, trace: traced.current.finish(), score: summary.score })
+      .then((kept) => recorded.current === result && setTurn(kept))
+      .catch(() => undefined)
     void window.utabako
       .recordScore?.(song.manifest.id, singer || t('common.you'), summary.score, keyNow.current, keeper.current.mode)
       .then((outcome) => recorded.current === result && setStanding(outcome))
@@ -411,6 +430,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         if (current.playing) {
           // What the microphone hears now was sung a moment ago.
           const credit = keeper.current.update(sungAt, dt, sung)
+          traced.current.push(sungAt, sung)
           analyzer.current.update(sungAt, dt, sung, keeper.current.noteAt(sungAt), credit)
           profile.current.push(sungAt, dt, sung, keeper.current.noteAt(sungAt), sungSound)
           // The computer's microphones come first in the list, then the phones: each kind has its own delay.
@@ -581,13 +601,18 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     trail.current = []
     scrubbed.current = false
     recorder.current?.clear()
+    traced.current = new TraceRecorder()
+    setTurn(null)
+    setSheet(null)
+    setPublishNote('')
+    void window.utabako.startTurn?.(song.manifest.id)
     phoneHeard.current = false
     shownCounts.current = {}
     setResult(null)
     current.seek(current.start)
     current.play()
     setPhase('playing')
-  }, [melody])
+  }, [melody, song.manifest.id])
 
   /**
    * Jump to another place in the song.
@@ -608,6 +633,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       if (to < from) {
         keeper.current.rewindTo(to)
         recorder.current?.rewindTo(to)
+        traced.current.rewindTo(to)
         trail.current = trail.current.filter((point) => point.time <= to)
       }
       // The delay finders read the song in order; after a jump they start again.
@@ -1070,8 +1096,29 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           onAgain={restart}
           onNext={() => void onNext().then((started) => !started && onClose())}
           onClose={onClose}
+          extra={
+            turn && (
+              <>
+                {/* A song queued from a phone is its singer's to publish, from that phone: the computer does not offer to. */}
+                {turn.byPhone ? null : publishNote ? (
+                  <span className="publish-note" role="status">
+                    {publishNote}
+                  </span>
+                ) : (
+                  <button className="secondary" onClick={() => setSheet('publish')}>
+                    {t('report.publish')}
+                  </button>
+                )}
+                <button className="ghost" onClick={() => setSheet('board')}>
+                  {t('board.open')}
+                </button>
+              </>
+            )
+          }
         />
       )}
+      {phase === 'results' && turn && sheet === 'publish' && <PublishScore turnId={turn.id} singer={singer || t('common.you')} onNotice={setPublishNote} onDone={() => setPublishNote((note) => note || ' ')} onClose={() => setSheet(null)} />}
+      {phase === 'results' && sheet === 'board' && <PublicBoard songId={song.manifest.id} onClose={() => setSheet(null)} />}
     </div>
   )
 }

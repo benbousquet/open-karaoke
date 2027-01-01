@@ -39,6 +39,8 @@ export function acceptChart(value: unknown): { chart: SharedChart } | { refused:
   const end = chart.audioSeconds + 5
   let last = -1
   for (const [start, length] of chart.notes) {
+    // A note lasts some time: one with no length is not a note.
+    if (length <= 0) return { refused: 'not a chart' }
     if (start < last) return { refused: 'out of order' }
     if (start + length > end) return { refused: 'past the end' }
     last = start

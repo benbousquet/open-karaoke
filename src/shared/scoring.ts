@@ -106,6 +106,8 @@ export interface ScoreSummary {
 export class ScoreKeeper {
   readonly results: NoteResult[]
   private cursor = 0
+  /** The time `noteAt` was last asked about. */
+  private asked = -Infinity
   private offsetSum = 0
   private offsetCount = 0
 
@@ -119,7 +121,11 @@ export class ScoreKeeper {
   /** Index of the note sounding at `time`, or -1 between notes. */
   noteAt(time: number): number {
     const { notes } = this
-    if (this.cursor >= notes.length || time < notes[this.cursor].t) this.cursor = 0
+    // The cursor only ever has to go back when time does (a rewind, or a second voice heard a moment
+    // behind the first). Going forward it carries on from where it was, so a whole song is one pass
+    // over the notes however many readings there are.
+    if (time < this.asked) this.cursor = 0
+    this.asked = time
     while (this.cursor < notes.length && notes[this.cursor].t + notes[this.cursor].d <= time) this.cursor++
     const note = notes[this.cursor]
     return note && note.t <= time ? this.cursor : -1
@@ -166,6 +172,7 @@ export class ScoreKeeper {
       if (note.t + note.d > time) this.results[index] = { judged: 0, earned: 0, late: 0 }
     })
     this.cursor = 0
+    this.asked = -Infinity
   }
 
   /** Share of a note earned so far, 0-1. */

@@ -42,10 +42,12 @@ export function privacy(env: PagesEnv): Response {
 <h2>What is never sent</h2>
 <p>No audio of any kind: not the songs, not your voice. No video, no cover pictures, no lyrics.</p>
 <h2>Deleting your account</h2>
-<p>Choose <b>Delete account</b> in the app's Settings, or on the phone remote's Settings screen. The account and everything kept under it are removed straight away. Signing out only ends the session on that device.</p>
+<p>Choose <b>Delete account</b> in the app's Settings, or on the phone remote's Settings screen. The account and everything kept under it (your scores and their traces included) are removed straight away. Signing out only ends the session on that device.</p>
 <p>One thing stays: charts you chose to share. They were given to everyone (see the <a href="/terms">terms</a>), so they remain available, with your nickname taken off them. You can withdraw a chart you shared before deleting your account.</p>
 <h2>What you publish</h2>
 <p>A chart you share is public: the timings and pitch map you tuned for a song, shown with your nickname. It holds no lyrics, no audio and nothing else about you.</p>
+<p>A score you publish is public too: the name you chose for it, the score, the key and mode, and a pitch trace of the singing, which is the line the voice drew through the song (a number fifty times a second), not a recording. No sound can be got back out of it. Anyone can watch it as a replay. You can take a score off the board again, and all your scores go when you delete your account.</p>
+<p>If you switch <b>Public scores</b> on in the app, then each time a song that uses a shared chart begins, the app asks the service for a start ticket. That names the chart; it does not name you, and the ticket is kept only until it is used or runs out.</p>
 <h2>Who else is involved</h2>
 <p>The service runs on Cloudflare, which handles the traffic. Signing in passes through the provider you choose (GitHub, Google or Apple), under that provider's own policy. Nothing is sold or shared, and there is no advertising or tracking.</p>
 ${foot(env)}`,

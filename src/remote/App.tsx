@@ -5,6 +5,7 @@ import { Sky } from '../renderer/src/Sky'
 import { BackIcon } from './components/Icon'
 import { KeySheet } from './components/KeySheet'
 import { NameSheet } from './components/NameSheet'
+import { PublishOffer } from './components/PublishOffer'
 import { Side } from './components/Side'
 import { loadAccount, partyOf, type PhoneAccount } from './lib/account'
 import { createSend, EMPTY_STATE, errorText, eventsPath, type Answers, type PhoneState } from './lib/api'
@@ -299,6 +300,7 @@ export function App({ setup }: { setup: Setup }) {
         }}
       />
       <NameSheet open={nameOpen} onName={giveName} />
+      <PublishOffer />
       <KeySheet question={question} onDone={answerKey} />
       <div className="toast" id="toast" data-shown={String(message.shown)} role="status">
         {message.text}

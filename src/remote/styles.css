@@ -1587,3 +1587,19 @@ a.key {
 .account-input:focus-visible {
   box-shadow: 0 0 0 2px var(--text-2);
 }
+
+/* ---- after your own turn: publish the score? (signed-in phones, through the internet link) */
+.publish-offer {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 40;
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg, #061422) 88%, white);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}
+.publish-offer p {
+  margin: 0 0 6px;
+}

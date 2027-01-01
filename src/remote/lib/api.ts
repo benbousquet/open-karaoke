@@ -14,6 +14,8 @@ export type PhoneState = Pick<AppState, 'queue' | 'nowPlaying' | 'jobs' | 'stage
   secureUrl: string | null
   songCount: number
   scoreCount: number
+  /** The run the computer last heard that a phone could publish as a public score, if any. */
+  turn?: import('./publish').OfferedTurn | null
 }
 
 export const EMPTY_STATE: PhoneState = {
