@@ -768,6 +768,7 @@ MIT. See [LICENSE](LICENSE).
 - [ ] Improve the stability of the app
 - [ ] Improve the connection stability of the mobile client
 - [ ] Add a page transition for lyrics, in place of each line being replaced by the next (today it does not behave quite like a standard karaoke system)
+- [ ] Add AMD graphics card support for taking the vocals out (PyTorch's ROCm build on Linux; ONNX Runtime with DirectML, or AMD's ROCm for Windows, on Windows)
 
 ## More about installing
 
