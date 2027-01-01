@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Karaoke: home karaoke from any video, made on your own computer</title>
+    <meta
+      name="description"
+      content="Open Karaoke turns a video into a karaoke song on your own computer: vocals removed, lyrics timed word by word, a melody to follow and a score. Free and open source, for Mac, Windows and Linux."
+    />
+    <meta name="theme-color" content="#081226" />
+    <meta property="og:title" content="Open Karaoke" />
+    <meta property="og:description" content="Home karaoke from any video, made on your own computer. Free and open source." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="media/stage.webp" />
+    <link rel="icon" type="image/png" href="media/favicon.png" />
+    <link rel="stylesheet" href="css/site.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="aurora" aria-hidden="true"></div>
+
+    <header class="top">
+      <a class="top-brand" href="#top" aria-label="Open Karaoke, top of the page">
+        <img src="media/icon-192.webp" width="36" height="36" alt="" />
+        <span>Open Karaoke</span>
+      </a>
+      <nav aria-label="On this page">
+        <a href="#try">Try it</a>
+        <a href="#phones">Phones</a>
+        <a href="#more">Everything else</a>
+        <a href="#private">Privacy</a>
+      </nav>
+      <a class="button small gold" href="#download">Download</a>
+    </header>
+
+    <main id="main">
+      <!-- ------------------------------------------------------------ the opening -->
+      <section class="hero" id="top">
+        <img class="hero-mark" src="media/wordmark.webp" width="1200" height="400" alt="Open Karaoke" />
+        <h1>Home karaoke from any video, made on your own computer.</h1>
+        <p class="hero-sub">
+          Pick a video and Open Karaoke takes the vocals out, times the lyrics word by word, maps the melody and scores
+          your singing. All of it is processed on your own computer, and it is free and open source.
+        </p>
+        <div class="hero-actions">
+          <a class="button gold big" href="https://github.com/benbousquet/open-karaoke/releases/latest">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+            Download
+          </a>
+          <a class="button big" href="https://github.com/benbousquet/open-karaoke">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8l-4 4 4 4m6-8l4 4-4 4" /></svg>
+            Read the source
+          </a>
+        </div>
+        <p class="hero-note">For Mac, Windows and Linux. MIT licence. <a href="#download">Which file do I need?</a></p>
+        <a class="hero-down" href="#try">
+          <span>Try a taste of it below</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </a>
+      </section>
+
+      <!-- ------------------------------------------------------------ the singing screen, to try -->
+      <section class="band" id="try" aria-labelledby="try-title">
+        <div class="band-head">
+          <img class="pose" src="media/poses/listen.webp" width="360" height="360" alt="" loading="lazy" />
+          <div>
+            <p class="label">Try it here</p>
+            <h2 id="try-title">Words that light up, a melody to follow, a score at the end</h2>
+            <p>
+              This is a small working model of the singing screen. Press play and a pretend singer takes the tune, or
+              steer the voice yourself. The tune is Beethoven's "Ode to Joy"; the words were written for this page.
+            </p>
+          </div>
+        </div>
+
+        <div class="stage panel" id="stage">
+          <div class="stage-strip">
+            <span class="chip who"><span aria-hidden="true">♪</span> Ode to Joy</span>
+            <span class="chip best" title="The score to beat"><span aria-hidden="true">★</span> 91.337 Alex</span>
+            <span class="chip mode" id="mode-chip">Easy</span>
+            <span class="chip count">Combo <b id="n-combo">0</b></span>
+            <span class="chip tech vibrato">Vibrato <b id="n-vibrato">0</b></span>
+            <span class="chip tech scoop">Scoop <b id="n-scoop">0</b></span>
+            <span class="chip tech long">Long tone <b id="n-long">0</b></span>
+          </div>
+
+          <div
+            class="pitch"
+            id="pitch"
+            tabindex="0"
+            role="slider"
+            aria-label="The pitch of your voice. In Steer mode, move the pointer up and down here, or use the up and down arrow keys."
+            aria-valuemin="52"
+            aria-valuemax="76"
+            aria-valuenow="64"
+            aria-valuetext="E4"
+          >
+            <canvas id="pitch-canvas"></canvas>
+            <p class="pitch-hint" id="pitch-hint">Press play</p>
+          </div>
+
+          <div class="lyrics" id="lyrics" aria-label="The words, which fill with colour as they are sung">
+            <p class="line" id="line-0"></p>
+            <p class="line right" id="line-1"></p>
+          </div>
+
+          <div class="result" id="result" hidden>
+            <img class="result-pose" src="media/poses/success.webp" width="360" height="360" alt="" />
+            <div class="result-main">
+              <p class="result-banner" id="result-banner"></p>
+              <p class="result-score" aria-live="polite">
+                <span class="digits" id="digits" aria-hidden="true"></span>
+                <span class="visually-hidden" id="score-said"></span>
+                <span class="pts">pts</span>
+              </p>
+              <dl class="result-facts">
+                <div><dt>Notes hit</dt><dd id="r-notes">0 of 30</dd></div>
+                <div><dt>Best combo</dt><dd id="r-combo">0</dd></div>
+                <div><dt>Techniques</dt><dd id="r-tech">0</dd></div>
+              </dl>
+            </div>
+            <ol class="board" id="board" aria-label="This song's board"></ol>
+            <div class="result-actions">
+              <button class="button gold" id="again" type="button">Sing it again</button>
+              <a class="button" href="#download">Get the real thing</a>
+            </div>
+          </div>
+
+          <div class="stage-bar">
+            <button class="button gold play" id="play" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-play"><path d="M8 5.5v13l11-6.5z" /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-pause"><path d="M8 5v14M16 5v14" /></svg>
+              <span id="play-text">Play</span>
+            </button>
+            <button class="button icon" id="restart" type="button" aria-label="Start again">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 107-7H7m0 0l3-3M7 5l3 3" /></svg>
+            </button>
+
+            <fieldset class="seg" id="voice-seg">
+              <legend class="visually-hidden">Who sings</legend>
+              <label><input type="radio" name="voice" value="auto" checked /><span>Watch</span></label>
+              <label><input type="radio" name="voice" value="steer" /><span>Steer</span></label>
+              <label><input type="radio" name="voice" value="mic" /><span>Microphone</span></label>
+            </fieldset>
+
+            <fieldset class="seg" id="mode-seg">
+              <legend class="visually-hidden">Scoring</legend>
+              <label><input type="radio" name="mode" value="easy" checked /><span>Easy</span></label>
+              <label><input type="radio" name="mode" value="hard" /><span>Hard</span></label>
+            </fieldset>
+
+            <div class="stepper" role="group" aria-label="Key">
+              <button class="button icon" id="key-down" type="button" aria-label="Key down a semitone">♭</button>
+              <output id="key-out" aria-live="polite">Key 0</output>
+              <button class="button icon" id="key-up" type="button" aria-label="Key up a semitone">♯</button>
+            </div>
+
+            <button class="button icon" id="sound" type="button" aria-pressed="true" aria-label="Sound">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-on"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11" /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-off"><path d="M4 10v4h3l5 4V6l-5 4zM16 9.5l5 5m0-5l-5 5" /></svg>
+            </button>
+          </div>
+          <p class="stage-say" id="stage-say" aria-live="polite">
+            <b>Watch:</b> a pretend singer follows the melody, a little off here and there, as a person would be.
+          </p>
+        </div>
+
+        <ul class="explain">
+          <li>
+            <h3>What you are looking at</h3>
+            <p>
+              The bars are the melody. The line is the voice: bright where it is on the note, faint where it is not. Bars
+              fill with gold for as long as you hold them, and the words fill in as they are sung.
+            </p>
+          </li>
+          <li>
+            <h3>Easy and Hard</h3>
+            <p>
+              Hard wants you within one semitone, and shows your line exactly where it was. Easy counts anything close,
+              forgives a late start, and pulls your line onto the note. Switch between them and watch the line.
+            </p>
+          </li>
+          <li>
+            <h3>Any key</h3>
+            <p>
+              Too high? Move the song up to six semitones either way. The notes to sing move with it, and the app
+              remembers each singer's key for each song.
+            </p>
+          </li>
+          <li>
+            <h3>About the microphone</h3>
+            <p>
+              Microphone mode is optional. Your browser asks first, the pitch is worked out inside this page, and no
+              sound leaves it or is kept. In the app the same thing happens on your computer.
+            </p>
+          </li>
+        </ul>
+
+        <figure class="clip">
+          <video controls preload="none" playsinline muted poster="media/stage.webp" width="960" height="608">
+            <source src="media/demo.mp4" type="video/mp4" />
+          </video>
+          <figcaption>
+            The real app, singing a whole song and showing the results (55 seconds, silent). The "singer" is a test
+            tone following the melody, which is why it scores so well.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ------------------------------------------------------------ the results -->
+      <section class="band split" aria-labelledby="results-title">
+        <div class="split-text">
+          <p class="label">After the song</p>
+          <h2 id="results-title">A score to three decimal places, then a report on your voice</h2>
+          <p>
+            The digits spin and lock one by one. Pitch is what counts; vibrato, scoops, turns, falls and long tones are
+            spotted as you sing, and a six-corner chart shows pitch, stability, long tone, vibrato, dynamics and timing.
+          </p>
+          <p>
+            A second page describes the voice itself: loudness through the song, tone, how flat or sharp you ran, and
+            up to three things to try next time.
+          </p>
+          <p>
+            Every song keeps a board. Whoever holds the top score holds the song's star, until someone takes it.
+          </p>
+          <div class="seg" role="tablist" aria-label="Pages of the results" id="report-tabs">
+            <button type="button" role="tab" aria-selected="true" aria-controls="report-shot" data-shot="results">Score</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="report-shot" data-shot="voice-report">Voice</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="report-shot" data-shot="song-stars">Song Stars</button>
+          </div>
+        </div>
+        <figure class="shot" id="report-shot" role="tabpanel">
+          <img
+            id="report-img"
+            src="media/results.webp"
+            width="1280"
+            height="810"
+            loading="lazy"
+            alt="The results screen: the score in gold digits, a six-corner chart shaped like a snowflake, and a banner saying New Song Star."
+          />
+        </figure>
+      </section>
+
+      <!-- ------------------------------------------------------------ phones -->
+      <section class="band" id="phones" aria-labelledby="phones-title">
+        <div class="band-head">
+          <img class="pose" src="media/poses/search.webp" width="360" height="360" alt="" loading="lazy" />
+          <div>
+            <p class="label">Try it here</p>
+            <h2 id="phones-title">Every phone in the room is a remote</h2>
+            <p>
+              Guests scan a QR code, with nothing to install. They search, queue songs under their own name, choose
+              their key, and pause or skip. Add a song on this pretend phone and watch the big screen.
+            </p>
+          </div>
+        </div>
+
+        <div class="room">
+          <div class="phone" id="phone" aria-label="A pretend phone remote">
+            <div class="phone-screen">
+              <div class="phone-top">
+                <img src="media/icon-192.webp" width="28" height="28" alt="" />
+                <label class="visually-hidden" for="guest">Your name</label>
+                <input id="guest" type="text" value="Riko" maxlength="14" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="now-card">
+                <p class="now-label">Now singing</p>
+                <p class="now-what" id="phone-now"></p>
+                <div class="now-keys">
+                  <button class="button small" id="r-pause" type="button" aria-pressed="false">Pause</button>
+                  <button class="button small" id="r-next" type="button">Next singer</button>
+                </div>
+              </div>
+              <p class="phone-head">Songs</p>
+              <ul class="phone-songs" id="phone-songs"></ul>
+            </div>
+          </div>
+
+          <div class="tv panel" aria-label="The big screen" aria-live="polite">
+            <div class="tv-now">
+              <div class="tile big" id="tv-tile" aria-hidden="true"></div>
+              <div>
+                <p class="label" id="tv-state">Now singing</p>
+                <p class="tv-title" id="tv-title"></p>
+                <p class="tv-singer" id="tv-singer"></p>
+                <div class="progress" aria-hidden="true"><i id="tv-progress"></i></div>
+              </div>
+            </div>
+            <p class="tv-head">Up next <b id="tv-count">0</b></p>
+            <ol class="tv-queue" id="tv-queue"></ol>
+            <p class="tv-added" id="tv-added" hidden></p>
+          </div>
+        </div>
+
+        <div class="trio">
+          <div>
+            <h3>The phone can be the microphone</h3>
+            <p>
+              The phone works out the pitch itself and sends only numbers, so nothing is streamed and your voice is not
+              played through the speakers. Tick several microphones and they score as one.
+            </p>
+          </div>
+          <div>
+            <h3>From any network, if you want</h3>
+            <p>
+              Normally phones join over your Wi-Fi. Switch on the internet link and phones on other networks can reach
+              the remote through a small relay that carries names, the queue and song titles. No music or voice is sent,
+              and nothing is kept there.
+            </p>
+          </div>
+          <div>
+            <h3>Fair to everyone</h3>
+            <p>
+              Each phone can remove only its own songs. Each queue entry carries its singer's key, and a tablet makes a
+              good controller for the sofa.
+            </p>
+          </div>
+        </div>
+
+        <div class="phones-real">
+          <button class="zoom" type="button" data-full="media/remote-home.webp" data-cap="The phone remote's home screen.">
+            <img src="media/remote-home.webp" width="480" height="984" loading="lazy" alt="The real phone remote's home screen: the song in progress with pause and skip buttons, above tiles for songs, queue, sound, Song Stars, microphone and settings." />
+          </button>
+          <button class="zoom" type="button" data-full="media/remote-songs.webp" data-cap="The phone remote's song list.">
+            <img src="media/remote-songs.webp" width="480" height="984" loading="lazy" alt="The real phone remote's song list, with a button to add each song." />
+          </button>
+          <button class="zoom" type="button" data-full="media/remote-stars.webp" data-cap="Song Stars on the phone remote.">
+            <img src="media/remote-stars.webp" width="480" height="984" loading="lazy" alt="The real phone remote's Song Stars page: the top score and holder for every song." />
+          </button>
+          <p>The real remote, as it looks on a phone.</p>
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------ languages -->
+      <section class="band split flip" aria-labelledby="lang-title">
+        <div class="split-text">
+          <p class="label">Languages</p>
+          <h2 id="lang-title">Japanese lyrics with furigana, and eight languages to use it in</h2>
+          <p>
+            Japanese lyrics get furigana above the kanji, coloured in step with the line. Readings come from a
+            dictionary, so an unusual sung reading can be wrong; the editor lets you correct it.
+          </p>
+          <div class="ruby-demo">
+            <p class="ruby-line" id="ruby-line" lang="ja">
+              <ruby>雪<rt>ゆき</rt></ruby>の<ruby>夜<rt>よる</rt></ruby>に、みんなで<ruby>歌<rt>うた</rt></ruby>おう
+            </p>
+            <label class="switch">
+              <input type="checkbox" id="ruby-on" checked />
+              <span>Furigana</span>
+            </label>
+          </div>
+          <p>The language is chosen separately on the computer and on each phone. These are the app's own words:</p>
+          <div class="langs" id="langs" role="group" aria-label="Show the app's words in"></div>
+          <div class="lang-sample" id="lang-sample" aria-live="polite"></div>
+        </div>
+        <figure class="shot">
+          <button class="zoom" type="button" data-full="media/stage-japanese.webp" data-cap="A Japanese song on the singing screen, with furigana above the kanji.">
+            <img src="media/stage-japanese.webp" width="1280" height="810" loading="lazy" alt="A Japanese song on the singing screen, with furigana above the kanji." />
+          </button>
+        </figure>
+      </section>
+
+      <!-- ------------------------------------------------------------ the rest, in pictures -->
+      <section class="band" id="more" aria-labelledby="more-title">
+        <div class="band-head">
+          <img class="pose" src="media/poses/think.webp" width="360" height="360" alt="" loading="lazy" />
+          <div>
+            <p class="label">Everything else</p>
+            <h2 id="more-title">The rest of the app, as it really looks</h2>
+            <p>Press a picture to see it larger.</p>
+          </div>
+        </div>
+
+        <ul class="gallery">
+          <li>
+            <button class="zoom" type="button" data-full="media/library.webp" data-cap="Songs and the queue.">
+              <img src="media/library.webp" width="1280" height="810" loading="lazy" alt="The Songs page: six songs ready to sing, each with its top score and holder, and three people waiting in the queue." />
+            </button>
+            <h3>Songs from any video</h3>
+            <p>
+              Search YouTube from the app, paste a link, or import a file of your own. Getting a song ready takes
+              roughly as long as the song is, and you can keep queueing meanwhile.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/editor.webp" data-cap="The song editor.">
+              <img src="media/editor.webp" width="1280" height="810" loading="lazy" alt="The song editor: the melody's notes above, lyric lines below on a timeline, with buttons to move lines earlier or later." />
+            </button>
+            <h3>An editor for the last touches</h3>
+            <p>
+              When the timing is not quite right, fix it by hand: drag lyric lines, trim, split, join or reword them,
+              move or delete notes, and set where the song starts and ends.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/galaxy.webp" data-cap="The galaxy of songs.">
+              <img src="media/galaxy.webp" width="1280" height="810" loading="lazy" alt="The Galaxy page: each song a star, gathered in coloured clouds by genre." />
+            </button>
+            <h3>Your songs as a galaxy</h3>
+            <p>
+              Every song is a star, an artist's songs make a constellation, and genres gather in clouds of their own
+              colour. Songs sung more often are bigger stars.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/warmup.webp" data-cap="Vocal warm-ups.">
+              <img src="media/warmup.webp" width="1280" height="810" loading="lazy" alt="The Warm up page, offering to find your range before the exercises." />
+            </button>
+            <h3>Warm-ups fitted to your voice</h3>
+            <p>
+              A range test finds your lowest and highest notes, then a few minutes of lip rolls, sirens, humming, scales
+              and chords stay inside them.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/history.webp" data-cap="History, with a cover ready to play or save.">
+              <img src="media/history.webp" width="1280" height="810" loading="lazy" alt="The History page: a finished song with its singer, date and score, and buttons to play or save the cover." />
+            </button>
+            <h3>History and covers</h3>
+            <p>
+              Every song you finish is listed. With a microphone on the computer your voice is recorded too, by itself:
+              a cover, kept on this computer only and never uploaded.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/cover-export.webp" data-cap="Saving a cover: voice with music, or voice only.">
+              <img src="media/cover-export.webp" width="1280" height="810" loading="lazy" alt="The Save cover dialog: a choice of voice with music or voice only, with sliders for voice, music and voice timing." />
+            </button>
+            <h3>Mix your cover with the backing</h3>
+            <p>
+              Play a cover back or save it to a file: the voice alone, or mixed with the music, with the levels and the
+              timing yours to set.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/home.webp" data-cap="Home: the night sky, your songs and the top scores.">
+              <img src="media/home.webp" width="1280" height="810" loading="lazy" alt="The Home screen: a night sky with snow, one of your songs on show, and the top scores underneath." />
+            </button>
+            <h3>A winter night for a home screen</h3>
+            <p>
+              The app opens on the night sky with your songs going by. Snow falls, piles up along the bottom, and now
+              and then a gust blows it away.
+            </p>
+          </li>
+          <li>
+            <button class="zoom" type="button" data-full="media/welcome.webp" data-cap="The first-time setup.">
+              <img src="media/welcome.webp" width="1280" height="810" loading="lazy" alt="The first-time setup: a panel headed Welcome to Open Karaoke, with the eight languages to choose from." />
+            </button>
+            <h3>A short setup, then it looks after itself</h3>
+            <p>
+              Language, name, speakers, microphone and scoring, each with a test. After that the app keeps itself up to
+              date, and asks once before restarting.
+            </p>
+          </li>
+        </ul>
+        <p class="fine">
+          The songs in these pictures are traditional tunes, synthesised for the purpose, so that no one else's
+          recording or artwork appears here.
+        </p>
+      </section>
+
+      <!-- ------------------------------------------------------------ what stays on the computer -->
+      <section class="band" id="private" aria-labelledby="private-title">
+        <div class="band-head">
+          <img class="pose" src="media/poses/gear.webp" width="360" height="360" alt="" loading="lazy" />
+          <div>
+            <p class="label">Privacy</p>
+            <h2 id="private-title">Everything is processed on your own computer</h2>
+            <p>
+              Taking the vocals out, timing the lyrics, mapping the melody, scoring your singing and recording your
+              covers all happen locally. Your songs, your voice and your scores are never uploaded.
+            </p>
+          </div>
+        </div>
+
+        <div class="ledger">
+          <div class="panel">
+            <h3>Stays on your computer</h3>
+            <ul class="ticks">
+              <li>The song files and everything made from them</li>
+              <li>Your voice, and any covers you record</li>
+              <li>Scores, boards, history and settings</li>
+              <li>The work itself: separating, timing, scoring</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>What the internet is used for</h3>
+            <ul class="dots">
+              <li>Fetching the video you chose from YouTube</li>
+              <li>Looking up its lyrics in a public lyrics database</li>
+              <li>Looking up its genre in a public catalogue, by title and artist</li>
+              <li>Checking for updates to the app</li>
+              <li>
+                Setting up: the song processor (about 1 GB) on first start, and two models (about 550 MB) with the
+                first song
+              </li>
+              <li>Only if you switch it on: the link that lets phones on other networks reach the remote</li>
+            </ul>
+          </div>
+        </div>
+
+        <aside class="honest panel">
+          <img class="pose small" src="media/poses/error.webp" width="360" height="360" alt="" loading="lazy" />
+          <div>
+            <h3>The music is your responsibility</h3>
+            <p>
+              Open Karaoke comes with no songs. Songs are made from YouTube videos, or files, that you choose, and it
+              is for personal use with music you have the right to use. Downloading from YouTube is against YouTube's
+              terms of service. Whether you may use a particular piece of music is for you to check.
+            </p>
+          </div>
+        </aside>
+      </section>
+
+      <!-- ------------------------------------------------------------ download -->
+      <section class="band" id="download" aria-labelledby="download-title">
+        <div class="band-head">
+          <img class="pose" src="media/poses/wave.webp" width="360" height="360" alt="" loading="lazy" />
+          <div>
+            <p class="label">Download</p>
+            <h2 id="download-title">Free, for Mac, Windows and Linux</h2>
+            <p>
+              All the files are on one page. Take the one for your computer; there is nothing else to install, because
+              the app brings the tools it needs with it.
+            </p>
+          </div>
+        </div>
+
+        <ul class="systems" id="systems">
+          <li class="panel" data-os="mac">
+            <h3>Mac</h3>
+            <p>Apple silicon: the file ending <code>mac-arm64.dmg</code></p>
+            <p>Intel: the file ending <code>mac-x64.dmg</code></p>
+            <p class="how">Open it and drag Open Karaoke into Applications.</p>
+          </li>
+          <li class="panel" data-os="win">
+            <h3>Windows</h3>
+            <p>The file ending <code>win-x64.exe</code></p>
+            <p class="how">Open it; it installs and starts by itself.</p>
+          </li>
+          <li class="panel" data-os="linux">
+            <h3>Linux</h3>
+            <p>Any distribution: the file ending <code>.AppImage</code></p>
+            <p>Debian and Ubuntu: the file ending <code>.deb</code></p>
+            <p class="how">Make the AppImage executable and open it, or install the .deb with apt.</p>
+          </li>
+        </ul>
+
+        <div class="get">
+          <a class="button gold big" href="https://github.com/benbousquet/open-karaoke/releases/latest">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+            Go to the latest release
+          </a>
+          <a class="button big" href="https://github.com/benbousquet/open-karaoke#download">Installing, step by step</a>
+        </div>
+        <p class="fine">
+          The installers are not signed yet, so macOS and Windows check with you the first time you open the app; the
+          step-by-step guide shows how to get past that. The first start takes a few minutes while the app sets itself
+          up.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <img class="pose" src="media/mascot.webp" width="520" height="520" alt="" loading="lazy" />
+      <div>
+        <p><b>Open Karaoke</b> is free and open source, under the MIT licence.</p>
+        <p>
+          <a href="https://github.com/benbousquet/open-karaoke">Source on GitHub</a>
+          <a href="https://github.com/benbousquet/open-karaoke/releases/latest">Releases</a>
+          <a href="https://github.com/benbousquet/open-karaoke/issues">Report a problem</a>
+        </p>
+        <button class="button small" id="gust" type="button">Blow the snow away</button>
+      </div>
+    </footer>
+
+    <canvas id="ground" aria-hidden="true"></canvas>
+
+    <dialog class="viewer" id="viewer" aria-label="Picture">
+      <form method="dialog"><button class="button icon" aria-label="Close">✕</button></form>
+      <img id="viewer-img" alt="" />
+      <p id="viewer-cap"></p>
+    </dialog>
+  </body>
+</html>
