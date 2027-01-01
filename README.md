@@ -103,13 +103,8 @@ is a test tone that follows the melody, which is why it scores so well. To
 take the pictures again after a change, see
 [`scripts/readme-media`](scripts/readme-media).</sub>
 
-> **About the name.** Open Karaoke was first called Utabako, then Song Star,
-> then Songverse. A few things keep the first name so that nothing you already
-> have moves: the project folder (`utabako`), the song library
-> (`~/Music/Utabako`), the settings folder and the `.uta` song files. Copies
-> installed under an older name still find their updates, because GitHub sends
-> the repository's old addresses on to this one. The holder of a song's top
-> score is still its Song Star.
+> **Seen this called Song Star or Songverse?** Those were earlier names for the
+> same app. See [Earlier names](#earlier-names).
 
 **Settings.** The gear at the bottom of the sidebar opens Settings: the app's
 language, and which of the Mac's microphones to score with. The phone and
@@ -579,6 +574,38 @@ being written; whatever is missing is shown in English.
 
 The six languages after Japanese were machine-translated and have not been
 read by native speakers.
+
+## Earlier names
+
+**Song Star** and **Songverse** were temporary names for this app, used while
+it was being built and before its name was settled. They are the same app as
+Open Karaoke, not separate projects or forks. So was **Utabako**, the working
+name it started under.
+
+| Name | Used for | What it was |
+|---|---|---|
+| Utabako | Before the first release | The working name while the app was first written |
+| Song Star | Release 0.1.0 | A temporary name |
+| Songverse | Releases 0.2.0 to 0.3.4 | A temporary name |
+| Open Karaoke | Release 0.3.5 onward | The app's name |
+
+If you installed a copy called Song Star or Songverse, it updates itself to
+Open Karaoke and keeps your songs, scores and settings. On a Mac the app's
+file keeps the name it was installed with; a fresh install is called Open
+Karaoke.
+
+A few things still carry an older name on purpose, so that nothing you already
+have moves:
+
+- The song library is `~/Music/Utabako`, song files end in `.uta`, and the
+  settings folder and this project's own folder are named `utabako`.
+- The earlier releases on the [releases page](https://github.com/benbousquet/open-karaoke/releases)
+  keep the names they were published under.
+- This repository was once at `benbousquet/song-star` and then
+  `benbousquet/songverse`. GitHub sends those addresses on to this one, which
+  is how copies installed under an older name still find their updates.
+- Inside the app, whoever holds a song's top score is still its **Song Star**.
+  That is a feature's name, not the app's.
 
 ## License
 
