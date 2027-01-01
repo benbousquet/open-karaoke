@@ -1099,7 +1099,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           extra={
             turn && (
               <>
-                {publishNote ? (
+                {/* A song queued from a phone is its singer's to publish, from that phone: the computer does not offer to. */}
+                {turn.byPhone ? null : publishNote ? (
                   <span className="publish-note" role="status">
                     {publishNote}
                   </span>

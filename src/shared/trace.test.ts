@@ -131,6 +131,27 @@ describe('working the score out again', () => {
     expect(rescore(notes, 'hard', sing(person, 43))!.full).toBe(true)
     expect(rescore([], 'hard', sing(person))!.full).toBe(false)
   })
+
+  it('does not count a trace that only claims to reach the end of the song', () => {
+    // Two seconds of readings, said to begin just before the last note: every note "has gone by",
+    // but the trace ran across almost none of them.
+    const recorder = new TraceRecorder()
+    for (let frame = 0; frame < 120; frame++) recorder.push(40.5 + frame / 60, 66)
+    const late = recorder.finish()!
+    expect(rescore(notes, 'hard', late)!.summary.notesTotal).toBe(40)
+    expect(rescore(notes, 'hard', late)!.full).toBe(false)
+  })
+
+  it('takes one pass over the notes, however the chart is shaped', () => {
+    // Thousands of notes bunched at the start and a long trace after them: the shape that made
+    // every reading walk every note.
+    const many: Note[] = Array.from({ length: 30_000 }, (_, index) => ({ t: index * 0.001, d: 0.001, p: 60 }))
+    const recorder = new TraceRecorder()
+    for (let slot = 0; slot < 60_000; slot++) recorder.push(slot * 0.02 + 0.001, 60)
+    const started = performance.now()
+    expect(rescore(many, 'hard', recorder.finish()!)).not.toBeNull()
+    expect(performance.now() - started).toBeLessThan(1500)
+  })
 })
 
 describe('telling a voice from a fake', () => {

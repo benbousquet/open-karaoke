@@ -132,8 +132,15 @@ export function rescore(notes: Note[], mode: ScoringMode, trace: Trace): Rescore
   if (!sung) return null
   const keeper = new ScoreKeeper(notes, mode)
   for (let index = 0; index < sung.length; index++) keeper.update(timeOf(trace, index), TRACE_STEP, pitchOf(sung[index]))
-  const summary = keeper.summary((trace.first + sung.length) * TRACE_STEP)
-  return { summary, full: notes.length > 0 && summary.notesTotal >= notes.length * FULL_RUN_SHARE }
+  const from = trace.first * TRACE_STEP
+  const to = (trace.first + sung.length) * TRACE_STEP
+  const summary = keeper.summary(to)
+  // Sung through means the trace itself runs across the notes: from before they start to after
+  // they end. A trace that says it begins near the end of the song covers only the notes after
+  // that point, however many came before it.
+  let covered = 0
+  for (const note of notes) if (note.t >= from && note.t + note.d <= to) covered++
+  return { summary, full: notes.length > 0 && covered >= notes.length * FULL_RUN_SHARE }
 }
 
 export type NotSung = 'hardly any singing' | 'sits exactly on the notes' | 'does not waver'

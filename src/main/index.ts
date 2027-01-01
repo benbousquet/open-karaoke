@@ -706,6 +706,9 @@ function registerIpc(): void {
     const turn = turns.get(String(turnId))
     const name = cleanNickname(singer)
     if (!turn || turn.spent || !name) return { ok: false, why: 'not allowed' }
+    // A turn that a phone queued is that phone's singer's to publish, from their own phone and under
+    // their own account. The computer's account never publishes it for them.
+    if (turn.owner) return { ok: false, why: 'not allowed' }
     if (!cloudAllowed()) return { ok: false, why: 'cloud off' }
     const authorization = await account.authorization()
     // Asked before the ticket is spent: signing in and trying again still works.

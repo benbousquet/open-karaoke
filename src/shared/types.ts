@@ -242,7 +242,7 @@ export type CloudResult = { ok: true; version?: number } | { ok: false; why: 'cl
 /** A run just sung that can be published, as the results screen is told of it. */
 export interface TurnInfo {
   id: string
-  /** True when a phone queued this song: its singer publishes from their own phone, under their own account. */
+  /** True when a phone queued this song: only its singer can publish it, from their own phone and under their own account. */
   byPhone: boolean
 }
 
