@@ -213,6 +213,8 @@ export interface AppState {
   micIds: string[]
   /** How strictly pitch is judged. */
   scoring: ScoringChoice
+  /** Whether the app may use Open Karaoke's own servers at all: the internet link for phones, shared charts, public scores. */
+  cloud: boolean
   /** The phones with the remote open. Shown on this computer only; phones are not told about each other. */
   phones: ConnectedPhone[]
 }

@@ -19,6 +19,8 @@ export interface UtabakoApi {
   setRemoteVia(via: RemoteVia): Promise<RemoteInfo>
   /** Called when the remote's address or the relay's state changes. */
   onRemote(listener: (remote: RemoteInfo) => void): () => void
+  /** Switch everything that uses Open Karaoke's servers on or off. */
+  setCloud(on: boolean): Promise<void>
   /** What to show when a phone cannot connect. */
   remoteHelp(): Promise<RemoteHelp>
   /** Ask Windows to let phones through its firewall. Resolves with the state afterwards. */

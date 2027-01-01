@@ -28,7 +28,7 @@ function Head({ icon, title, children }: { icon: ReactNode; title: string; child
 }
 
 /** The app's settings: language, scoring, speakers and microphones. */
-export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: ScoringChoice; onMicSetup(): void; onSetup(): void }) {
+export function SettingsView({ scoring, cloud, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -77,6 +77,27 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="setting stacked">
+        <div className="setting-row split">
+          <Head icon={<GlobeIcon />} title={t('settings.cloud')}>
+            {t('settings.cloud.hint')}
+          </Head>
+          <div className="language" role="group" aria-label={t('settings.cloud')}>
+            {[true, false].map((on) => (
+              <button key={String(on)} aria-pressed={cloud === on} onClick={() => void window.utabako.setCloud?.(on)}>
+                {t(on ? 'settings.cloud.on' : 'settings.cloud.off')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ul className="cloud-list" data-off={!cloud || undefined}>
+          <li>{t('settings.cloud.relay')}</li>
+          <li>{t('settings.cloud.charts')}</li>
+          <li>{t('settings.cloud.scores')}</li>
+        </ul>
+        <p className="setting-reading">{t(cloud ? 'settings.cloud.keeps' : 'settings.cloud.offNow')}</p>
       </section>
 
       <section className="setting stacked">

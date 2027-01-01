@@ -129,13 +129,13 @@ export function QueuePanel({ state, singer, onSinger, readyCount, onStart, onMic
         </div>
       </div>
       {/* Drawn at the top of the page: inside this blurred panel it would be clipped to the panel. */}
-      {helping && createPortal(<RemoteHelpDialog remote={remote} onClose={() => setHelping(false)} />, document.body)}
+      {helping && createPortal(<RemoteHelpDialog remote={remote} cloud={state.cloud !== false} onClose={() => setHelping(false)} />, document.body)}
     </aside>
   )
 }
 
 /** What to try when a phone will not open the remote: the network, the address by hand, and on Windows the firewall. */
-function RemoteHelpDialog({ remote, onClose }: { remote: RemoteInfo | null; onClose(): void }) {
+function RemoteHelpDialog({ remote, cloud, onClose }: { remote: RemoteInfo | null; cloud: boolean; onClose(): void }) {
   const [help, setHelp] = useState<RemoteHelp | null>(null)
   const [firewall, setFirewall] = useState<'idle' | 'opening' | 'failed'>('idle')
 
@@ -185,9 +185,10 @@ function RemoteHelpDialog({ remote, onClose }: { remote: RemoteInfo | null; onCl
         )}
         <div className="firewall">
           <p className="dialog-text">{t('qr.internetText')}</p>
-          <button className="secondary" onClick={() => void window.utabako.setRemoteVia(remote?.via === 'internet' ? 'local' : 'internet')}>
+          <button className="secondary" disabled={!cloud} onClick={() => void window.utabako.setRemoteVia(remote?.via === 'internet' ? 'local' : 'internet')}>
             {t(remote?.via === 'internet' ? 'qr.internetOff' : 'qr.internetOn')}
           </button>
+          {!cloud && <p className="dialog-text warn">{t('qr.internetNoCloud')}</p>}
           {remote?.via === 'internet' && <p className={`dialog-text ${remote.internet === 'on' ? 'ok' : 'warn'}`}>{t(remote.internet === 'on' ? 'qr.internetUp' : 'qr.internetWaiting')}</p>}
         </div>
         <div className="dialog-actions">
