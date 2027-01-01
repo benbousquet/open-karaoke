@@ -236,7 +236,7 @@ export class LocalServer {
    * (A phone is known by an id it keeps itself, so clearing its browser's data
    * would let it back in; this is for a guest fooling around, not a lock.)
    */
-  boot(id: string, block = true): void {
+  boot(id: string, block = true): boolean {
     const blocked = block || !this.room.ask
     if (blocked) {
       this.removed.add(id)
@@ -253,6 +253,7 @@ export class LocalServer {
     }
     this.tellOutside(id, blocked ? 'blocked' : 'away')
     this.doorChanged()
+    return blocked
   }
 
   // ---- the waiting room
@@ -563,6 +564,8 @@ export class LocalServer {
       const asked = watchRequest(await readJson(request, MAX_REQUEST))
       if (!asked) return sendJson(response, 400, { error: 'Not a watch request' })
       const { status, body } = await this.hooks.watch(owner, asked)
+      // Removed while the answer was being made: it is not handed over.
+      if (this.removed.has(owner) || this.room.standing(owner, Date.now()) !== 'in') return sendJson(response, 403, { refused: 'removed' })
       return sendJson(response, status, body)
     }
 

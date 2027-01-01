@@ -95,7 +95,7 @@ const api: UtabakoApi = {
   },
   answerWatch: (id, reply) => ipcRenderer.send('watch:answer', id, reply),
   onWatchBye: (listener) => {
-    const handler = (_event: IpcRendererEvent, client: string) => listener(client)
+    const handler = (_event: IpcRendererEvent, client: string, removed?: 'blocked' | 'away') => listener(client, removed)
     ipcRenderer.on('watch-bye', handler)
     return () => ipcRenderer.off('watch-bye', handler)
   },

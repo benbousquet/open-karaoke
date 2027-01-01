@@ -123,7 +123,7 @@ export interface UtabakoApi {
   onWatchOffer(listener: (id: string, client: string, name: string, sdp: string) => void): () => void
   answerWatch(id: string, reply: WatchReply): void
   /** Calls back when a viewer's page says it is leaving. Returns an unsubscribe. */
-  onWatchBye(listener: (client: string) => void): () => void
+  onWatchBye(listener: (client: string, removed?: 'blocked' | 'away') => void): () => void
   /** Calls back when someone presses a button on a phone remote. Returns an unsubscribe. */
   onRemoteCommand(listener: (command: RemoteCommand) => void): () => void
   /** Open a song for editing by hand: all its notes, and its lines as they are sung. */

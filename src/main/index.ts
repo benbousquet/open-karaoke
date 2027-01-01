@@ -301,10 +301,11 @@ function endWatchParty(): void {
   watchKey = null
   for (const reply of watchOffers.values()) reply({ refused: 'over' })
   watchOffers.clear()
+  // A watch link also holds the remote's code, and the relay takes a new code whenever its line closes. So the
+  // line is closed here even where phones use the internet link: the party's link then opens neither the picture
+  // nor the remote. (Those phones scan the new code to come back.)
+  relay.stop()
   syncRelay()
-  // A watch link also holds the remote's code. The relay takes a new code whenever its line closes, so where
-  // the line was open only for the party, a link from it opens neither the picture nor the remote at the next one.
-  // (Where phones use the internet link the code is theirs too, and lasts until that link is switched off or the app closes.)
   window?.webContents.send('watch', watchInfo())
 }
 
@@ -616,7 +617,12 @@ function registerIpc(): void {
   })
   ipcMain.on('direct:mic', (_event, client: string, readings: unknown) => server.directMic(String(client).slice(0, 64), readings))
   // Remove a phone. Blocked, it stays out until the app is restarted; otherwise it may ask to come back in.
-  ipcMain.handle('phones:boot', (_event, id: string, block?: boolean) => server.boot(String(id).slice(0, 64), block !== false))
+  ipcMain.handle('phones:boot', (_event, id: string, block?: boolean) => {
+    const client = String(id).slice(0, 64)
+    const blocked = server.boot(client, block !== false)
+    // A phone that was removed stops watching too: the picture goes straight to it, not through the server.
+    window?.webContents.send('watch-bye', client, blocked ? 'blocked' : 'away')
+  })
   // The waiting room: whether phones have to ask, who may answer, and the answers themselves.
   ipcMain.handle('door:set', (_event, ask: boolean, guests: boolean) => {
     server.setDoor(ask === true, guests === true)

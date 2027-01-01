@@ -80,7 +80,9 @@ class WatchParty {
     window.utabako.onWatchOffer?.((id, client, name, sdp) => {
       void this.answer(client, name, sdp).then((reply) => window.utabako.answerWatch(id, reply))
     })
-    window.utabako.onWatchBye?.((client) => this.drop(client))
+    // A viewer left; or the host removed their phone, which ends their watching as well
+    // (for the rest of the party if they were blocked, until they are let back in otherwise).
+    window.utabako.onWatchBye?.((client, removed) => (removed === 'blocked' ? this.remove(client) : this.drop(client, removed ? 'removed' : undefined)))
     window.utabako.onWatchParty?.((info) => {
       // The app ended the party (Open Karaoke cloud was switched off): stop sending at once.
       if (!info.on && this.state.phase === 'on') this.tearDown('ended')
@@ -271,6 +273,8 @@ class WatchParty {
       // The picture and the sound go out as one stream, which is what keeps the two in step at the far end.
       const sending = new MediaStream([...capture.getVideoTracks(), ...(this.sound ? [this.sound] : [])])
       for (const track of sending.getTracks()) peer.addTrack(track, sending)
+      // This end only ever sends: nothing a viewer's browser offered is taken in.
+      for (const transceiver of peer.getTransceivers()) transceiver.direction = transceiver.sender.track ? 'sendonly' : 'inactive'
       const answer = await peer.createAnswer()
       await peer.setLocalDescription({ type: 'answer', sdp: musicSound(answer.sdp ?? '') })
       for (const sender of peer.getSenders()) {
