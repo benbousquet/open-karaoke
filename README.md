@@ -361,6 +361,19 @@ switched on, it has not been tried on many phones yet, and it only helps when
 the phone is on the same network as the computer. The rules it keeps are in
 `src/shared/directLink.ts`.
 
+**Asking before a phone joins.** In Settings, "Ask before letting phones join"
+(off by default) turns scanning the code into a request. The phone shows
+"Waiting to be let in" and is told nothing about the party; the computer shows
+who is asking in a small card over whatever is on screen, with **Let in** and
+**Turn away**, and **Let everyone in** when several are waiting. With "Guests
+can let others in" switched on too, anyone already in can answer from their
+phone. A phone that has been let in stays in for the rest of the party (until
+the app is closed); the host can put one back outside, where it may ask again,
+or block it. A request nobody answers lapses after three minutes, and a phone
+that asks three times in ten minutes has to wait. It works the same over the
+home network and through the internet link, because both end up at the
+computer's own server, which keeps the list (`src/shared/waitingRoom.ts`).
+
 ### The results backdrop
 
 The results play in front of a galaxy: drifting clouds of colour, a spiral

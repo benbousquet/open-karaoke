@@ -4,11 +4,14 @@ import type { RemoteCommand } from '@shared/types'
 import { Sky } from '../renderer/src/Sky'
 import { BackIcon } from './components/Icon'
 import { KeySheet } from './components/KeySheet'
+import { DoorAnswer, DoorScreen } from './components/Door'
 import { NameSheet } from './components/NameSheet'
 import { Side } from './components/Side'
 import { createSend, EMPTY_STATE, errorText, eventsPath, type Answers, type PhoneState } from './lib/api'
 import { CODE } from '@shared/relayProtocol'
 import { DirectLink } from './lib/directLink'
+import { keepsListening, standingOf } from './lib/door'
+import type { Standing } from '@shared/waitingRoom'
 import { keepFor } from './lib/keep'
 import { PhoneMic } from './lib/phoneMic'
 import { moveItem } from './lib/queue'
@@ -67,6 +70,10 @@ export function App({ setup }: { setup: Setup }) {
   const [state, setState] = useState<PhoneState>(EMPTY_STATE)
   const [heardAt, setHeardAt] = useState(() => performance.now())
   const [removed, setRemoved] = useState(false)
+  /** Where this phone stands at the door, when the host asks before letting phones join. Null once it is in. */
+  const [door, setDoor] = useState<Standing | null>(null)
+  /** Counts the times the person has asked to be let in again: each one opens the connection afresh. */
+  const [asking, setAsking] = useState(0)
   const send = useMemo(() => createSend(token, client, () => latestWords.current('error')), [token, client])
   const recommended = useMemo(() => keepFor(KEEP_RECOMMENDED, () => send<Answers['recommended']>('GET', 'recommended').then((data) => data.rows || [])), [send])
   // Experimental: when the page came through the internet link (its address then holds a party's code, not the
@@ -134,6 +141,27 @@ export function App({ setup }: { setup: Setup }) {
         setHeardAt(performance.now())
         setFresh(false) // a refresh, not an arrival: no entrance
       })
+      // The waiting room: the computer says where this phone stands instead of sending the party.
+      source.addEventListener('door', (event) => {
+        const standing = standingOf((event as MessageEvent<string>).data)
+        if (!standing) return
+        if (standing === 'blocked') {
+          over = true
+          source.close()
+          void mic.stop()
+          direct?.close()
+          return setRemoved(true)
+        }
+        setDoor(standing === 'in' ? null : standing)
+        // Let in: whatever screen is open starts afresh, since everything it asked for while outside was refused.
+        if (standing === 'in') setOpening((count) => count + 1)
+        if (keepsListening(standing)) return
+        // Turned away: stop here. Reconnecting would be asking again, and that is for the person to choose.
+        over = true
+        source.close()
+        void mic.stop()
+        direct?.close()
+      })
       // The host removed this phone: say so, and stop asking.
       source.addEventListener('removed', () => {
         over = true
@@ -155,7 +183,7 @@ export function App({ setup }: { setup: Setup }) {
       void mic.stop()
       direct?.close()
     }
-  }, [token, client, mic, direct])
+  }, [token, client, mic, direct, asking])
 
   // ---- your name
   const [singer, setSinger] = useState(savedSinger)
@@ -284,6 +312,14 @@ export function App({ setup }: { setup: Setup }) {
       <div className="toast" id="toast" data-shown={String(message.shown)} role="status">
         {message.text}
       </div>
+      <DoorScreen
+        standing={removed ? null : door}
+        onAgain={() => {
+          setDoor('waiting')
+          setAsking((count) => count + 1)
+        }}
+      />
+      {!door && !removed && <DoorAnswer />}
       <div className="removed" id="removed" role="alert">
         {removed ? t('removed') : ''}
       </div>

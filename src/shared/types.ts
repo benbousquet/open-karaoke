@@ -213,6 +213,8 @@ export interface AppState {
   micIds: string[]
   /** How strictly pitch is judged. */
   scoring: ScoringChoice
+  /** The waiting room: whether phones have to ask, whether guests may answer, and who is at the door. Shown on this computer only. */
+  door?: { ask: boolean; guests: boolean; waiting: import('./waitingRoom').Knock[] }
   /** Whether the app may use Open Karaoke's own servers at all: the internet link for phones, shared charts, public scores. */
   cloud: boolean
   /** Whether new songs look for a chart someone has shared. Off unless switched on: asking names the video. */
