@@ -1,4 +1,3 @@
-import { getLanguage } from '@shared/i18n'
 import { useEffect, useRef } from 'react'
 import { CONSTELLATIONS } from './constellations'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from './starlight'
@@ -217,11 +216,16 @@ const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255'
 /**
  * @param plain leave out the sky's own constellations: the galaxy page draws
  *              constellations of songs over it, and two sets would be a muddle
+ * @param japanese name the constellations in Japanese. Whoever shows the sky
+ *              says so (the window and the phone remote each keep their own
+ *              language), which also keeps this file free of either's words.
  */
-export function Sky({ plain = false }: { plain?: boolean }) {
+export function Sky({ plain = false, japanese = false }: { plain?: boolean; japanese?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const plainNow = useRef(plain)
   plainNow.current = plain
+  const japaneseNow = useRef(japanese)
+  japaneseNow.current = japanese
 
   useEffect(() => {
     const element = canvas.current!
@@ -355,6 +359,10 @@ export function Sky({ plain = false }: { plain?: boolean }) {
       pointer.inside = true
     }
     const onLeave = () => (pointer.inside = false)
+    // A finger that lifts has left, though no "leave" is reported for it as there is for a mouse.
+    const onLift = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') pointer.inside = false
+    }
 
     /** Send a shooting star on its way. `angle` is how steeply it falls, in radians below level. */
     const launch = (x: number, y: number, angle: number, leftward: boolean, fire = false) => {
@@ -468,7 +476,7 @@ export function Sky({ plain = false }: { plain?: boolean }) {
           tourClock = touring >= 0 ? TOUR_SHOW : TOUR_REST
         }
       }
-      const japanese = getLanguage() === 'ja'
+      const japanese = japaneseNow.current
       figures.forEach((figure, index) => {
         if (plainNow.current) return
         const ox = slide.x * FIGURE_DEPTH
@@ -966,6 +974,8 @@ export function Sky({ plain = false }: { plain?: boolean }) {
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerdown', onDown)
     document.documentElement.addEventListener('pointerleave', onLeave)
+    window.addEventListener('pointerup', onLift)
+    window.addEventListener('pointercancel', onLift)
     frame = requestAnimationFrame(draw)
     return () => {
       cancelAnimationFrame(frame)
@@ -973,6 +983,8 @@ export function Sky({ plain = false }: { plain?: boolean }) {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerdown', onDown)
       document.documentElement.removeEventListener('pointerleave', onLeave)
+      window.removeEventListener('pointerup', onLift)
+      window.removeEventListener('pointercancel', onLift)
     }
   }, [])
 

@@ -418,7 +418,7 @@ detector hears whatever the microphone hears.
 | `src/main/` | App start-up, the library of song files, the job runner, the queue, the local server. |
 | `src/renderer/src/` | The window. `stage/` is the singing screen, `audio/` is playback and microphone pitch detection. |
 | `src/shared/` | Types and logic used on both sides, including scoring. |
-| `resources/remote/index.html` | The phone page: one self-contained file. |
+| `src/remote/` | The phone page, in React: `screens/` and `components/` are what is shown, `lib/` is its plain logic. The build writes it into one self-contained file, `resources/remote/index.html`, which the app serves. It shows the same sky as the window (`src/renderer/src/Sky.tsx`). |
 
 ### Lyrics timing
 

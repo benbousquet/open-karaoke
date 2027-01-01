@@ -9,5 +9,5 @@
     "types": ["node"],
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
-  "include": ["src/main", "src/preload", "src/shared", "electron.vite.config.ts", "vitest.config.mts"]
+  "include": ["src/main", "src/preload", "src/shared", "src/remote/build", "electron.vite.config.ts", "vite.remote.config.ts", "vitest.config.mts"]
 }

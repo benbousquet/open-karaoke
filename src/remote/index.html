@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#040d16" />
+    <title>Open Karaoke</title>
+    <script>
+      // Every language's words, and the list of languages, are filled in by the
+      // computer as it serves this page (`remotePage()` in src/main/server.ts).
+      // They live beside the desktop app's own (src/shared/locales/), so a
+      // language is added in one place for both.
+      //
+      // The computer finds each marker and replaces everything after it on the
+      // SAME LINE, so each of these three stays on a line of its own, exactly
+      // as written. This script is not part of the built code for that reason:
+      // the build would strip the markers and join the lines.
+      var __WORDS__ = /*__WORDS__*/{ en: {} }
+      var __LANGUAGES__ = /*__LANGUAGES__*/[{ code: 'en', name: 'English', tag: 'en' }]
+      var __DEFAULT__ = /*__DEFAULT__*/'en'
+    </script>
+  </head>
+  <body data-sheet="closed" data-open="false">
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

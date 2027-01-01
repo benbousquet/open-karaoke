@@ -118,7 +118,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Sky plain={view === 'galaxy'} />
+      <Sky plain={view === 'galaxy'} japanese={language === 'ja'} />
       <nav className="rail">
         <div className="brand">
           <span className="brand-mark">
