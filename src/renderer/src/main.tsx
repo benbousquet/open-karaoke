@@ -10,6 +10,7 @@ import './covers.css'
 import './practice.css'
 import './door.css'
 import './efficiency.css'
+import './voiceFx.css'
 
 // Before anything is drawn: some text names the Finder, the Recycle Bin and the like.
 setSystem(systemOf(window.utabako.platform))

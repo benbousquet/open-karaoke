@@ -36,6 +36,12 @@ export class Microphone {
     return new Microphone(stream, analyser, context.sampleRate, source)
   }
 
+  /** How long this microphone takes to hand its sound over, in seconds, where the system says. */
+  get latency(): number | undefined {
+    const settings = this.stream.getAudioTracks()[0]?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined
+    return settings?.latency
+  }
+
   /** The pitch being sung right now as a MIDI number, or null. */
   read(): number | null {
     this.analyser.getFloatTimeDomainData(this.raw)

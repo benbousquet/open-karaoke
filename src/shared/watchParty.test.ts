@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  micShare,
   bufferDelay,
   changeViewer,
   cleanIceServers,
@@ -214,5 +215,12 @@ describe('how late a viewer is', () => {
     expect(spread([viewer('a', { delayMs: 150 }), viewer('b', { delayMs: 210 }), viewer('c')])).toBe(60)
     expect(spread([viewer('a', { delayMs: 150 }), viewer('c')])).toBeNull()
     expect(spread([])).toBeNull()
+  })
+})
+
+describe('the microphones in a party’s sound', () => {
+  it('are added unless the app is already playing the voices itself', () => {
+    expect(micShare(false)).toBe(1)
+    expect(micShare(true)).toBe(0)
   })
 })

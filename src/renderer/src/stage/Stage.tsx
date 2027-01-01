@@ -14,13 +14,14 @@ import { formatDuration, MAX_KEY_SHIFT, type LoadedSong, type QueueItem } from '
 import { encodeWav } from '@shared/wav'
 import { packEvent } from '@shared/stageFeed'
 import { Microphone } from '../audio/mic'
+import { VoiceMonitor } from '../audio/monitor'
 import { loadMicDelay, saveMicDelay } from '../audio/calibrate'
 import { loadMicDevices, MIC_CHANGED } from '../audio/micDevice'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY, PhoneMic } from '../audio/phoneMic'
 import { followOutput } from '../audio/output'
 import { SongPlayer } from '../audio/player'
 import { coversOn, VoiceRecorder, type Take } from '../audio/recorder'
-import { effects } from '../efficiency'
+import { effects, efficiencyChoice } from '../efficiency'
 import { GearIcon, MicIcon, StarIcon } from '../icons'
 import { LyricsView, type LyricsHandle } from './LyricsView'
 import { PitchLane, type TrailPoint } from './PitchLane'
@@ -370,6 +371,9 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       const opened = await Promise.all((chosen.length ? chosen : ['']).map((id) => Microphone.open(context, id).catch(() => null)))
       return opened.filter((mic): mic is Microphone => mic != null)
     }
+    // The microphones played through the speakers, if that is switched on. Phones are not: they send a pitch, not sound.
+    const monitor = new VoiceMonitor(context, efficiencyChoice().on)
+    const hear = (opened: Microphone[]) => monitor.setMics(opened.map((mic) => ({ source: mic.source, latency: mic.latency })))
     const phone = new PhoneMic()
     let phoneWasOn = false
     // For a watch party's viewers who draw this screen: how late the sound they are sent is (see ../audio/captureLag).
@@ -408,8 +412,11 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         if (phaseNow.current === 'results') {
           last = now
           lastDrawn = 0
+          monitor.setActive(false)
           return
         }
+        monitor.setActive(true)
+        monitor.watch(now)
         const dt = Math.min((now - last) / 1000, 0.1)
         last = now
         // How long since the last frame the window really drew, while the song is playing.
@@ -621,6 +628,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       if (cancelled) return opened.forEach((mic) => mic.close())
       mics = opened
       setMicReady((already) => already === true || opened.length > 0)
+      hear(opened)
       void record(opened)
     }
 
@@ -628,10 +636,12 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     const switchMic = async () => {
       mics.forEach((mic) => mic.close())
       mics = []
+      hear([])
       const opened = await openMics()
       if (cancelled) return opened.forEach((mic) => mic.close())
       mics = opened
       setMicReady((already) => already === true || opened.length > 0)
+      hear(opened)
       void record(opened)
     }
     window.addEventListener(MIC_CHANGED, switchMic)
@@ -651,6 +661,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       window.removeEventListener(MIC_CHANGED, switchMic)
       player.current?.dispose()
       player.current = null
+      monitor.close()
       mics.forEach((mic) => mic.close())
       recorder.current?.close()
       recorder.current = null

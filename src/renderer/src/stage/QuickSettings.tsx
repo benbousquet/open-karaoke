@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { playTestSound } from '../audio/output'
 import { CloseIcon } from '../icons'
 import { MicPicker } from '../views/MicPicker'
+import { MonitorControls, MonitorSwitch } from '../views/MonitorControls'
 import { OutputPicker } from '../views/OutputPicker'
 
 interface Props {
@@ -24,7 +25,8 @@ interface Props {
 
 /**
  * The few settings worth reaching for in the middle of a song, without
- * leaving it: how singing is scored, where the music plays, which
+ * leaving it: how singing is scored, whether the singers hear themselves
+ * (and with what effect), where the music plays, which
  * microphones listen, and whether the mic delay looks after itself.
  *
  * Each is the same setting as on the Settings page. Speakers and microphones
@@ -77,6 +79,14 @@ export function QuickSettings({ scoring, running, micDelay, onMicDelay, opening,
           ))}
         </div>
         {scoring !== running && <p className="hint">{t('stage.settings.scoringNext')}</p>}
+      </section>
+
+      <section>
+        <div className="stage-settings-row">
+          <h3>{t('settings.monitor')}</h3>
+          <MonitorSwitch />
+        </div>
+        <MonitorControls />
       </section>
 
       <section>
