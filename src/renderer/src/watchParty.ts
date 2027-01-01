@@ -14,6 +14,8 @@
 import {
   changeViewer,
   fromViewer,
+  micShare,
+  partyAllowsMonitor,
   musicSound,
   refusalFor,
   WATCH_AUDIO_BITS,
@@ -32,6 +34,7 @@ import {
 } from '@shared/watchParty'
 import { fromFeedViewer, STAGE_CHANNEL, type FeedPong } from '@shared/stageFeed'
 import { loadMicDevices, MIC_CHANGED, openMicStream } from './audio/micDevice'
+import { MONITOR_LIVE, monitorLive, setMonitorAllowed } from './audio/monitor'
 import { hostClock, stageFeed } from './stageFeed'
 
 /** How long this end looks for its own addresses before answering, in ms. */
@@ -75,7 +78,7 @@ class WatchParty {
   private capture: MediaStream | null = null
   /** The sound being sent: the app's own, or that with the microphones mixed in. */
   private sound: MediaStreamTrack | null = null
-  private mixer: { context: AudioContext; mics: MediaStream[] } | null = null
+  private mixer: { context: AudioContext; mics: MediaStream[]; voices: GainNode } | null = null
   /** Counts changes to the microphones' place in the sound, and every ending, so a slow one that was overtaken stops. */
   private voiceTurn = 0
   private readonly links = new Map<string, Link>()
@@ -98,6 +101,8 @@ class WatchParty {
     void window.utabako.stopWatchParty?.().then((info) => this.set({ relay: info.relay }))
     // The microphones in the mix follow the ones chosen for singing.
     window.addEventListener(MIC_CHANGED, () => void (this.state.voice && this.setVoice(true)))
+    // While the app plays the singers' voices itself, its own sound already carries them: they are not added again.
+    window.addEventListener(MONITOR_LIVE, () => this.mixer?.voices.gain.setTargetAtTime(micShare(monitorLive()), this.mixer.context.currentTime, 0.02))
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -108,6 +113,8 @@ class WatchParty {
 
   private set(change: Partial<PartyState>): void {
     this.state = { ...this.state, ...change }
+    // Everything the app plays is sent to viewers: the singers' voices are played here only if they were to be sent.
+    setMonitorAllowed(partyAllowsMonitor(this.state.phase !== 'off', this.state.voice))
     for (const listener of this.listeners) listener()
   }
 
@@ -190,9 +197,11 @@ class WatchParty {
         const context = new AudioContext()
         const out = context.createMediaStreamDestination()
         if (plain) context.createMediaStreamSource(new MediaStream([plain])).connect(out)
-        for (const mic of mics) context.createMediaStreamSource(mic).connect(out)
+        const voices = new GainNode(context, { gain: micShare(monitorLive()) })
+        voices.connect(out)
+        for (const mic of mics) context.createMediaStreamSource(mic).connect(voices)
         void context.resume()
-        this.mixer = { context, mics }
+        this.mixer = { context, mics, voices }
         sending = out.stream.getAudioTracks()[0] ?? plain
         if (sending) sending.contentHint = 'music'
       } catch {

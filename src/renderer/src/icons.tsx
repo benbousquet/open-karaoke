@@ -170,6 +170,15 @@ export const SpeakerIcon = () => (
   </Icon>
 )
 
+/** Headphones: hearing yourself sing. */
+export const HeadphonesIcon = () => (
+  <Icon>
+    <path d="M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5" />
+    <rect x="2.8" y="11.5" width="3.2" height="5" rx="1.2" />
+    <rect x="14" y="11.5" width="3.2" height="5" rx="1.2" />
+  </Icon>
+)
+
 export const TargetIcon = () => (
   <Icon>
     <circle cx="10" cy="10" r="7.5" />

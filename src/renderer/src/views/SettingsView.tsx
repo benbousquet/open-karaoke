@@ -10,8 +10,9 @@ import { loadMicDelay } from '../audio/calibrate'
 import { playTestSound } from '../audio/output'
 import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
-import { FeatherIcon, FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon, PhoneIcon } from '../icons'
+import { FeatherIcon, FolderIcon, GlobeIcon, HeadphonesIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon, PhoneIcon } from '../icons'
 import { MicPicker } from './MicPicker'
+import { MonitorControls, MonitorSwitch } from './MonitorControls'
 import { OutputPicker } from './OutputPicker'
 
 /** A setting's name with its sign beside it, and a line saying what it does. */
@@ -213,6 +214,17 @@ export function SettingsView({ scoring, cloud, sharedCharts, door, efficiency, o
             ))}
           </div>
         </div>
+      </section>
+
+      {/* Hearing yourself: the microphones through the speakers, with effects. Off unless chosen: it can howl. */}
+      <section className="setting stacked">
+        <div className="setting-row">
+          <Head icon={<HeadphonesIcon />} title={t('settings.monitor')}>
+            {t('settings.monitorHint')}
+          </Head>
+          <MonitorSwitch />
+        </div>
+        <MonitorControls />
       </section>
 
       <section className="setting stacked">

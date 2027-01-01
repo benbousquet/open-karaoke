@@ -35,6 +35,24 @@ export const WATCH_FRAMES = 30
 export const WATCH_VIDEO_BITS = 3_500_000
 export const WATCH_AUDIO_BITS = 128_000
 
+/**
+ * How much of the microphones a party adds to the app's own sound, when the
+ * host has asked for the singers' voices: all of them, unless the app is
+ * already playing the voices itself (hearing yourself, in Settings). Then the
+ * app's sound carries them, effects and all, and adding the microphones again
+ * would send every voice twice, a moment apart.
+ */
+export const micShare = (appPlaysVoices: boolean): number => (appPlaysVoices ? 0 : 1)
+
+/**
+ * Whether the app may play the singers' voices through the speakers (hearing
+ * yourself) given the party. A party sends viewers everything the app plays,
+ * so while one is on the host's choice about microphones decides: voices that
+ * were not to be sent are not played either. Otherwise switching on "hear
+ * yourself" would quietly send the room's voices to everyone watching.
+ */
+export const partyAllowsMonitor = (partyOn: boolean, voicesIncluded: boolean): boolean => !partyOn || voicesIncluded
+
 // ---------------------------------------------------------------- the link
 
 /** A party's key: sixteen random bytes, written in letters that are safe in an address. */

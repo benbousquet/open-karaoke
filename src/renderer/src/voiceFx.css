@@ -1,0 +1,64 @@
+/* Hearing yourself (the microphones through the speakers): its controls, on
+   the Settings page and in the quick settings while singing. */
+.monitor-controls {
+  display: grid;
+  gap: 10px;
+}
+.monitor-controls .language.many {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  width: auto;
+  gap: 3px;
+  padding: 3px;
+  margin-top: 0;
+}
+.monitor-controls .language.many button {
+  padding: 8px 6px;
+  font-size: 13px;
+}
+.monitor-controls .slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.monitor-controls .slider span {
+  flex: none;
+  min-width: 11ch;
+  font-variant-numeric: tabular-nums;
+}
+.monitor-controls .slider input {
+  flex: 1;
+  min-width: 0;
+}
+.monitor-controls .slider[data-idle] {
+  opacity: 0.45;
+}
+.monitor-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+/* The voice was turned down because a microphone howled: said in the theme's warm colour, not in red. */
+.monitor-note.warn {
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 184, 31, 0.35);
+  border-radius: 10px;
+  background: rgba(255, 184, 31, 0.08);
+  color: var(--accent-strong);
+}
+.stage-settings .monitor-controls {
+  margin-top: 8px;
+  gap: 8px;
+}
+.stage-settings .monitor-controls .slider {
+  margin-top: 0;
+}
+.stage-settings .monitor-note {
+  font-size: 12px;
+  line-height: 1.4;
+}
