@@ -412,6 +412,26 @@ at the top of `src/shared/autoDelay.ts`.
 Use headphones or keep the speakers away from the microphone: the pitch
 detector hears whatever the microphone hears.
 
+### Efficiency mode
+
+For a computer that struggles, **Settings → Efficiency mode** (off unless you
+choose it). With it on:
+
+- **Songs are not prepared while someone is singing.** A song being made
+  pauses when singing starts and carries on from where it was afterwards;
+  songs added meanwhile wait in line. The Songs page, the queue and the phone
+  remote say "waiting for the singing to finish".
+- **Most of the decoration is switched off.** The sky keeps a third of its
+  stars and a quarter of its snow and is drawn ten times a second; nothing
+  blurs what is behind it; the pitch map loses its glows and sparks; the score
+  at the end is flat digits over a still sky. A song's cover stands in for its
+  video, unless you choose to keep the video.
+
+Everything still works, and it is still the same winter night. If a song
+stutters badly the app offers the mode afterwards, once; it never switches it
+on by itself. What the mode changes is written down in one place,
+`src/shared/efficiency.ts`.
+
 ### Covers and history
 
 Every song sung through to its results is listed on the **History** page,

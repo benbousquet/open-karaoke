@@ -80,8 +80,11 @@ export class Pipeline {
     private readonly tools: Tools = {},
   ) {}
 
-  /** Start a pipeline command. Resolves when it exits cleanly. */
-  run(args: string[], onEvent: (event: PipelineEvent) => void): { done: Promise<void>; child: ChildProcess } {
+  /**
+   * Start a pipeline command. Resolves when it exits cleanly.
+   * @param extraEnv more for the processor's environment (see `JobRunner`, which names the hold file there)
+   */
+  run(args: string[], onEvent: (event: PipelineEvent) => void, extraEnv: Record<string, string> = {}): { done: Promise<void>; child: ChildProcess } {
     const child = spawn(findUv(this.tools.uv), ['run', '--project', this.pipelineDir, ...(this.envDir ? ['--frozen'] : []), 'python', '-W', 'ignore', '-m', 'utabako_pipeline', ...args], {
       env: {
         ...process.env,
@@ -89,6 +92,7 @@ export class Pipeline {
         ...(this.envDir ? { UV_PROJECT_ENVIRONMENT: this.envDir } : {}),
         // The downloader starts this program as its JavaScript engine (see `js_runtime_args` in download.py).
         ...(this.tools.node ? { UTABAKO_NODE: this.tools.node, ELECTRON_RUN_AS_NODE: '1' } : {}),
+        ...extraEnv,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -150,10 +154,16 @@ export interface JobRequest {
  *
  * One at a time on purpose: vocal removal uses most of the machine, and two
  * runs side by side would both be slower and could make playback stutter.
+ *
+ * It can be held (efficiency mode does this while someone is singing). Held,
+ * it starts nothing new, and says so on every song in its list. The song
+ * already being made is paused by the processor itself, which watches the hold
+ * file named in its environment (`HoldLease` in hold.ts, `progress.py`).
  */
 export class JobRunner {
   private jobs = new Map<string, Job & { args: string[] }>()
   private running = false
+  private isHeld = false
   private children = new Set<ChildProcess>()
 
   constructor(
@@ -161,10 +171,24 @@ export class JobRunner {
     private readonly outDir: string,
     private readonly onChange: () => void,
     private readonly onDone: (manifest: SongManifest, file: string) => Promise<void>,
+    /** More for each run's environment, asked for as the run starts. */
+    private readonly runEnv: () => Record<string, string> = () => ({}),
   ) {}
 
   list(): Job[] {
-    return [...this.jobs.values()].map(({ args: _args, ...job }) => job)
+    return [...this.jobs.values()].map(({ args: _args, ...job }) => (this.isHeld && job.status !== 'failed' ? { ...job, held: true } : job))
+  }
+
+  get held(): boolean {
+    return this.isHeld
+  }
+
+  /** Hold everything back, or let it go again. Letting go starts the next song that was waiting. */
+  setHeld(held: boolean): void {
+    if (held === this.isHeld) return
+    this.isHeld = held
+    this.onChange()
+    if (!held) void this.pump()
   }
 
   get(songId: string): Job | undefined {
@@ -191,7 +215,7 @@ export class JobRunner {
   }
 
   private async pump(): Promise<void> {
-    if (this.running) return
+    if (this.running || this.isHeld) return
     const job = [...this.jobs.values()].find((j) => j.status === 'waiting')
     if (!job) return
     this.running = true
@@ -210,7 +234,7 @@ export class JobRunner {
         } else if (event.type === 'done') {
           finished = { manifest: event.manifest, path: event.path }
         }
-      })
+      }, this.runEnv())
       child = started.child
       this.children.add(child)
       await started.done

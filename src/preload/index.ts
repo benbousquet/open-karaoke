@@ -41,6 +41,7 @@ const api: UtabakoApi = {
   revealCover: (id) => ipcRenderer.invoke('performance:reveal', id),
   exportCover: (wav, name, title) => ipcRenderer.invoke('performance:export', wav, name, title),
   setScoring: (mode) => ipcRenderer.invoke('settings:scoring', mode),
+  setEfficiency: (on, keepVideo) => ipcRenderer.invoke('settings:efficiency', on, keepVideo),
   search: (query) => ipcRenderer.invoke('search', query),
   recommendations: () => ipcRenderer.invoke('recommend'),
   songScores: (songId) => ipcRenderer.invoke('score:get', songId),

@@ -41,7 +41,7 @@ function QueueRow({ item, index, last }: { item: QueueItem; index: number; last:
         <div className="queue-meta">
           {item.status === 'ready' && item.singer}
           {item.key !== 0 && <span className="queue-key-tag">{`${t('queue.key')} ${item.key > 0 ? '+' : ''}${item.key}`}</span>}
-          {item.status === 'processing' && t('queue.itemPreparing', { singer: item.singer, pct })}
+          {item.status === 'processing' && (item.held ? t('queue.itemHeld', { singer: item.singer }) : t('queue.itemPreparing', { singer: item.singer, pct }))}
           {item.status === 'failed' && <span className="failed-text">{t('queue.itemFailed')}</span>}
         </div>
         {item.status === 'processing' && (

@@ -1,3 +1,4 @@
+import type { Effects } from '@shared/efficiency'
 import { useEffect, useRef } from 'react'
 import { CONSTELLATIONS } from './constellations'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from './starlight'
@@ -212,6 +213,10 @@ const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255'
  *    and launches a shooting star from that spot.
  *
  * It stops drawing while the singing screen covers it.
+ *
+ * In efficiency mode (`look`) it is the same sky with most of that left out:
+ * some of the same stars in the same places, a little snow, the constellations
+ * as faint outlines, drawn a few times a second.
  */
 /**
  * @param plain leave out the sky's own constellations: the galaxy page draws
@@ -219,8 +224,9 @@ const METEOR_TINTS = ['255,255,255', '255,255,255', '255,236,190', '190,225,255'
  * @param japanese name the constellations in Japanese. Whoever shows the sky
  *              says so (the window and the phone remote each keep their own
  *              language), which also keeps this file free of either's words.
+ * @param look  how much to draw (see `effectsFor`); left out, everything
  */
-export function Sky({ plain = false, japanese = false }: { plain?: boolean; japanese?: boolean }) {
+export function Sky({ plain = false, japanese = false, look }: { plain?: boolean; japanese?: boolean; look?: Effects['sky'] }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const plainNow = useRef(plain)
   plainNow.current = plain
@@ -231,6 +237,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
     const element = canvas.current!
     const c = element.getContext('2d')!
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const want = { stars: look?.stars ?? 280, dust: look?.dust ?? 560, flakes: look?.flakes ?? 150, crystals: look?.crystals ?? true, piling: look?.piling ?? true, shootingStars: look?.shootingStars ?? true, pointer: look?.pointer ?? true, tour: look?.tour ?? true, fps: look?.fps ?? 0, pixelRatio: look?.pixelRatio ?? 2 }
     let seed = 20261224
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     const stars: Star[] = Array.from({ length: 280 }, () => {
@@ -249,10 +256,11 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
     })
     // A band of faint, fine stars running corner to corner: the galaxy seen edge-on.
     // Random numbers added together bunch toward the middle, which gives the band its soft edges.
+    const band: Star[] = []
     for (let index = 0; index < 560; index++) {
       const along = random()
       const across = (random() + random() + random() - 1.5) * 0.16
-      stars.push({
+      band.push({
         x: along + across * 0.45,
         y: 0.92 - along * 0.84 + across,
         size: 0.4 + random() * 0.8,
@@ -264,11 +272,15 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
         flashes: false,
       })
     }
+    // Every sky is made the same way and then thinned, so a lighter sky is some of the same stars, each where it always is.
+    stars.length = Math.min(stars.length, want.stars)
+    stars.push(...band.slice(0, want.dust))
 
     const flakes: Flake[] = Array.from({ length: 150 }, () => {
       const depth = random() ** 1.6
       return { x: random(), y: random(), size: 0.9 + depth * 2.6, depth, phase: random() * Math.PI * 2, sway: 8 + random() * 22 }
     })
+    flakes.length = Math.min(flakes.length, want.flakes)
     // The wind: a slow breath of its own, leaning with the pointer.
     let wind = 0
     // Snow that has landed: how deep it lies over each few pixels of the window's bottom edge.
@@ -276,7 +288,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
     // A gust in progress: which way it blows (-1 left, 1 right) and for how long it has.
     let gust = { dir: 0, age: 0 }
     let calm = 0
-    const crystals = [crystal(0), crystal(1), crystal(2)]
+    const crystals = want.crystals ? [crystal(0), crystal(1), crystal(2)] : []
     const soft = grain()
     // Sometimes a gust builds a snowman out of the snow it lifts.
     //  `grow`   0-1: how much of his body has gathered (bottom ball first, head last)
@@ -325,7 +337,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
     let tourClock = 2
 
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      const ratio = Math.min(window.devicePixelRatio || 1, want.pixelRatio)
       width = element.clientWidth
       height = element.clientHeight
       element.width = width * ratio
@@ -333,6 +345,8 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
       c.setTransform(ratio, 0, 0, ratio, 0, 0)
       pile = new Float32Array(Math.ceil(width / PILE_STEP) + 1)
       layOut()
+      // Drawn only now and then (or, held still, never again): show the new size straight away.
+      if (want.fps > 0) paint(performance.now())
     }
     // Stardust left behind the pointer: a few motes that drift and go out.
     const dust: { x: number; y: number; vx: number; vy: number; age: number; size: number; warm: boolean }[] = []
@@ -389,10 +403,17 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
 
     let frame = 0
     let last = performance.now()
+    // The longest step the sky takes in one go: a frame drawn late must not make the snow jump.
+    const longest = want.fps > 0 ? 1.5 / want.fps : 0.05
+    // The coloured clouds lean with the pointer. Written only when they have moved, since every write has the whole page's styles looked at again.
+    let leaned = ''
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw)
+      paint(now)
+    }
+    const paint = (now: number) => {
       if (document.querySelector('.stage')) return
-      const dt = Math.min((now - last) / 1000, 0.05)
+      const dt = Math.min((now - last) / 1000, longest)
       last = now
       const seconds = now / 1000
       c.clearRect(0, 0, width, height)
@@ -402,8 +423,12 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
       slide.x += (targetX - slide.x) * Math.min(dt * 4, 1)
       slide.y += (targetY - slide.y) * Math.min(dt * 4, 1)
       // The coloured clouds lean the same way, a little less (see `.app` in styles.css).
-      element.parentElement?.style.setProperty('--sky-x', `${slide.x * 0.6}px`)
-      element.parentElement?.style.setProperty('--sky-y', `${slide.y * 0.6}px`)
+      const lean = `${(slide.x * 0.6).toFixed(1)}px ${(slide.y * 0.6).toFixed(1)}px`
+      if (lean !== leaned) {
+        leaned = lean
+        element.parentElement?.style.setProperty('--sky-x', `${(slide.x * 0.6).toFixed(1)}px`)
+        element.parentElement?.style.setProperty('--sky-y', `${(slide.y * 0.6).toFixed(1)}px`)
+      }
 
       for (const ripple of ripples) ripple.age += dt
       while (ripples.length && ripples[0].age > 2.2) ripples.shift()
@@ -469,7 +494,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
 
       // ---- the constellations
       // The tour moves on by itself; pointing at one always shows it.
-      if (!still) {
+      if (!still && want.tour) {
         tourClock -= dt
         if (tourClock <= 0) {
           touring = touring >= 0 ? -1 - touring : (-touring % figures.length)
@@ -560,7 +585,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
 
       // ---- the wind, and now and then a gust
       // Once enough snow has settled, a gust comes through and carries it off.
-      if (!still && gust.dir === 0) {
+      if (!still && want.piling && gust.dir === 0) {
         calm += dt
         let total = 0
         let peak = 0
@@ -775,7 +800,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
           const column = Math.round((flake.x * width + sway) / PILE_STEP)
           const ground = height - 4 - (pile[column] ?? 0)
           if (flake.y * height >= ground || flake.y > 1.03) {
-            if (!blowing && column >= 0 && column < pile.length) {
+            if (want.piling && !blowing && column >= 0 && column < pile.length) {
               for (let near = -4; near <= 4; near++) {
                 const at = column + near
                 if (at >= 0 && at < pile.length) pile[at] = Math.min(pile[at] + flake.size * 2.1 * (1 - Math.abs(near) / 5), PILE_PEAK + 8)
@@ -801,7 +826,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
           c.stroke()
           continue
         }
-        if (flake.size > 2.1) {
+        if (want.crystals && flake.size > 2.1) {
           // A near flake is a crystal, turning slowly as it falls and rocking with its sway.
           const reach = flake.size * (3.1 + lift * 2)
           const turn = flake.phase + (still ? 0 : seconds * ((flake.phase % 1) - 0.5) * 0.9 + Math.sin(seconds * 0.6 + flake.phase) * 0.35)
@@ -878,7 +903,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
         c.stroke()
       }
 
-      if (still) return
+      if (still || !want.shootingStars) return
 
       // ---- shooting stars
       nextMeteor -= dt
@@ -971,14 +996,23 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
 
     resize()
     window.addEventListener('resize', resize)
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerdown', onDown)
-    document.documentElement.addEventListener('pointerleave', onLeave)
-    window.addEventListener('pointerup', onLift)
-    window.addEventListener('pointercancel', onLift)
-    frame = requestAnimationFrame(draw)
+    if (want.pointer) {
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerdown', onDown)
+      document.documentElement.addEventListener('pointerleave', onLeave)
+      window.addEventListener('pointerup', onLift)
+      window.addEventListener('pointercancel', onLift)
+    }
+    // Every frame the screen shows, or (efficiency mode) a few times a second from a timer.
+    let timer = 0
+    if (want.fps === 0) frame = requestAnimationFrame(draw)
+    // Held still as well, it only needs looking at again now and then (the galaxy page opening, a song ending).
+    else timer = window.setInterval(() => paint(performance.now()), still ? 1000 : 1000 / want.fps)
     return () => {
       cancelAnimationFrame(frame)
+      clearInterval(timer)
+      element.parentElement?.style.removeProperty('--sky-x')
+      element.parentElement?.style.removeProperty('--sky-y')
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerdown', onDown)
@@ -986,7 +1020,7 @@ export function Sky({ plain = false, japanese = false }: { plain?: boolean; japa
       window.removeEventListener('pointerup', onLift)
       window.removeEventListener('pointercancel', onLift)
     }
-  }, [])
+  }, [look])
 
   return <canvas ref={canvas} className="sky" aria-hidden="true" />
 }

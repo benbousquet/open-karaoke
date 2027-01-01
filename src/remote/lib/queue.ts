@@ -18,7 +18,8 @@ export function moveItem<T extends { id: string }>(queue: T[], id: string, to: n
 
 /** The small print under a queue entry: who, in which key, and how far along it is. */
 export function queueLine(item: QueueItem, t: Translate): string {
-  const status = item.status === 'processing' ? t('preparing', { pct: Math.round((item.progress?.pct ?? 0) * 100) }) : item.status === 'failed' ? t('failed') : ''
+  // Held: efficiency mode on the computer, which prepares no songs while one is being sung.
+  const status = item.status === 'processing' ? (item.held ? t('heldForSinging') : t('preparing', { pct: Math.round((item.progress?.pct ?? 0) * 100) })) : item.status === 'failed' ? t('failed') : ''
   const keyNote = item.key ? `, ${t('key')} ${signed(item.key)}` : ''
   return item.singer + keyNote + status
 }

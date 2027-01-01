@@ -9,6 +9,7 @@ import { followOutput } from '../audio/output'
 import { Tones } from '../audio/tones'
 import { CloseIcon, MicIcon, WaveIcon } from '../icons'
 import { glimmer, makeGlimmer, paintStar } from '../starlight'
+import { effects } from '../efficiency'
 
 interface Props {
   singer: string
@@ -92,7 +93,7 @@ function RangeTest({ onDone, onCancel }: { onDone(range: VocalRange): void; onCa
     setHeard(null)
     const element = canvas.current!
     const c = element.getContext('2d')!
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = effects().still
     let seed = 11
     const light = makeGlimmer(() => (seed = (seed * 16807) % 2147483647) / 2147483647)
     let shownNote = ''

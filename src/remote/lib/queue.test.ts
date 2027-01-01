@@ -26,7 +26,7 @@ describe('moving a queue entry', () => {
 })
 
 describe('the small print under a queue entry', () => {
-  const t = translator({ en: { preparing: ', getting ready {pct}%', failed: ', couldn’t be prepared', key: 'Key' } }, 'en')
+  const t = translator({ en: { preparing: ', getting ready {pct}%', heldForSinging: ', waiting for the singing to finish', failed: ', couldn’t be prepared', key: 'Key' } }, 'en')
   const item: QueueItem = { id: 'q', singer: 'Mika', title: 'Lemon', artist: '', thumbnail: null, songId: 's', key: 0, status: 'ready', progress: null, error: null }
 
   it('is the singer’s name when the song is ready in its own key', () => {
@@ -42,6 +42,12 @@ describe('the small print under a queue entry', () => {
     expect(queueLine({ ...item, status: 'processing', progress: { pct: 0.416, stage: '', message: null } }, t)).toBe('Mika, getting ready 42%')
     expect(queueLine({ ...item, status: 'processing' }, t)).toBe('Mika, getting ready 0%')
     expect(queueLine({ ...item, status: 'failed', key: 1 }, t)).toBe('Mika, Key +1, couldn’t be prepared')
+  })
+
+  it('says a song is waiting for the singing to finish rather than showing a number that does not move', () => {
+    expect(queueLine({ ...item, status: 'processing', held: true, progress: { pct: 0.416, stage: '', message: null } }, t)).toBe('Mika, waiting for the singing to finish')
+    // Once it is ready, or has failed, there is nothing left to hold.
+    expect(queueLine({ ...item, status: 'ready', held: true }, t)).toBe('Mika')
   })
 })
 

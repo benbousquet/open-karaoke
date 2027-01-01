@@ -1,5 +1,6 @@
 /** Types shared by the main process, the window and the phone page. */
 
+import type { EfficiencyChoice } from './efficiency'
 import type { ScoreEntry } from './scoreboard'
 import type { ScoringChoice } from './scoring'
 
@@ -136,6 +137,8 @@ export interface QueueItem {
   status: 'processing' | 'ready' | 'failed'
   progress: JobProgress | null
   error: string | null
+  /** Being prepared, but held back until the song being sung is over (efficiency mode). */
+  held?: boolean
 }
 
 /** A song being downloaded and processed. Its id is the id the song will have. */
@@ -146,6 +149,8 @@ export interface Job {
   status: 'waiting' | 'running' | 'failed'
   progress: JobProgress | null
   error: string | null
+  /** Held back until the song being sung is over (efficiency mode). */
+  held?: boolean
 }
 
 /** One of the Mac's microphones. */
@@ -213,6 +218,8 @@ export interface AppState {
   micIds: string[]
   /** How strictly pitch is judged. */
   scoring: ScoringChoice
+  /** Efficiency mode, for computers that struggle (see efficiency.ts). */
+  efficiency: EfficiencyChoice
   /** The phones with the remote open. Shown on this computer only; phones are not told about each other. */
   phones: ConnectedPhone[]
 }
@@ -285,6 +292,8 @@ export type PipelineEvent =
   | ({ type: 'info' } & VideoInfo)
   | { type: 'results'; results: SearchResult[] }
   | { type: 'shifted'; files: string[] }
+  /** A song being made has paused at the app's request, or carried on (efficiency mode). */
+  | { type: 'held'; held: boolean }
 
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds)) return ''

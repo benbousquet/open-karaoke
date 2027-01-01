@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { crystal, grain } from '../Sky'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from '../starlight'
+import { effects } from '../efficiency'
 
 /** A small repeatable random-number source, so the night looks the same every time. */
 function seeded(seed: number): () => number {
@@ -159,7 +160,7 @@ export function WinterSky({ bright, sun }: { bright: boolean; sun: number }) {
   useEffect(() => {
     const element = canvas.current!
     const c = element.getContext('2d')!
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = effects().still
     const random = seeded(1221)
     const stars: Twinkle[] = Array.from({ length: 170 }, () => ({
       x: random(),

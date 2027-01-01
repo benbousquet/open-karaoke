@@ -178,6 +178,14 @@ export const TargetIcon = () => (
   </Icon>
 )
 
+/** A feather: efficiency mode, which asks less of the computer. */
+export const FeatherIcon = () => (
+  <Icon>
+    <path d="M16.2 3.8c-4.6-.6-8.6 1.8-9.8 6.2l-.9 4.5 4.5-.9c4.4-1.2 6.8-5.2 6.2-9.8z" />
+    <path d="M3.6 16.4 11.5 8.5M8.2 11.8h3.6" />
+  </Icon>
+)
+
 /** A clock wound back: everything sung before. */
 export const HistoryIcon = () => (
   <Icon>
