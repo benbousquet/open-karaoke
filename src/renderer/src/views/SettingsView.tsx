@@ -84,7 +84,7 @@ export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup
         </Head>
         <div className="language" role="group" aria-label={t('settings.charts')}>
           {[false, true].map((on) => (
-            <button key={String(on)} aria-pressed={sharedCharts === on} onClick={() => void window.utabako.useSharedCharts?.(on)}>
+            <button key={String(on)} aria-pressed={sharedCharts === on} disabled={!cloud} onClick={() => void window.utabako.useSharedCharts?.(on)}>
               {t(on ? 'settings.charts.on' : 'settings.charts.off')}
             </button>
           ))}

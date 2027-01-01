@@ -198,7 +198,7 @@ const jobs = new JobRunner(
     await library.register(file)
     findGenres()
     // A chart someone has already tuned for this video replaces what was just worked out.
-    if (settings.sharedCharts) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
+    if (settings.sharedCharts && cloudAllowed()) void useSharedChart(manifest.id).catch((error: unknown) => console.error('Could not use a shared chart:', error))
   },
 )
 

@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { toChart } from '@shared/chart'
 import type { SongEdit } from '@shared/edit'
+import { setCloudAllowed } from './cloud'
 
 vi.mock('./relay', () => ({ RELAY: 'http://127.0.0.1:1' }))
 const { findChart, withChart } = await import('./charts')
@@ -67,6 +68,20 @@ describe('looking for a shared chart', () => {
     const elsewhere = JSON.stringify(await toChart(tuned, 'AAAAAAAAAAA', 240, true))
     reply = () => ({ status: 200, body: elsewhere })
     expect(await findChart(ID, 240, base)).toBeNull()
+  })
+
+  it('asks nothing at all while Open Karaoke cloud is switched off', async () => {
+    const chart = JSON.stringify(await toChart(tuned, ID, 240, true))
+    reply = () => ({ status: 200, body: chart })
+    asked = []
+    setCloudAllowed(false)
+    try {
+      expect(await findChart(ID, 240, base)).toBeNull()
+      expect(await withChart(ID, 240, rough, base)).toEqual({ outcome: 'none' })
+      expect(asked).toEqual([])
+    } finally {
+      setCloudAllowed(true)
+    }
   })
 
   it('finds nothing when the relay cannot be reached', async () => {

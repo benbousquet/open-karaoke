@@ -2,15 +2,19 @@
  * Looking for a shared chart for a song, and laying it over the song.
  *
  * Asking sends the relay one thing: the YouTube video's id and the recording's
- * length. So it only happens when the user has switched shared charts on.
+ * length. So it only happens when the user has switched shared charts on, and
+ * never while Open Karaoke cloud is switched off.
  */
 import { applyChart, parseChart, type SharedChart } from '@shared/chart'
 import { chartPath } from '@shared/chartQuery'
 import type { SongEdit } from '@shared/edit'
+import { cloudAllowed } from './cloud'
 import { RELAY } from './relay'
 
 /** The shared chart for a video, or null if there is none (or the relay cannot be reached). */
 export async function findChart(videoId: string, seconds: number, base = RELAY): Promise<SharedChart | null> {
+  // With Open Karaoke cloud switched off, nothing is asked of its servers.
+  if (!cloudAllowed()) return null
   try {
     const response = await fetch(base + chartPath(videoId, seconds), { signal: AbortSignal.timeout(8000) })
     if (!response.ok) return null
