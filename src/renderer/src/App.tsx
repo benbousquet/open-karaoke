@@ -24,7 +24,7 @@ import { needsSetup, Welcome } from './views/Welcome'
 
 type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'practice' | 'history' | 'settings'
 
-const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, cloud: true, phones: [] }
+const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, cloud: true, sharedCharts: false, phones: [] }
 
 export function App() {
   const [state, setState] = useState<AppState>(EMPTY)
@@ -282,7 +282,7 @@ export function App() {
           </div>
         )}
         <div className="view" hidden={view !== 'settings'} data-language={language}>
-          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
+          <SettingsView scoring={state.scoring ?? DEFAULT_SCORING} cloud={state.cloud !== false} sharedCharts={state.sharedCharts === true} onMicSetup={() => setMicSetup(true)} onSetup={() => setWelcome('again')} />
         </div>
       </main>
 

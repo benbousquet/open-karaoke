@@ -17,6 +17,7 @@ const api: UtabakoApi = {
     ipcRenderer.on('remote', handler)
     return () => ipcRenderer.off('remote', handler)
   },
+  useSharedCharts: (on) => ipcRenderer.invoke('charts:use', on),
   bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
   setCloud: (on) => ipcRenderer.invoke('cloud:set', on),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),

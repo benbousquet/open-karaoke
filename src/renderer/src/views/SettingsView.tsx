@@ -7,7 +7,7 @@ import { loadMicDelay } from '../audio/calibrate'
 import { playTestSound } from '../audio/output'
 import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
-import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, TapeIcon, TargetIcon } from '../icons'
+import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon } from '../icons'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 
@@ -27,7 +27,7 @@ function Head({ icon, title, children }: { icon: ReactNode; title: string; child
 }
 
 /** The app's settings: language, scoring, speakers and microphones. */
-export function SettingsView({ scoring, cloud, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; onMicSetup(): void; onSetup(): void }) {
+export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup }: { scoring: ScoringChoice; cloud: boolean; sharedCharts: boolean; onMicSetup(): void; onSetup(): void }) {
   const language = getLanguage()
   // Whether the mic delay follows the singing by itself. Kept on this computer.
   const [autoDelay, setAutoDelay] = useState(() => localStorage.getItem(AUTO_DELAY_KEY) !== '0')
@@ -73,6 +73,19 @@ export function SettingsView({ scoring, cloud, onMicSetup, onSetup }: { scoring:
           {SCORING_CHOICES.map((mode) => (
             <button key={mode} aria-pressed={scoring === mode} onClick={() => void window.utabako.setScoring?.(mode)}>
               {t(`settings.scoring.${mode}`)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="setting">
+        <Head icon={<StarIcon />} title={t('settings.charts')}>
+          {t('settings.charts.hint')}
+        </Head>
+        <div className="language" role="group" aria-label={t('settings.charts')}>
+          {[false, true].map((on) => (
+            <button key={String(on)} aria-pressed={sharedCharts === on} onClick={() => void window.utabako.useSharedCharts?.(on)}>
+              {t(on ? 'settings.charts.on' : 'settings.charts.off')}
             </button>
           ))}
         </div>
