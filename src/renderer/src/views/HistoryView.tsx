@@ -6,8 +6,9 @@ import { formatDuration, type LibrarySong } from '@shared/types'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { channelsOf, decodeBytes, MixPreview } from '../audio/coverMixer'
 import { followOutput } from '../audio/output'
-import { CloseIcon, FolderIcon, ImportIcon, PauseIcon, PhoneIcon, PlayIcon, SearchIcon, TrashIcon } from '../icons'
+import { CloseIcon, FolderIcon, ImportIcon, PauseIcon, PhoneIcon, PlayIcon, SearchIcon, SparkleIcon, TrashIcon } from '../icons'
 import { CoverExport } from './CoverExport'
+import { CoverPolish } from './CoverPolish'
 import { SingerBadge } from './QueuePanel'
 
 /** How many performances are listed before "show more" is needed. */
@@ -127,7 +128,8 @@ function PlayLine({ preview }: { preview: React.RefObject<MixPreview | null> }) 
 /**
  * Every past performance, newest first: the song, who sang, when, the score,
  * and the cover (the recording of the singer's voice) when there is one. A
- * cover can be played here, deleted, or saved to a file.
+ * cover can be played here, polished (noise out, studio sound in; the
+ * recording itself is kept), deleted, or saved to a file.
  */
 export function HistoryView({ library, attempt, onNotice }: Props) {
   const [all, setAll] = useState<Performance[] | null>(null)
@@ -137,6 +139,7 @@ export function HistoryView({ library, attempt, onNotice }: Props) {
   // The row being asked "really delete?", and what would be deleted.
   const [asking, setAsking] = useState<{ id: string; what: 'cover' | 'entry' } | null>(null)
   const [saving, setSaving] = useState<Performance | null>(null)
+  const [polishing, setPolishing] = useState<Performance | null>(null)
   const failed = useCallback(() => onNotice(t('history.failed')), [onNotice])
   const { playing, toggle, stop, preview } = useCoverPlayback(failed)
 
@@ -237,6 +240,10 @@ export function HistoryView({ library, attempt, onNotice }: Props) {
                         {state === 'playing' ? <PauseIcon /> : <PlayIcon />}
                       </button>
                       <span className="history-length">{formatDuration(each.cover.seconds)}</span>
+                      <button className="secondary history-polish" data-polished={each.cover.polished ? 'true' : undefined} title={t(each.cover.polished ? 'history.polished' : 'history.polish')} onClick={() => setPolishing(each)}>
+                        <SparkleIcon />
+                        {t('history.polishShort')}
+                      </button>
                       <button className="secondary" onClick={() => setSaving(each)}>
                         <ImportIcon />
                         {t('history.save')}
@@ -267,6 +274,19 @@ export function HistoryView({ library, attempt, onNotice }: Props) {
             {t('history.more', { n: Math.min(PAGE, listed.length - limit) })}
           </button>
         </p>
+      )}
+
+      {polishing && (
+        <CoverPolish
+          performance={polishing}
+          onOpen={stop}
+          onClose={() => setPolishing(null)}
+          onChanged={(history, notice) => {
+            setPolishing(null)
+            setAll(history)
+            onNotice(notice)
+          }}
+        />
       )}
 
       {saving && (

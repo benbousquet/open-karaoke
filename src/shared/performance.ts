@@ -7,6 +7,7 @@
  * song's own `.uta` file.
  */
 
+import type { PolishSettings } from './polish'
 import type { ScoringChoice } from './scoring'
 
 /** The singer's voice as recorded, and what is needed to line it up with the music again. */
@@ -24,7 +25,22 @@ export interface CoverAudio {
   outputLatencyMs: number
   /** Whether the microphone delay was being learned from singing then (automatic mic timing). */
   delayLearned: boolean
+  /**
+   * The polished copy, when one has been made: a second sound file beside the
+   * recording, the same length and timing, and how it was made. The recording
+   * itself (`file`) is never changed, so the polish can always be undone.
+   */
+  polished?: PolishedAudio
 }
+
+export interface PolishedAudio {
+  file: string
+  bytes: number
+  settings: PolishSettings
+}
+
+/** Which of a cover's two sounds: the recording as it was made, or the polished copy. */
+export type CoverSound = 'original' | 'polished'
 
 export interface Performance {
   id: string
@@ -149,7 +165,7 @@ export function historyTotals(performances: readonly Performance[]): { count: nu
   for (const each of performances) {
     if (!each.cover) continue
     covers += 1
-    bytes += each.cover.bytes
+    bytes += each.cover.bytes + (each.cover.polished?.bytes ?? 0)
   }
   return { count: performances.length, covers, bytes }
 }
@@ -158,6 +174,18 @@ export function historyTotals(performances: readonly Performance[]): { count: nu
 export function withoutCover(performances: readonly Performance[], id: string): Performance[] {
   return performances.map((each) => (each.id === id ? { ...each, cover: null } : each))
 }
+
+/** The same list with one performance's polished copy taken away; the recording stays. */
+export function withoutPolish(performances: readonly Performance[], id: string): Performance[] {
+  return performances.map((each) => {
+    if (each.id !== id || !each.cover?.polished) return each
+    const { polished: _gone, ...cover } = each.cover
+    return { ...each, cover }
+  })
+}
+
+/** A polished copy must be as long as the recording it was made from, to within this, or it would not line up with the music. */
+export const POLISH_LENGTH_SLACK_SECONDS = 0.05
 
 /** A size in words: "640 KB", "12.4 MB", "1.2 GB". */
 export function formatBytes(bytes: number): string {

@@ -13,7 +13,7 @@ import { breakLongLines } from '@shared/lineBreaks'
 import { dropStrayNotes } from '@shared/strayNotes'
 import { keyMemoryName } from '@shared/keyMemory'
 import { pickArtists, pickNewSongs, type Recommendation, type SungSong } from '@shared/recommend'
-import type { CoverMusic, CoverSaved, Performance } from '@shared/performance'
+import type { CoverMusic, CoverSaved, CoverSound, Performance } from '@shared/performance'
 import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
 import { DEFAULT_SCORING, SCORING_CHOICES, type ScoringChoice, type ScoringMode } from '@shared/scoring'
 import { readWavHeader } from '@shared/wav'
@@ -547,7 +547,10 @@ async function keyedMedia(songId: string, semitones: number, tempo: number = 100
 function registerPerformanceIpc(): void {
   ipcMain.handle('performance:list', (): Performance[] => performances.list())
   ipcMain.handle('performance:save', (_event, draft: unknown, wav?: ArrayBuffer | null): Promise<Performance> => performances.add(draft, wav ? new Uint8Array(wav) : null))
-  ipcMain.handle('performance:audio', (_event, id: string) => performances.coverBytes(String(id)))
+  ipcMain.handle('performance:audio', (_event, id: string, which?: CoverSound) => performances.coverBytes(String(id), which === 'original' || which === 'polished' ? which : undefined))
+  // A polished copy of a cover, made in the window, kept beside the recording; and going back to the recording.
+  ipcMain.handle('performance:polish', (_event, id: string, wav: ArrayBuffer, settings: unknown) => performances.polish(String(id), new Uint8Array(wav), settings))
+  ipcMain.handle('performance:unpolish', (_event, id: string) => performances.unpolish(String(id)))
   ipcMain.handle('performance:deleteCover', (_event, id: string) => performances.deleteCover(String(id)))
   ipcMain.handle('performance:remove', (_event, id: string) => performances.remove(String(id)))
   ipcMain.handle('performance:reveal', async (_event, id?: string) => {

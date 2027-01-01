@@ -170,6 +170,14 @@ export const SpeakerIcon = () => (
   </Icon>
 )
 
+/** A sparkle: polishing a cover. */
+export const SparkleIcon = () => (
+  <Icon>
+    <path d="M8.5 3.5l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7-3.7-1.3 3.7-1.3z" />
+    <path d="M15 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+  </Icon>
+)
+
 /** Headphones: hearing yourself sing. */
 export const HeadphonesIcon = () => (
   <Icon>

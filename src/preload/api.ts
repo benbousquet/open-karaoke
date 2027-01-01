@@ -1,5 +1,6 @@
 import type { SongEdit } from '@shared/edit'
-import type { CoverMusic, CoverSaved, Performance, PerformanceDraft } from '@shared/performance'
+import type { CoverMusic, CoverSaved, CoverSound, Performance, PerformanceDraft } from '@shared/performance'
+import type { PolishSettings } from '@shared/polish'
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
@@ -65,8 +66,15 @@ export interface UtabakoApi {
   performances(): Promise<Performance[]>
   /** Keep a finished performance, with the singer's voice as a WAV file when it was recorded. Both stay on this computer. */
   savePerformance(draft: PerformanceDraft, wav?: ArrayBuffer | null): Promise<Performance>
-  /** The recording of a performance, as the bytes of its sound file; null if it has none. */
-  coverAudio(id: string): Promise<Uint8Array | null>
+  /**
+   * A performance's cover, as the bytes of its sound file; null if it has none. Without `which`, the
+   * polished copy when there is one, otherwise the recording; `'original'` is always the recording as made.
+   */
+  coverAudio(id: string, which?: CoverSound): Promise<Uint8Array | null>
+  /** Keep a polished copy of a cover (a WAV file as long as the recording) beside it. The recording is not changed. Resolves with the history afterwards. */
+  polishCover(id: string, wav: ArrayBuffer, settings: PolishSettings): Promise<Performance[]>
+  /** Delete a cover's polished copy, going back to the recording as it was made. */
+  unpolishCover(id: string): Promise<Performance[]>
   /** The music a cover was sung to, in the key it was sung in; null once the song has left the library. */
   coverMusic(id: string): Promise<CoverMusic | null>
   /** Delete a performance's recording for good. Resolves with the history afterwards. */
