@@ -1,4 +1,4 @@
-# Open Karaoke
+<h1 align="center"><img src="docs/media/brand.webp" width="640" alt="Open Karaoke"></h1>
 
 Home karaoke for the Mac, Linux or Windows. Find a video, and Open Karaoke turns it into a song you
 can sing along to: vocals removed, lyrics that light up in time, and a scrolling

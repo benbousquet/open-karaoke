@@ -4,7 +4,7 @@ import { SCORING_CHOICES, type ScoringChoice } from '@shared/scoring'
 import type { RemoteInfo } from '@shared/types'
 import { listMics, loadMicDevices, MIC_CHANGED, openMicStream } from '../audio/micDevice'
 import { listOutputs, loadOutputDevice, OUTPUT_CHANGED, playTestSound } from '../audio/output'
-import { BrandIcon, GlobeIcon, MicIcon, PersonIcon, PhoneIcon, SearchIcon, SpeakerIcon, StarIcon, TargetIcon } from '../icons'
+import { BrandMark, GlobeIcon, MicIcon, PersonIcon, PhoneIcon, SearchIcon, SpeakerIcon, StarIcon, TargetIcon } from '../icons'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from '../starlight'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
@@ -619,7 +619,7 @@ export function Welcome({ singer, onSinger, scoring, again, onDone }: Props) {
         <nav className="welcome-rail" aria-label={t('setup.step', { n: step + 1, total: steps.length })}>
           <div className="welcome-brand">
             <span className="brand-mark">
-              <BrandIcon />
+              <BrandMark />
             </span>
             Open Karaoke
           </div>

@@ -4,7 +4,7 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { BrandIcon, ConstellationIcon, GearIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
+import { BrandMark, ConstellationIcon, GearIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { EditorView } from './views/EditorView'
@@ -122,7 +122,7 @@ export function App() {
       <nav className="rail">
         <div className="brand">
           <span className="brand-mark">
-            <BrandIcon />
+            <BrandMark />
           </span>
           <span className="brand-name">Open Karaoke</span>
         </div>
