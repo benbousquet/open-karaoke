@@ -2038,10 +2038,14 @@
           const box = el('div', 'level')
           const canUse = window.isSecureContext && navigator.mediaDevices
           if (!canUse) {
-            box.append(el('p', 'note', state.secureUrl ? t('micSecure') : t('micNone')))
-            if (state.secureUrl) {
+            // The address comes from the computer. Only a real https address is ever made into a link:
+            // anything else (a `javascript:` address, say) would run as script when tapped.
+            let secure = null
+            try { const address = new URL(state.secureUrl); if (address.protocol === 'https:') secure = address.href } catch {}
+            box.append(el('p', 'note', secure ? t('micSecure') : t('micNone')))
+            if (secure) {
               const link = el('a', 'go', t('micOpenSecure'))
-              link.href = `${state.secureUrl}#mic`
+              link.href = `${secure}#mic`
               link.style.cssText = 'display:grid;place-items:center;text-decoration:none'
               box.append(link)
             }
