@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot'
 import { progressText, t, type TextKey } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Recommendation } from '@shared/recommend'
@@ -39,7 +40,15 @@ function JobRow({ job }: { job: Job }) {
   const pct = Math.round((job.progress?.pct ?? 0) * 100)
   return (
     <li className={`job ${job.status}`}>
-      {job.thumbnail ? <img className="cover" src={job.thumbnail} alt="" /> : <div className="cover blank">♪</div>}
+      {job.status === 'failed' ? (
+        <div className="cover blank">
+          <Mascot pose="error" size={54} />
+        </div>
+      ) : job.thumbnail ? (
+        <img className="cover" src={job.thumbnail} alt="" />
+      ) : (
+        <div className="cover blank">♪</div>
+      )}
       <div className="song-text">
         <div className="song-title">{job.title}</div>
         {job.status === 'failed' ? (
@@ -190,9 +199,7 @@ export function LibraryView({ state, loading, singer, attempt, onSing, onEdit, o
 
       {nothingAtAll && (
         <div className="empty">
-          <div className="empty-mark">
-            <StarIcon />
-          </div>
+          <Mascot pose="search" size={150} />
           <p>{t('library.empty')}</p>
           <p className="hint">{t('library.emptyHint')}</p>
         </div>

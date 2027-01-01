@@ -1,10 +1,11 @@
+import { Mascot } from '../Mascot'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { LANGUAGES, getLanguage, setLanguage, t } from '@shared/i18n'
 import { SCORING_CHOICES, type ScoringChoice } from '@shared/scoring'
 import type { RemoteInfo } from '@shared/types'
 import { listMics, loadMicDevices, MIC_CHANGED, openMicStream } from '../audio/micDevice'
 import { listOutputs, loadOutputDevice, OUTPUT_CHANGED, playTestSound } from '../audio/output'
-import { BrandIcon, GlobeIcon, MicIcon, PersonIcon, PhoneIcon, SearchIcon, SpeakerIcon, StarIcon, TargetIcon } from '../icons'
+import { BrandMark, GlobeIcon, MicIcon, PersonIcon, PhoneIcon, SearchIcon, SpeakerIcon, StarIcon, TargetIcon } from '../icons'
 import { glimmer, makeGlimmer, paintStar, type Glimmer } from '../starlight'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
@@ -619,7 +620,7 @@ export function Welcome({ singer, onSinger, scoring, again, onDone }: Props) {
         <nav className="welcome-rail" aria-label={t('setup.step', { n: step + 1, total: steps.length })}>
           <div className="welcome-brand">
             <span className="brand-mark">
-              <BrandIcon />
+              <BrandMark />
             </span>
             Open Karaoke
           </div>
@@ -644,6 +645,9 @@ export function Welcome({ singer, onSinger, scoring, again, onDone }: Props) {
           <WelcomeStars energy={energy} shoot={done} />
           {/* One step at a time; the key makes each arrive afresh, from the side it was reached from. */}
           <section key={step} className="welcome-step" data-from={direction} data-first={step === 0 || undefined}>
+            {/* The mascot greets at the start and celebrates at the end. */}
+            {step === 0 && <Mascot pose="wave" size={132} className="welcome-mascot" />}
+            {done && <Mascot pose="success" size={132} className="welcome-mascot" />}
             <h1 ref={heading} tabIndex={-1}>
               {title}
             </h1>

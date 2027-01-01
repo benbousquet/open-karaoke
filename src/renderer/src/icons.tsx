@@ -1,3 +1,6 @@
+import brandIcon from './assets/brand/icon.png'
+import brandMascot from './assets/brand/mascot.webp'
+import brandWordmark from './assets/brand/wordmark.webp'
 import type { ReactNode } from 'react'
 
 /** Small line icons, drawn on a 20-unit grid with one stroke weight. */
@@ -113,18 +116,17 @@ export const GearIcon = () => (
   </Icon>
 )
 /**
- * The app's mark: a microphone cut from ice, with snow falling. The same
- * microphone, in colour, is the app icon (build/icon.svg) and the mark on the
- * phone remote.
+ * The app's mark: the mascot, a long-tailed tit singing into a microphone.
+ * The art is in build/brand/; scripts/brand/make.cjs makes this picture and the app icon from it.
  */
-export const BrandIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-    <g transform="rotate(28 10 10)"><path d="M10 1.2l4.1 2.4v4.7L10 10.7 5.9 8.3V3.6z M10 3.1L7.5 4.5v2.9L10 8.8l2.5-1.4V4.5z" fill-rule="evenodd" /><path d="M8 10.9h4l-.3 1.5H8.3z" /><path d="M8.6 13h2.8L10.3 19.2h-.6z" /></g><circle cx="3.4" cy="5.2" r="0.9" /><circle cx="16.6" cy="13.4" r="0.8" /><circle cx="4.6" cy="14.6" r="0.6" />
-  </svg>
-)
+export const BrandMark = () => <img src={brandIcon} alt="" draggable={false} />
+/** The mascot alone, for where there is no room for the name. */
+export const BrandMascot = () => <img className="brand-mascot" src={brandMascot} alt="Open Karaoke" draggable={false} />
+/** The mascot with the app's name beside it: what sits at the top of the sidebar. */
+export const BrandWordmark = () => <img className="brand-wordmark" src={brandWordmark} alt="Open Karaoke" draggable={false} />
 /**
  * The mark the app had when it was drawn as a spiral galaxy seen at a tilt. The same spiral, in colour,
- * is the app icon (build/icon.svg) and the mark on the phone remote.
+ * was the app icon then.
  */
 export const GalaxyIcon = () => (
   <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

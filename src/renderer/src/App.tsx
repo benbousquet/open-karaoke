@@ -4,7 +4,7 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { BrandIcon, ConstellationIcon, GearIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
+import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
 import { EditorView } from './views/EditorView'
@@ -120,11 +120,10 @@ export function App() {
     <div className="app">
       <Sky plain={view === 'galaxy'} japanese={language === 'ja'} />
       <nav className="rail">
+        {/* The mascot with the name; where the sidebar is too narrow for the name to be read, the mascot alone. */}
         <div className="brand">
-          <span className="brand-mark">
-            <BrandIcon />
-          </span>
-          <span className="brand-name">Open Karaoke</span>
+          <BrandWordmark />
+          <BrandMascot />
         </div>
         <button className="rail-link" aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}>
           <HomeIcon />

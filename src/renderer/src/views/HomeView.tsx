@@ -3,6 +3,7 @@ import { featured, pages, stepRound, topScores } from '@shared/showcase'
 import type { AppState, LibrarySong } from '@shared/types'
 import { useEffect, useMemo, useState } from 'react'
 import { CloseIcon, PhoneIcon, StarIcon } from '../icons'
+import mascot from '../assets/brand/mascot.webp'
 import { SingerBadge } from './QueuePanel'
 
 /** How long each song, and each page of scores, stays up. */
@@ -63,6 +64,7 @@ export function HomeView({ state, singer, attempt, onSing, onNotice, onSongs }: 
   if (!song) {
     return (
       <div className="home empty-home">
+        <img className="home-mascot" src={mascot} alt="" draggable={false} />
         <h1>{t('home.welcome')}</h1>
         <p>{t('home.empty')}</p>
         <button className="primary big" onClick={onSongs}>

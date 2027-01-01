@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot'
 import { createPortal } from 'react-dom'
 import { t } from '@shared/i18n'
 import { useEffect, useState } from 'react'
@@ -101,7 +102,10 @@ export function QueuePanel({ state, singer, onSinger, readyCount, onStart, onMic
       </h2>
 
       {state.queue.length === 0 ? (
-        <p className="panel-empty">{t('queue.empty')}</p>
+        <div className="panel-empty">
+          <Mascot pose="listen" size={96} />
+          <p>{t('queue.empty')}</p>
+        </div>
       ) : (
         <ul className="queue">
           {state.queue.map((item, index) => (
@@ -149,6 +153,7 @@ function RemoteHelpDialog({ remote, onClose }: { remote: RemoteInfo | null; onCl
   return (
     <div className="scrim" onClick={onClose}>
       <div className="dialog remote-help" role="dialog" aria-label={t('qr.helpTitle')} onClick={(event) => event.stopPropagation()}>
+        <Mascot pose="unplugged" size={96} className="dialog-mascot" />
         <h2>{t('qr.helpTitle')}</h2>
         <p className="dialog-text">{t('qr.helpWifi')}</p>
         <p className="dialog-text">{t('qr.helpType')}</p>

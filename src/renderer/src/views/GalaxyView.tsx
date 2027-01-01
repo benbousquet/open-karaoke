@@ -1,3 +1,4 @@
+import { Mascot } from '../Mascot'
 import { layoutGalaxy, type Galaxy } from '@shared/galaxy'
 import { t } from '@shared/i18n'
 import { formatDuration, type AppState, type LibrarySong } from '@shared/types'
@@ -394,9 +395,7 @@ export function GalaxyView({ state, singer, attempt, onSing, onNotice, onSongs }
           </div>
         </header>
         <div className="empty">
-          <div className="empty-mark">
-            <StarIcon />
-          </div>
+          <Mascot pose="think" size={150} />
           <p>{t('galaxy.empty')}</p>
           <p>{t('galaxy.emptyText')}</p>
           <p>
