@@ -253,6 +253,15 @@ the foot of the Settings page.
   shows the address to type by hand and this computer's other addresses. On
   Windows it can add one firewall rule for the app, for devices on the local
   network only; Windows asks you to confirm.
+- **Phones from any network.** "Phone can’t connect?" also offers **Connect
+  phones through the internet**. The QR code then points at Open Karaoke's
+  relay (a small Cloudflare Worker, in [`cloud/`](cloud)), which carries what
+  phones and the computer say to each other: names, the queue, song titles.
+  Nothing is kept there, and no music or voice is sent. It is off until you
+  turn it on, and a phone can do through it only what a phone on the Wi-Fi
+  can do.
+- **Who is connected.** Home lists the phones that have the remote open, and
+  each can be removed.
 - **Editor.** The pencil on a song opens it for final adjustments by hand:
   drag lyric lines to re-time them, trim, split, join or reword them, delete
   or move notes, and set where the song starts and ends. Furigana is typed in

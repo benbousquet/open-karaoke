@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } fr
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
-import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
+import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type RemoteVia, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
 import type { SongEdit } from '@shared/edit'
 import { breakLongLines } from '@shared/lineBreaks'
 import { dropStrayNotes } from '@shared/strayNotes'
@@ -20,6 +20,7 @@ import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
 import { firewallState, openFirewall } from './firewall'
 import { lanAddress, learnRoute, otherAddresses } from './network'
+import { Relay } from './relay'
 import { LocalServer } from './server'
 import { checkNow, startUpdates } from './updater'
 
@@ -100,10 +101,11 @@ try {
 }
 /** Choices that apply to the whole room, kept between runs. */
 const settingsFile = path.join(app.getPath('userData'), 'settings.json')
-const settings: { scoring: ScoringChoice } = { scoring: DEFAULT_SCORING }
+const settings: { scoring: ScoringChoice; remoteVia: RemoteVia } = { scoring: DEFAULT_SCORING, remoteVia: 'local' }
 try {
-  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown }
+  const saved = JSON.parse(readFileSync(settingsFile, 'utf8')) as { scoring?: unknown; remoteVia?: unknown }
   settings.scoring = SCORING_CHOICES.find((choice) => choice === saved.scoring) ?? DEFAULT_SCORING
+  settings.remoteVia = saved.remoteVia === 'internet' ? 'internet' : 'local'
 } catch {
   // first run: the relaxed game
 }
@@ -218,6 +220,23 @@ const server = new LocalServer({
   },
 })
 
+// The line to the internet relay, for phones that are not on this network. Off unless chosen.
+const relay = new Relay(
+  path.join(app.getPath('userData'), 'relay.json'),
+  () => ({ origin: `http://127.0.0.1:${server.port}`, token: server.remoteToken }),
+  () => void remoteInfo().then((remote) => window?.webContents.send('remote', remote)),
+)
+
+/** Where phones should go, as an address and a QR code. */
+async function remoteInfo(): Promise<RemoteInfo> {
+  await learnRoute()
+  const via = settings.remoteVia
+  const url = via === 'internet' ? relay.url : server.remoteUrl
+  const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#161618ff', light: '#ffffffff' } })
+  return { url, qrDataUrl, via, internet: relay.state }
+}
+
+
 // ---------------------------------------------------------------- state
 
 /** Turn a queue entry into what the screens show, with its current status. */
@@ -328,11 +347,13 @@ function registerIpc(): void {
   })
   ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
-  ipcMain.handle('remote:get', async (): Promise<RemoteInfo> => {
-    await learnRoute()
-    const url = server.remoteUrl
-    const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#161618ff', light: '#ffffffff' } })
-    return { url, qrDataUrl }
+  ipcMain.handle('remote:get', () => remoteInfo())
+  ipcMain.handle('remote:setVia', (_event, via: RemoteVia) => {
+    settings.remoteVia = via === 'internet' ? 'internet' : 'local'
+    void fs.writeFile(settingsFile, JSON.stringify(settings)).catch(() => undefined)
+    if (settings.remoteVia === 'internet') relay.start()
+    else relay.stop()
+    return remoteInfo()
   })
 
   ipcMain.handle('video:info', (_event, url: string) => {
@@ -566,6 +587,7 @@ app.whenReady().then(async () => {
   await library.scan()
   await learnRoute()
   await server.start()
+  if (settings.remoteVia === 'internet') relay.start()
   const certificate = ownCertificate()
   if (certificate) await server.startSecure(certificate).catch(() => undefined)
   registerIpc()
@@ -601,6 +623,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  relay.stop()
   jobs.stopAll()
   server.stop()
 })

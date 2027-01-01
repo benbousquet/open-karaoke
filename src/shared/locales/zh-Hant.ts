@@ -286,6 +286,12 @@ export const zhHant: Locale = {
     'qr.firewallOpening': '正在等待 Windows',
     'qr.firewallDone': 'Windows 防火牆現在允許手機連線了。',
     'qr.firewallFailed': '規則沒有新增成功。請再試一次，並在 Windows 詢問時選擇「是」。',
+    'qr.textInternet': '把相機對準這裡。任何網路都能用。',
+    'qr.internetWaiting': '正在連線到網際網路通道…',
+    'qr.internetText': '手機也可以透過網際網路連線，任何網路都行，不用管防火牆或 Wi-Fi。這時手機和這台電腦之間的內容（名字、佇列、歌名）會經過 Open Karaoke 的中繼伺服器；那裡不保存任何東西，也不會傳送音樂或人聲。',
+    'qr.internetOn': '讓手機透過網際網路連線',
+    'qr.internetOff': '改回區域網路',
+    'qr.internetUp': '網際網路通道已連線。請重新掃碼。',
 
     'mic.title': '麥克風',
     'mic.denied': 'Open Karaoke 無法使用麥克風。請確認已接好麥克風，並在系統的聲音設定中選為輸入，然後重新開啟這裡。',

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AppState, PhoneMicReading, RemoteCommand, UpdateStatus } from '@shared/types'
+import type { RemoteInfo, AppState, PhoneMicReading, RemoteCommand, UpdateStatus } from '@shared/types'
 import type { UtabakoApi } from './api'
 
 const api: UtabakoApi = {
@@ -11,6 +11,12 @@ const api: UtabakoApi = {
     return () => ipcRenderer.off('state', handler)
   },
   getRemote: () => ipcRenderer.invoke('remote:get'),
+  setRemoteVia: (via) => ipcRenderer.invoke('remote:setVia', via),
+  onRemote: (listener) => {
+    const handler = (_event: IpcRendererEvent, remote: RemoteInfo) => listener(remote)
+    ipcRenderer.on('remote', handler)
+    return () => ipcRenderer.off('remote', handler)
+  },
   bootPhone: (id) => ipcRenderer.invoke('phones:boot', id),
   remoteHelp: () => ipcRenderer.invoke('remote:help'),
   openFirewall: () => ipcRenderer.invoke('remote:openFirewall'),

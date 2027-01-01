@@ -2,7 +2,7 @@ import type { SongEdit } from '@shared/edit'
 import type { Recommendation } from '@shared/recommend'
 import type { SongScores, Standing } from '@shared/scoreboard'
 import type { ScoringChoice, ScoringMode } from '@shared/scoring'
-import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
+import type { AddUrlRequest, AppState, ImportResult, KeyedMedia, LoadedSong, MicDevice, PhoneMicReading, RemoteCommand, RemoteHelp, RemoteInfo, RemoteVia, SearchResult, StageStatus, VideoInfo, UpdateCheck, UpdateStatus } from '@shared/types'
 
 /** Everything the window may ask the main process to do. */
 export interface UtabakoApi {
@@ -14,6 +14,10 @@ export interface UtabakoApi {
   getRemote(): Promise<RemoteInfo>
   /** Remove a phone from the remote until the app is restarted. */
   bootPhone(id: string): Promise<void>
+  /** Choose whether phones connect over the home network or through the internet relay. */
+  setRemoteVia(via: RemoteVia): Promise<RemoteInfo>
+  /** Called when the remote's address or the relay's state changes. */
+  onRemote(listener: (remote: RemoteInfo) => void): () => void
   /** What to show when a phone cannot connect. */
   remoteHelp(): Promise<RemoteHelp>
   /** Ask Windows to let phones through its firewall. Resolves with the state afterwards. */

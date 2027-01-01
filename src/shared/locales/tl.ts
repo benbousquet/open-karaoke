@@ -286,6 +286,12 @@ export const tl: Locale = {
     'qr.firewallOpening': 'Hinihintay ang Windows',
     'qr.firewallDone': 'Pinapayagan na ng Windows Firewall na kumonekta ang mga phone.',
     'qr.firewallFailed': 'Hindi naidagdag ang rule. Subukan ulit at piliin ang Yes kapag nagtanong ang Windows.',
+    'qr.textInternet': 'Itutok dito ang camera. Gumagana mula sa kahit anong network.',
+    'qr.internetWaiting': 'Kumokonekta sa internet link…',
+    'qr.internetText': 'Puwede ring kumonekta ang mga phone sa internet, mula sa kahit anong network, nang walang firewall o Wi-Fi na kailangang itugma. Ang pinag-uusapan ng mga phone at ng computer na ito (mga pangalan, pila, pamagat ng kanta) ay dadaan sa relay ng Open Karaoke; walang itinatabi roon, at walang musika o boses na ipinapadala.',
+    'qr.internetOn': 'Ikonekta ang mga phone sa internet',
+    'qr.internetOff': 'Bumalik sa local network',
+    'qr.internetUp': 'Bukas na ang internet link. I-scan ulit ang code.',
 
     'mic.title': 'Mic',
     'mic.denied': 'Hindi magamit ng Open Karaoke ang mic. Tiyaking may nakasaksak na mic at ito ang napiling input sa sound settings ng system, tapos buksan ulit ito.',

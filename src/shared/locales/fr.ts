@@ -286,6 +286,12 @@ export const fr: Locale = {
     'qr.firewallOpening': 'En attente de Windows',
     'qr.firewallDone': 'Le pare-feu Windows laisse maintenant les téléphones se connecter.',
     'qr.firewallFailed': 'La règle n’a pas été ajoutée. Réessaie et choisis Oui quand Windows le demande.',
+    'qr.textInternet': 'Vise ici avec l’appareil photo. Marche depuis n’importe quel réseau.',
+    'qr.internetWaiting': 'Connexion au lien internet…',
+    'qr.internetText': 'Les téléphones peuvent aussi se connecter par internet, depuis n’importe quel réseau, sans pare-feu ni Wi-Fi à faire correspondre. Ce que les téléphones et cet ordinateur se disent (noms, file d’attente, titres) passe alors par le relais d’Open Karaoke ; rien n’y est conservé, et ni musique ni voix ne sont envoyées.',
+    'qr.internetOn': 'Connecter les téléphones par internet',
+    'qr.internetOff': 'Revenir au réseau local',
+    'qr.internetUp': 'Le lien internet est actif. Scanne à nouveau le code.',
 
     'mic.title': 'Micro',
     'mic.denied': 'Open Karaoke n’a pas accès au micro. Vérifie qu’un micro est branché et choisi comme entrée dans les réglages de son du système, puis reviens ici.',

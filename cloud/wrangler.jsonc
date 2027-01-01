@@ -1,0 +1,12 @@
+{
+  // The relay that lets a phone reach Open Karaoke from any network.
+  // Deploy with `bunx wrangler deploy` from this folder.
+  "name": "open-karaoke-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "durable_objects": {
+    "bindings": [{ "name": "PARTY", "class_name": "Party" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }],
+  "observability": { "enabled": false }
+}

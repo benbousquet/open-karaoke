@@ -286,6 +286,12 @@ export const es: Locale = {
     'qr.firewallOpening': 'Esperando a Windows',
     'qr.firewallDone': 'El Firewall de Windows ya deja conectar a los teléfonos.',
     'qr.firewallFailed': 'No se añadió la regla. Inténtalo de nuevo y elige Sí cuando Windows pregunte.',
+    'qr.textInternet': 'Apunta la cámara aquí. Funciona desde cualquier red.',
+    'qr.internetWaiting': 'Conectando con el enlace de internet…',
+    'qr.internetText': 'Los teléfonos también pueden conectarse por internet, desde cualquier red, sin cortafuegos ni Wi-Fi que igualar. Lo que los teléfonos y este ordenador se dicen (nombres, la cola, títulos de canciones) pasa entonces por el repetidor de Open Karaoke; allí no se guarda nada, y no se envía música ni voz.',
+    'qr.internetOn': 'Conectar los teléfonos por internet',
+    'qr.internetOff': 'Volver a la red local',
+    'qr.internetUp': 'El enlace de internet está activo. Escanea el código otra vez.',
 
     'mic.title': 'Micrófono',
     'mic.denied': 'Open Karaoke no puede usar el micrófono. Comprueba que haya uno conectado y elegido como entrada en los ajustes de sonido del sistema, y vuelve a abrir esto.',

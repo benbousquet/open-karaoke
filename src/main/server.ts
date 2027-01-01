@@ -290,6 +290,8 @@ export class LocalServer {
     const named = (url.searchParams.get('client') ?? '').slice(0, 64)
     const asking = route === 'events' ? named : owner
     if (!asking) return sendJson(response, 400, { error: 'Missing client id' })
+    // One request, one phone: naming two different ones is refused.
+    if (named && owner && named !== owner) return sendJson(response, 400, { error: 'Mismatched client id' })
     // A phone the host removed is told so, and gets nothing else.
     if (this.removed.has(asking) || (named && this.removed.has(named)) || (owner && this.removed.has(owner))) {
       if (route === 'events' && method === 'GET') {

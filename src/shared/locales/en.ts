@@ -287,6 +287,12 @@ const text = {
   'qr.firewallOpening': 'Waiting for Windows',
   'qr.firewallDone': 'Windows Firewall now lets phones connect.',
   'qr.firewallFailed': 'The rule was not added. Try again and choose Yes when Windows asks.',
+  'qr.textInternet': 'Point the camera here. Works from any network.',
+  'qr.internetWaiting': 'Connecting to the internet link…',
+  'qr.internetText': 'Phones can also connect through the internet, from any network, with no firewall or Wi-Fi to match. What phones and this computer say to each other (names, the queue, song titles) then passes through Open Karaoke’s relay on its way; nothing is kept there, and no music or voice is sent.',
+  'qr.internetOn': 'Connect phones through the internet',
+  'qr.internetOff': 'Go back to the local network',
+  'qr.internetUp': 'The internet link is up. Scan the code again.',
 
   'mic.title': 'Microphone',
   'mic.denied': 'Open Karaoke can’t use the microphone. Check that one is plugged in and chosen as the input in your system’s sound settings, then open this again.',

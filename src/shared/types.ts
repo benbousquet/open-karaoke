@@ -220,7 +220,13 @@ export interface AppState {
 export interface RemoteInfo {
   url: string
   qrDataUrl: string
+  /** Which way phones connect: over the home network, or through the relay from anywhere. */
+  via: RemoteVia
+  /** Whether the line to the relay is up. Only matters when `via` is `internet`. */
+  internet: 'off' | 'connecting' | 'on'
 }
+
+export type RemoteVia = 'local' | 'internet'
 
 /** What helps when a phone cannot reach the remote. */
 export interface RemoteHelp {

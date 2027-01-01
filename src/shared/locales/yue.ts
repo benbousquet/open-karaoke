@@ -286,6 +286,12 @@ export const yue: Locale = {
     'qr.firewallOpening': '等緊 Windows',
     'qr.firewallDone': 'Windows 防火牆而家畀手機連線喇。',
     'qr.firewallFailed': '條規則加唔到。請再試一次，Windows 問嘅時候揀「是」。',
+    'qr.textInternet': '將相機對住呢度。任何網絡都用得。',
+    'qr.internetWaiting': '連緊互聯網通道…',
+    'qr.internetText': '手機都可以經互聯網連線，任何網絡都得，唔使理防火牆或者 Wi-Fi。咁樣手機同呢部電腦之間嘅內容（名、隊列、歌名）會經過 Open Karaoke 嘅中繼伺服器；嗰度唔會儲存任何嘢，亦都唔會傳送音樂或者人聲。',
+    'qr.internetOn': '等手機經互聯網連線',
+    'qr.internetOff': '轉返做區域網絡',
+    'qr.internetUp': '互聯網通道連咗線。請再掃一次碼。',
 
     'mic.title': '麥克風',
     'mic.denied': 'Open Karaoke 用唔到咪。睇下有冇插好咪，同埋喺系統嘅聲音設定度揀咗佢做輸入，然後再開過呢度。',

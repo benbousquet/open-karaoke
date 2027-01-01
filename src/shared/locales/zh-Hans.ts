@@ -286,6 +286,12 @@ export const zhHans: Locale = {
     'qr.firewallOpening': '正在等待 Windows',
     'qr.firewallDone': 'Windows 防火墙现在允许手机连接了。',
     'qr.firewallFailed': '规则没有添加成功。请再试一次，并在 Windows 询问时选择“是”。',
+    'qr.textInternet': '把相机对准这里。任何网络都能用。',
+    'qr.internetWaiting': '正在连接互联网通道…',
+    'qr.internetText': '手机也可以通过互联网连接，任何网络都行，不用管防火墙或 Wi-Fi。这时手机和这台电脑之间的内容（名字、队列、歌名）会经过 Open Karaoke 的中继服务器；那里不保存任何东西，也不会发送音乐或人声。',
+    'qr.internetOn': '让手机通过互联网连接',
+    'qr.internetOff': '改回本地网络',
+    'qr.internetUp': '互联网通道已连接。请重新扫码。',
 
     'mic.title': '麦克风',
     'mic.denied': 'Open Karaoke 无法使用麦克风。请确认已接好麦克风，并在系统的声音设置中选为输入，然后重新打开这里。',
