@@ -23,6 +23,7 @@ Then open <http://127.0.0.1:4173>.
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole page. It reads fine with scripts off; the demos need them. |
+| `404.html` | Shown for an address that does not exist. It names its files from the top of the site (`/css/site.css`), since it can be shown at any depth, so it expects the site to sit at a domain's root. |
 | `css/site.css` | The look: the app's winter night, ice-edged panels, gold as the one warm colour. |
 | `js/sky.js` | The sky: stars, snow, the snow bank along the bottom of the window, gusts and the snowman. Ported from the app's `src/renderer/src/Sky.tsx`. |
 | `js/stage.js` | The singing screen to try: melody bars, the voice line, lyrics that fill in, Easy and Hard, the key, the score. Judged by the same rules as `src/shared/scoring.ts`. |
@@ -80,5 +81,6 @@ The other ways it could be hosted:
   `actions/deploy-pages` (set Pages' source to "GitHub Actions" in the
   repository settings).
 
-All the page's links to its own files are relative, so it works at a domain's
-root or under a path such as `/open-karaoke/`.
+All of `index.html`'s links to its own files are relative, so it works at a
+domain's root or under a path such as `/open-karaoke/`. `404.html` is the one
+exception: hosted under a path, its links would need that path added.

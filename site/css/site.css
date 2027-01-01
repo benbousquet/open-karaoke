@@ -1628,6 +1628,29 @@ figcaption {
   font-size: 15px;
 }
 
+/* ---------------------------------------------------------------- an address with nothing at it */
+.lost {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: calc(100svh - 64px);
+  padding: 24px clamp(18px, 5vw, 48px) 120px;
+  text-align: center;
+}
+.lost-pose {
+  width: clamp(130px, 24vw, 210px);
+}
+.lost h1 {
+  max-width: 18ch;
+  font-size: clamp(28px, 4.6vw, 48px);
+  text-shadow: 0 0 26px rgba(150, 205, 255, 0.35);
+}
+.lost .label {
+  margin: 0;
+  font-size: 16px;
+}
+
 /* ---------------------------------------------------------------- stillness, when asked for */
 @media (prefers-reduced-motion: reduce) {
   html {
