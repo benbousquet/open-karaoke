@@ -665,6 +665,7 @@ export const es: Locale = {
     'watch.voiceFailed': 'No se pudo abrir el micrófono.',
     'watch.end': 'Terminar la fiesta',
     'watch.full': 'Una fiesta admite hasta {max} espectadores: este ordenador envía a cada uno su propia copia de la imagen.',
+    'watch.drawn': 'dibujado en su dispositivo',
   },
   remote: {
     name: 'Tu nombre',
@@ -787,6 +788,12 @@ export const es: Locale = {
     watchUnsupported: 'Este navegador no puede mostrar una fiesta para ver.',
     watchNoSinging: 'Cantar desde otra casa aún no es posible: tu voz llegaría al anfitrión demasiado tarde para puntuarla con justicia. Puedes mirar, añadir canciones a la cola y usar los controles.',
     watchSound: 'Toca para oír',
+    watchJoinDrawn: 'Ver con menos datos',
+    watchDrawnHint: 'El anfitrión envía solo el sonido y este dispositivo dibuja la letra y las notas. Sin vídeo. Experimental.',
+    watchDrawnWaiting: 'Esperando la siguiente canción. Sigues oyendo al anfitrión.',
+    watchCombo: 'Combo',
+    watchNoLyrics: 'No se encontró la letra de esta canción. Las barras de notas siguen funcionando.',
+    watchInterlude: 'Interludio',
   },
   progress: {
     'Reading video details': 'Leyendo los datos del video',

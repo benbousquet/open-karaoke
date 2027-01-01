@@ -11,6 +11,7 @@ import { TECHNIQUES, type Technique } from '@shared/techniques'
 import { VoiceProfile, type VoiceReport, type VoiceSound } from '@shared/voice'
 import { formatDuration, MAX_KEY_SHIFT, type LoadedSong, type QueueItem } from '@shared/types'
 import { encodeWav } from '@shared/wav'
+import { packEvent } from '@shared/stageFeed'
 import { Microphone } from '../audio/mic'
 import { loadMicDelay, saveMicDelay } from '../audio/calibrate'
 import { loadMicDevices, MIC_CHANGED } from '../audio/micDevice'
@@ -25,6 +26,7 @@ import { QuickSettings } from './QuickSettings'
 import { startHeartbeat } from './heartbeat'
 import { ScoreReport } from './ScoreReport'
 import { StageStars } from './StageStars'
+import { hostClock, stageFeed } from '../stageFeed'
 
 type Phase = 'loading' | 'playing' | 'paused' | 'results' | 'error'
 
@@ -211,6 +213,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
             for (const note of melody.notes) note.p += target - keyNow.current
             keyNow.current = target
             lane.current?.rekey()
+            stageFeed.state()
           } catch (reason) {
             console.error('Key change failed:', reason)
             if (player.current !== current) return
@@ -238,6 +241,11 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     return () => clearTimeout(timer)
   }, [keyFailed])
   const trail = useRef<TrailPoint[]>([])
+  // A watch party's viewers who draw this screen themselves are told what it shows (see ../stageFeed).
+  // How many of the techniques spotted so far they have been told of:
+  const toldEvents = useRef(0)
+  const singerNow = useRef(singer)
+  singerNow.current = singer
   // The pitch map has no size while it is hidden: measure it again when it comes back.
   useEffect(() => {
     if (scoringOn) lane.current?.resize()
@@ -278,8 +286,10 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           }
         }
       }
-      setResult({ summary: keeper.current.summary(time), analysis: { ...analyzer.current.report(time), dynamics: heard.volume?.dynamics ?? null }, voice: heard, timing, run })
+      const summary = keeper.current.summary(time)
+      setResult({ summary, analysis: { ...analyzer.current.report(time), dynamics: heard.volume?.dynamics ?? null }, voice: heard, timing, run })
       setPhase('results')
+      stageFeed.finished({ t: 'result', at: hostClock(), score: scoringNow.current && micWasOn.current && summary.notesTotal > 0 ? summary.score : null, notesHit: summary.notesHit, notesTotal: summary.notesTotal })
     },
     [melody],
   )
@@ -396,6 +406,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         let sungAt = localAt
         let sungSound: VoiceSound | null = null
         let best = -1
+        // The credit each voice is earning this frame, for the viewers of a watch party.
+        const owns = voices.map(() => -1)
         for (const voice of voices) {
           if (voice.midi == null) continue
           const index = keeper.current.noteAt(voice.at)
@@ -420,7 +432,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           }
           voices.forEach((voice, index) => {
             if (voice.midi == null) return
-            const own = voice.midi === sung ? (credit ?? -1) : keeper.current.noteAt(voice.at) >= 0 ? judgeFrame(voice.midi, melody.notes[keeper.current.noteAt(voice.at)].p, keeper.current.mode) : -1
+            const own = (owns[index] = voice.midi === sung ? (credit ?? -1) : keeper.current.noteAt(voice.at) >= 0 ? judgeFrame(voice.midi, melody.notes[keeper.current.noteAt(voice.at)].p, keeper.current.mode) : -1)
             trail.current.push({ time, midi: voice.midi, credit: own, voice: index })
           })
           while (trail.current.length && trail.current[0].time < time - 10) trail.current.shift()
@@ -471,6 +483,27 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         }
         micLevel.current = Math.max(phone.level, ...mics.map((mic) => mic.level), 0)
         if (micMeter.current) micMeter.current.style.transform = `scaleX(${micLevel.current})`
+
+        if (stageFeed.wanted) {
+          const judged = current.playing ? keeper.current.noteAt(sungAt) : -1
+          const events = analyzer.current.events
+          const fresh = events.length > toldEvents.current ? events.slice(toldEvents.current).map(packEvent) : undefined
+          toldEvents.current = events.length
+          stageFeed.frame({
+            t: 'f',
+            at: hostClock(),
+            time: Math.round(time * 1000) / 1000,
+            on: current.playing,
+            v: voices.map((voice) => (voice.midi == null ? null : Math.round(voice.midi * 100) / 100)),
+            c: owns.map((credit) => Math.round(credit * 100) / 100),
+            n: judged,
+            s: judged >= 0 ? Math.round(keeper.current.share(judged) * 100) : 0,
+            vib: analyzer.current.vibrato.showing,
+            combo: analyzer.current.combo,
+            level: Math.round(Math.min(micLevel.current, 1) * 100),
+            ...(fresh ? { e: fresh } : {}),
+          })
+        }
       }
     })()
 
@@ -508,6 +541,24 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
       loaded.play()
       setPhase('playing')
+      stageFeed.open(
+        { t: 'song', title: song.manifest.title, artist: song.manifest.artist, singer: singerNow.current || t('common.you'), notes: song.melody.notes.map((note) => [note.t, note.d, note.p]), lines: song.lyrics.lines },
+        () => {
+          // Whoever is told this knows every technique so far; frames after it add only the new ones.
+          toldEvents.current = analyzer.current.events.length
+          return {
+            t: 'state',
+            at: hostClock(),
+            key: keyNow.current,
+            mode: scoringNow.current ? keeper.current.mode : 'off',
+            start: loaded.start,
+            length: loaded.length,
+            shares: melody.notes.map((_, index) => Math.round(keeper.current.share(index) * 100)),
+            events: analyzer.current.events.map(packEvent),
+            lead: Math.round((context.outputLatency || 0) * 1000),
+          }
+        },
+      )
       // Once a frame, or from a timer if the window stops drawing: the singing is scored either way.
       stopBeat = startHeartbeat(tick)
 
@@ -543,6 +594,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     return () => {
       cancelled = true
       stopBeat()
+      stageFeed.close()
       window.removeEventListener('resize', onResize)
       window.removeEventListener(MIC_CHANGED, switchMic)
       player.current?.dispose()
@@ -587,6 +639,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     current.seek(current.start)
     current.play()
     setPhase('playing')
+    // (After this render, when the mode the run is scored in has settled.)
+    setTimeout(() => stageFeed.state(), 0)
   }, [melody])
 
   /**
@@ -610,6 +664,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
         recorder.current?.rewindTo(to)
         trail.current = trail.current.filter((point) => point.time <= to)
       }
+      stageFeed.state()
       // The delay finders read the song in order; after a jump they start again.
       delayFinder.current = new DelayFinder()
       phoneFinder.current = new DelayFinder(MAX_PHONE_DELAY_MS)

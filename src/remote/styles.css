@@ -1680,3 +1680,332 @@ body[data-watch='true'] .pane {
     animation: none;
   }
 }
+
+/* ---- a watch party drawn here (an experiment): the host sends the sound and the singing screen's
+   numbers, and this page draws the screen itself. See components/DrawnStage.tsx.
+   The lyric rules are the app's own (src/renderer/src/styles.css, "lyrics, in the bottom third"),
+   sized by the box they are in instead of by the window. */
+.watch-dock .watch-drawn {
+  justify-self: center;
+  margin-top: 2px;
+  padding: 8px 18px;
+  border-radius: 99px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(150, 200, 250, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.14);
+}
+.watch-dock .watch-card p.watch-small {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.watch-dock[data-kind='drawn'] .watch-screen {
+  container-type: size;
+}
+.watch-screen:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.drawn {
+  --outline: #0a0c0e;
+  --dim: #a1b6cc;
+  --wipe: #ff375f;
+  --gold: #ffcf3a;
+  --cursor: #53e0ff;
+  --lyric-face: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Helvetica Neue', system-ui, sans-serif;
+  --digit-face: 'DIN Condensed', 'DIN Alternate', 'Avenir Next Condensed', system-ui, sans-serif;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  text-align: left;
+  background: radial-gradient(120% 90% at 50% 0%, #1d3d5f, #06111d 70%);
+}
+.drawn.idle {
+  display: grid;
+  place-items: center;
+  padding: 0 8%;
+  text-align: center;
+  color: var(--text-2);
+}
+.drawn-glow {
+  position: absolute;
+  inset: auto 0 0;
+  height: 70%;
+  pointer-events: none;
+  background: radial-gradient(60% 80% at 50% 100%, rgba(83, 224, 255, 0.24), transparent 70%);
+  transition: opacity 0.18s linear;
+}
+.drawn-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 2.4cqw;
+  height: 9%;
+  padding: 2cqh 2.5cqw 0;
+  white-space: nowrap;
+  font: 700 clamp(9px, 1.7cqw, 17px) var(--lyric-face);
+}
+.drawn-song {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drawn-song span {
+  margin-left: 0.8em;
+  font-weight: 500;
+  color: var(--dim);
+}
+.drawn-singer {
+  color: var(--gold);
+}
+.drawn-combo {
+  color: var(--dim);
+}
+.drawn-combo b {
+  margin-left: 0.3em;
+  font: 700 1.5em/1 var(--digit-face);
+  color: #fff;
+}
+.drawn-lane {
+  position: absolute;
+  inset: 9% 0 auto;
+  z-index: 2;
+  height: 36%;
+  background: linear-gradient(180deg, rgba(29, 61, 95, 0.5), rgba(6, 17, 29, 0.62));
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, #72b1f8, #ffd66b 50%, #72b1f8) 1;
+}
+.drawn-lane canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.drawn-foot {
+  position: absolute;
+  inset: auto 2.5cqw 2.6cqh;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  font: 600 clamp(8px, 1.4cqw, 14px) var(--lyric-face);
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+.drawn-progress {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.drawn-progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #53e0ff, #ffe58a);
+}
+.drawn-result {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1cqh;
+  font: 700 clamp(11px, 2.4cqw, 26px) var(--lyric-face);
+  color: var(--text-2);
+  background: rgba(4, 13, 22, 0.84);
+}
+.drawn-result b {
+  font: 700 clamp(30px, 13cqw, 170px) / 1 var(--digit-face);
+  color: var(--gold);
+}
+
+.drawn .lyrics {
+  position: absolute;
+  inset: auto 5% 11%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42em;
+  font: 800 clamp(13px, 4.6cqw, 76px) / 1.18 var(--lyric-face);
+  letter-spacing: 0.01em;
+}
+.drawn .lyrics.none {
+  font: 500 clamp(10px, 1.6cqw, 16px) var(--lyric-face);
+  color: var(--dim);
+  text-align: center;
+}
+.drawn .lyric-row {
+  position: relative;
+  height: 1.18em;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.35s;
+}
+.drawn .lyric-row.row-0 {
+  justify-content: flex-start;
+  padding-right: 5%;
+  --from: -0.45em;
+  --open: inset(-130% 100% -60% -10%);
+}
+.drawn .lyric-row.row-1 {
+  justify-content: flex-end;
+  padding-left: 5%;
+  --from: 0.45em;
+  --open: inset(-130% -10% -60% 100%);
+}
+.drawn .lyrics[data-resting='true'] .lyric-row {
+  opacity: 0;
+}
+.drawn .lyrics[data-resting='false'] .lyric-row.waiting {
+  opacity: 0.5;
+}
+.drawn .lyric-line {
+  white-space: nowrap;
+  animation: drawn-line-in 520ms 270ms var(--ease-out) both;
+}
+@keyframes drawn-line-in {
+  from {
+    opacity: 0;
+    translate: var(--from) 0;
+    clip-path: var(--open);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(-130% -10% -60% -10%);
+  }
+}
+.drawn .lyric-line.leaving {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+  animation: drawn-line-out 300ms cubic-bezier(0.4, 0, 0.9, 0.6) both;
+}
+.drawn .lyric-row.row-0 .lyric-line.leaving {
+  left: 0;
+}
+.drawn .lyric-row.row-1 .lyric-line.leaving {
+  right: 0;
+}
+@keyframes drawn-line-out {
+  from {
+    opacity: 1;
+    translate: 0 -50%;
+  }
+  to {
+    opacity: 0;
+    translate: 0 calc(-50% - 0.36em);
+  }
+}
+/* Each word is drawn twice: white with a dark outline underneath, and a coloured copy with a
+   white outline on top that is uncovered from the left as --sung goes from 0 to 1. */
+.drawn .word {
+  position: relative;
+  white-space: pre;
+  color: #fff;
+  -webkit-text-stroke: 0.17em var(--outline);
+  paint-order: stroke fill;
+}
+.drawn .word::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding-inline: inherit;
+  white-space: pre;
+  color: var(--wipe);
+  -webkit-text-stroke: 0.17em #fff;
+  paint-order: stroke fill;
+  clip-path: inset(-20% calc((1 - var(--sung, 0)) * 100%) -20% calc(min(var(--sung, 0) * 25, 1) * -0.2em));
+}
+.drawn .lyrics.has-ruby {
+  gap: 0.82em;
+}
+.drawn .rt {
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  transform: translateX(-50%);
+  font-size: 0.42em;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  -webkit-text-stroke-width: 0.26em;
+  pointer-events: none;
+}
+.drawn .rt::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre;
+  color: var(--wipe);
+  -webkit-text-stroke: 0.26em #fff;
+  paint-order: stroke fill;
+  clip-path: inset(-30% calc((1 - var(--sung, 0)) * 100%) -30% calc(min(var(--sung, 0) * 25, 1) * -0.3em));
+}
+.drawn .count-in {
+  position: absolute;
+  bottom: calc(100% + 0.1em);
+  display: flex;
+  gap: 0.22em;
+}
+.drawn .lyrics.has-ruby .count-in {
+  bottom: calc(100% + 0.55em);
+}
+.drawn .count-in[hidden],
+.drawn .interlude[hidden] {
+  display: none;
+}
+.drawn .count-in[data-row='0'] {
+  left: 0;
+}
+.drawn .count-in[data-row='1'] {
+  right: 0;
+}
+.drawn .count-in i {
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 99px;
+  background: var(--gold);
+  border: 0.05em solid var(--outline);
+}
+.drawn .count-in[data-count='2'] i:nth-child(3),
+.drawn .count-in[data-count='1'] i:nth-child(n + 2) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.drawn .interlude {
+  position: absolute;
+  left: 0;
+  bottom: 0.2em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.5em 1em;
+  border-radius: 99px;
+  font: 700 0.34em/1 var(--lyric-face);
+  letter-spacing: 0;
+  color: #cddae8;
+  background: rgba(6, 17, 29, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.2);
+}
+.drawn .interlude span {
+  font: 700 1.5em/1 var(--digit-face);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawn .lyric-line,
+  .drawn .lyric-line.leaving {
+    animation: none;
+  }
+}

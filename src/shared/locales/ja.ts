@@ -665,6 +665,7 @@ export const ja: Locale = {
     'watch.voiceFailed': 'マイクを開けませんでした。',
     'watch.end': 'パーティーを終了',
     'watch.full': 'パーティーには最大{max}人まで参加できます。このコンピュータが一人ずつに映像を送るためです。',
+    'watch.drawn': '相手の端末で描画',
   },
   remote: {
     name: '名前',
@@ -787,6 +788,12 @@ export const ja: Locale = {
     watchUnsupported: 'このブラウザではウォッチパーティーを表示できません。',
     watchNoSinging: '別の家から歌うことにはまだ対応していません。あなたの声がホストに届くのが遅く、公平に採点できないためです。見ること、曲の予約、操作はできます。',
     watchSound: 'タップして音を出す',
+    watchJoinDrawn: '少ないデータで見る',
+    watchDrawnHint: 'ホストは音だけを送り、歌詞と音程バーはこの端末で描きます。映像はありません。試験的な機能です。',
+    watchDrawnWaiting: '次の曲を待っています。ホストの音は引き続き聞こえます。',
+    watchCombo: 'コンボ',
+    watchNoLyrics: 'この曲の歌詞は見つかりませんでした。音程バーは使えます。',
+    watchInterlude: '間奏',
   },
   progress: {
     'Reading video details': '動画の情報を取得中',

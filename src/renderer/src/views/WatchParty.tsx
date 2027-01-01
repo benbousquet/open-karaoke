@@ -53,8 +53,9 @@ export function WatchPartyLayer({ cloud }: { cloud: boolean }) {
 function viewerStatus(viewer: Viewer): string {
   if (viewer.state === 'connecting') return t('watch.connecting')
   if (viewer.state === 'lost') return t('watch.lost')
-  if (viewer.delayMs == null) return t('watch.measuring')
-  return t(viewer.approximate ? 'watch.delayAbout' : 'watch.delay', { ms: viewer.delayMs })
+  const delay = viewer.delayMs == null ? t('watch.measuring') : t(viewer.approximate ? 'watch.delayAbout' : 'watch.delay', { ms: viewer.delayMs })
+  // A viewer who is sent no picture, and draws the singing screen from what it is told.
+  return viewer.drawn ? `${delay} · ${t('watch.drawn')}` : delay
 }
 
 function WatchPartyDialog({ party, cloud }: { party: PartyState; cloud: boolean }) {
