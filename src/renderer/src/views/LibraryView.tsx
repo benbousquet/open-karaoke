@@ -27,6 +27,9 @@ const LYRIC_KINDS: Record<string, TextKey> = {
   'lookup-timed+aligned': 'lyrics.wordTimed',
   'lookup-timed': 'lyrics.lineTimed',
   'lookup-plain+aligned': 'lyrics.wordTimed',
+  // Timed from the captions uploaded with the video.
+  'captions-timed+aligned': 'lyrics.wordTimed',
+  'captions-timed': 'lyrics.lineTimed',
   transcribed: 'lyrics.transcribed',
   none: 'lyrics.none',
 }

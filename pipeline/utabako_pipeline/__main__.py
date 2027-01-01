@@ -111,10 +111,25 @@ def _retime(args) -> None:
         except Exception as error:  # the song is still a song without knowing where its music starts
             print(f"could not measure where the music starts: {error}")
 
+        # The captions uploaded with the video, if the song came from one.
+        captions, video_language = {}, None
+        # The address is made here from the video's id, and only from a well-formed one: a song file can come
+        # from anywhere, and whatever its own "url" says is not handed to the downloader.
+        origin = manifest.get("source") or {}
+        video_url = download.video_url(origin.get("videoId")) if origin.get("kind") == "youtube" else None
+        if video_url:
+            try:
+                info = download.fetch_info(video_url)
+                captions, video_language = download.fetch_captions(video_url, info, work), info.get("language")
+            except Exception as error:  # re-timing works without them
+                print(f"could not look for the video's captions: {error}")
+
         data = lyrics.build(
             vocals_wav, manifest["title"], manifest["artist"], manifest["duration"], spans,
             lambda f, message: progress.report("lyrics", f, message),
             music=music,
+            captions=captions,
+            video_language=video_language,
         )
         data.pop("matchedTitle", None)
         data.pop("matchedArtist", None)
@@ -141,6 +156,8 @@ def _process(args) -> None:
         # ---- 1. get the audio (and picture)
         progress.report("download", 0.0, "Reading video details")
         video: Path | None = None
+        captions: dict[str, str] = {}
+        video_language: str | None = None
         cover = work / "cover.jpg"
         if args.url:
             info = download.fetch_info(args.url)
@@ -152,6 +169,9 @@ def _process(args) -> None:
                 args.url, work, lambda f: progress.report("download", 0.05 + 0.85 * f, "Downloading")
             )
             download.fetch_cover(info.get("thumbnail"), cover)
+            # Captions someone uploaded with the video, in case the lyrics database has no times for this song.
+            captions = download.fetch_captions(args.url, info, work)
+            video_language = info.get("language")
             video = work / "video.mp4"
             try:
                 download.run_ffmpeg("-i", str(media), "-an", "-c:v", "copy", "-movflags", "+faststart", str(video))
@@ -201,6 +221,8 @@ def _process(args) -> None:
             lambda f, message: progress.report("lyrics", f, message),
             use_whisper=not args.no_whisper,
             music=music,
+            captions=captions,
+            video_language=video_language,
         )
         whole = lyric_data.pop("span", None)
 

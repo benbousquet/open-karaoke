@@ -614,12 +614,26 @@ sequenceDiagram
 
 ### Lyrics timing
 
-Lyrics come from [LRCLIB](https://lrclib.net), a free open database. Three
-levels, best first:
+Lyrics come from [LRCLIB](https://lrclib.net), a free open database, and
+failing that from the captions someone uploaded with the video. Four levels,
+best first:
 
-1. Lyrics with a time per line, and Whisper placing each word within its line.
-2. Plain lyrics, with Whisper placing everything.
-3. Nothing found: Whisper transcribes the isolated vocal. Expect mistakes.
+1. The database's lyrics with a time per line, and Whisper placing each word
+   within its line.
+2. The video's captions, used the same way: each caption is a line with its
+   time. Only captions a person uploaded, never the ones YouTube writes down
+   by itself.
+3. The database's plain lyrics, with Whisper placing everything.
+4. Nothing found: Whisper transcribes the isolated vocal. Expect mistakes.
+
+Captions are not always the lyrics: they may be a translation, or the artist
+talking. So a caption track is used only if it is in the language being sung,
+is on screen while someone is singing, and between its lines accounts for at
+least half of the singing; where the database has plain lyrics, the captions
+must also share most of their words. Notes about the sound (`[Music]`, ♪) are
+taken out. Like the database's lyrics, they are fetched for your own copy of
+the song and stay on your computer (`captions_are_lyrics` in
+`pipeline/utabako_pipeline/lyrics.py`).
 
 Line times from the database are trusted only if its recording is within 2.5
 seconds of the video's length; music videos often have intros the album cut

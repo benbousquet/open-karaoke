@@ -86,6 +86,9 @@ class Found:
     # length matches ours closely enough to be sure it is the same song.
     title: str | None = None
     artist: str | None = None
+    # True when the times were made against this very recording (the video's
+    # own captions), not another one of the same song.
+    this_recording: bool = False
 
 
 # ---------------------------------------------------------------- text helpers
@@ -205,6 +208,171 @@ def lookup(title: str, artist: str, duration: float | None) -> Found | None:
             )
     plain = [line.strip() for line in (record.get("plainLyrics") or "").splitlines() if line.strip()]
     return Found(lines=plain, **names) if plain else None
+
+
+# ---------------------------------------------------------------- captions uploaded with the video
+
+# A caption track needs at least this many lines to be taken for a song's lyrics.
+FEWEST_CAPTION_LINES = 6
+# This share of the captions must be on screen while someone is singing. (The
+# rest of the test, that they account for half the singing, is LEAST_COVERAGE.)
+CAPTIONS_ON_SINGING = 0.7
+# With plain lyrics from the database to compare with, this share of the captions' words must be in them.
+CAPTIONS_LIKE_LYRICS = 0.5
+# A caption is not counted as on screen for longer than this: many stay up through the break after a line.
+LONGEST_CAPTION_SECONDS = 12.0
+# Captions come up a little before their line is sung. They are moved by no more than this to meet the voice:
+# they were timed against this very video, so a larger disagreement is Whisper's mistake, not theirs.
+MOST_CAPTION_SHIFT = 1.0
+# A pause this long between two captions is marked, so the line before it is not stretched across it.
+CAPTION_GAP_SECONDS = 0.3
+
+Cue = tuple[float, float, str]
+
+_VTT_TIME = r"(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})"
+_VTT_CUE = re.compile(rf"^\s*{_VTT_TIME}\s+-->\s+{_VTT_TIME}")
+_CAPTION_TAG = re.compile(r"<[^>]*>")
+# What a caption says about the sound instead of the words: [Music], (applause), ［音楽］ and the like.
+_SOUND_WORDS = r"music|musik|musique|m[uú]sica|applause|laughter|laughs|cheering|instrumental|intro|outro|interlude|chorus|verse(?:\s*\d+)?|bridge|音楽|拍手|間奏|前奏"
+_SQUARE_NOTE = re.compile(r"[\[［【][^\]］】]*[\]］】]")
+_ROUND_NOTE = re.compile(rf"[(（]\s*(?:{_SOUND_WORDS})\s*[)）]", re.IGNORECASE)
+_NOTE_SIGNS = re.compile(r"[♪♫♬♩🎵🎶]+")
+_SPEAKER = re.compile(r"^(?:>>+\s*|[-–—]\s+)")
+_LETTERS = re.compile(rf"[^\W\d_]|[{_CJK}]")
+
+
+def _vtt_seconds(hours: str | None, minutes: str, seconds: str, millis: str) -> float:
+    return int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds) + int(millis) / 1000
+
+
+def clean_caption(text: str) -> str:
+    """A caption's words as a lyric line: no markup, no musical notes, no notes about the sound."""
+    import html
+
+    parts = []
+    for raw in text.splitlines():
+        line = html.unescape(_CAPTION_TAG.sub("", raw)).replace("\u200b", "").replace("\xa0", " ")
+        line = _ROUND_NOTE.sub(" ", _SQUARE_NOTE.sub(" ", _NOTE_SIGNS.sub(" ", line)))
+        line = _SPEAKER.sub("", line.strip())
+        line = re.sub(r"\s+", " ", line).strip(" ~〜-–—")
+        if _LETTERS.search(line):
+            parts.append(line)
+    return " ".join(parts)
+
+
+def parse_vtt(text: str) -> list[Cue]:
+    """Parse WebVTT captions into (start, end, words) in order. A cue with nothing to sing has empty words."""
+    cues: list[Cue] = []
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    index = 0
+    while index < len(lines):
+        match = _VTT_CUE.match(lines[index])
+        index += 1
+        if not match:
+            continue
+        start, end = _vtt_seconds(*match.groups()[:4]), _vtt_seconds(*match.groups()[4:])
+        body = []
+        while index < len(lines) and lines[index].strip():
+            body.append(lines[index])
+            index += 1
+        if end > start:
+            cues.append((start, end, clean_caption("\n".join(body))))
+    cues.sort(key=lambda cue: cue[0])
+    # The same words twice running are one line shown in two pieces.
+    merged: list[Cue] = []
+    for start, end, words in cues:
+        if merged and words and merged[-1][2] == words and start - merged[-1][1] <= CAPTION_GAP_SECONDS:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]), words)
+        else:
+            merged.append((start, end, words))
+    return merged
+
+
+def _family(language: str | None) -> str:
+    """A language code with its variants folded together: en-GB is en, and the Chinese ones are one family."""
+    base = (language or "").split("-")[0].split("_")[0].lower()
+    return "zh" if base in ("zh", "yue", "cmn", "wuu") else base
+
+
+def _caption_units(text: str) -> set[str]:
+    return {re.sub(r"[^\w]", "", unit).lower() for unit in split_units(text)} - {""}
+
+
+def captions_are_lyrics(cues: list[Cue], spans: list[Span], plain: list[str] | None = None) -> bool:
+    """Whether a caption track is this song's words, going by when it is on screen (and the lyrics, if known).
+
+    Captions can be a translation, the artist talking about the song, or only
+    the spoken parts of a video. The song's lyrics are on screen while someone
+    is singing, and between them account for most of the singing.
+    """
+    sung_cues = [cue for cue in cues if cue[2]]
+    if len(sung_cues) < FEWEST_CAPTION_LINES:
+        return False
+    shown = [(start, min(end, start + LONGEST_CAPTION_SECONDS)) for start, end, _ in sung_cues]
+    sung = sum(end - start for start, end in spans)
+    if sung > 0:
+        over_singing = sum(1 for start, end in shown if any(a < end and b > start for a, b in spans))
+        if over_singing / len(shown) < CAPTIONS_ON_SINGING:
+            return False
+        covered = sum(max(0.0, min(end, b) - max(start, a)) for start, end in shown for a, b in spans)
+        if covered / sung < LEAST_COVERAGE:
+            return False
+    if plain:
+        known = _caption_units(" ".join(plain))
+        said = [unit for _, _, words in sung_cues for unit in _caption_units(words)]
+        if said and sum(1 for unit in said if unit in known) / len(said) < CAPTIONS_LIKE_LYRICS:
+            return False
+    return True
+
+
+def from_captions(
+    tracks: dict[str, str],
+    spans: list[Span],
+    sung_language: str | None = None,
+    video_language: str | None = None,
+    plain: list[str] | None = None,
+) -> tuple[Found, str] | None:
+    """Lyrics with a time for each line, taken from the captions uploaded with the video.
+
+    `tracks` is WebVTT text by language. A track is used only if it passes
+    `captions_are_lyrics`, and is in the language being sung: the one Whisper
+    heard (`sung_language`), failing that the one the video says it is in,
+    failing that the only track there is. With the database's plain lyrics to
+    compare with (`plain`), matching them is what says it is the right language.
+    Returns the lyrics and the track's language, or None.
+    """
+    wanted = _family(sung_language) or _family(video_language)
+    for language, text in tracks.items():
+        if not plain:
+            if wanted and _family(language) != wanted:
+                continue
+            if not wanted and len(tracks) > 1:
+                continue
+        try:
+            cues = parse_vtt(text)
+        except Exception:
+            continue
+        if not captions_are_lyrics(cues, spans, plain):
+            continue
+        sung = [(start, words) for start, _, words in cues if words]
+        marks = {start for start, _, _ in cues}
+        # Where a caption leaves the screen before the next arrives, the line is over.
+        for (_, end, _), (following, _, _) in zip(cues, cues[1:] + [(float("inf"), 0.0, "")]):
+            if following - end > CAPTION_GAP_SECONDS:
+                marks.add(end)
+        bounds = sorted(marks)
+        starts = [start for start, _ in sung]
+        found = Found(
+            lines=[words for _, words in sung],
+            starts=list(starts),
+            bounds=list(bounds),
+            raw_starts=list(starts),
+            raw_bounds=list(bounds),
+            same_length=True,
+            this_recording=True,
+        )
+        return found, language
+    return None
 
 
 # ---------------------------------------------------------------- timing without Whisper
@@ -370,6 +538,11 @@ def _well_timed(words: list[Word]) -> bool:
         return False
     stuck = sum(1 for w in words if w.duration < 0.02)
     return stuck / len(words) < 0.4
+
+
+def sung_language(vocals_wav: Path, spans: list[Span]) -> str:
+    """The language Whisper hears being sung."""
+    return _detect_language(_load_model(), _load_audio(vocals_wav), spans)
 
 
 def align(vocals_wav: Path, lines: list[str], language: str | None, spans: list[Span]):
@@ -621,7 +794,8 @@ def settle_line_times(
     phrases = phrase_starts(spans or [])
     # A different edit: each section has its own offset, and Whisper's word for where the lines are is taken.
     # (`merge_timing` then puts each line on the voice, or on Whisper's start, as for any song.)
-    parts = sections(found, aligned)
+    # (Captions are of this recording: there is no other edit for them to be of.)
+    parts = [] if found.this_recording else sections(found, aligned)
     if not found.same_length and drifts(found, aligned):
         print("the lyrics database's recording runs at a different speed; its line times are not used")
         found.starts, found.bounds = None, []
@@ -648,6 +822,8 @@ def settle_line_times(
         lead = WHISPER_LATENESS
     shift = _check_offset(found, offset - lead if offset is not None else None, spans or [], phrases, duration, music_start)
     shift = _rescue_offset(found, shift, spans or [], phrases, music_start)
+    if found.this_recording and shift is not None and abs(shift) > MOST_CAPTION_SHIFT:
+        shift = None
     if shift is not None:
         if abs(shift) < MIN_OFFSET_SECONDS:
             shift = 0.0
@@ -839,21 +1015,45 @@ def build(
     on_progress,
     use_whisper: bool = True,
     music: Span | None = None,
+    captions: dict[str, str] | None = None,
+    video_language: str | None = None,
 ) -> dict:
     """Produce the lyrics section of a song file.
 
     `music` is where the backing track starts and stops, if that is known. The
     result's `span` is the part of the recording that is the song (see
     span.py), or None when that is all of it.
+
+    `captions` are the ones uploaded with the video (WebVTT text by language)
+    and `video_language` the language the video says it is in. They are turned
+    to when the database has no times for the song's lines.
     """
     on_progress(0.02, "Looking up lyrics")
     found = lookup(title, artist, duration)
     lines: list[Line] = []
     source, language = "none", None
     offset: float | None = None
+    kind = "lookup"
+
+    if captions and (found is None or found.raw_starts is None):
+        heard = None
+        if found is None and use_whisper:
+            # Nothing to compare the captions with, so hear which language is sung: a translation is not the lyrics.
+            on_progress(0.08, "Checking the video's captions")
+            try:
+                heard = sung_language(vocals_wav, spans)
+            except Exception as error:
+                print(f"could not tell which language is sung: {error}")
+        taken = from_captions(captions, spans, heard, video_language, found.lines if found else None)
+        if taken:
+            captioned, language = taken
+            if found:  # the database still knows the song's proper name
+                captioned.title, captioned.artist = found.title, found.artist
+            found, kind = captioned, "captions"
+            print(f"using the captions uploaded with the video ({language}): {len(found.lines)} lines")
 
     if found:
-        language = guess_language(found.lines)
+        language = guess_language(found.lines) or (_family(language) or None if kind == "captions" else None)
         aligned = None
         if use_whisper:
             on_progress(0.15, "Timing each word")
@@ -863,13 +1063,14 @@ def build(
                 print(f"word alignment unavailable: {error}")
         shift = settle_line_times(found, aligned, spans, duration, music[0] if music else None)
         if shift:
-            print(f"lyrics database is {shift:+.2f} s off this recording; all lines shifted")
+            print(f"{'the captions are' if kind == 'captions' else 'lyrics database is'} {shift:+.2f} s off this recording; all lines shifted")
         # With trusted line times the released track's place in this recording is known:
         # at the offset measured, or exactly on it when none was needed.
-        offset = (shift or 0.0) if found.starts else None
+        # (Captions say nothing of the released track: they were timed against the video.)
+        offset = (shift or 0.0) if found.starts and kind == "lookup" else None
         lines = merge_timing(found, aligned, spans, duration)
         timed = "timed" if found.starts else "plain"
-        source = f"lookup-{timed}" + ("+aligned" if aligned else "")
+        source = f"{kind}-{timed}" + ("+aligned" if aligned else "")
         if not found.starts and lines and use_whisper and not covers_the_singing(lines, spans):
             print("the lyrics found cover less than half of the singing; writing them down from the recording instead")
             lines, offset = [], None
