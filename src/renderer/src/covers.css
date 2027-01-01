@@ -474,7 +474,12 @@
   font-size: 13px;
   color: var(--text);
 }
-.polish-check input {
+/* A tick box is its own size, beside its words: not stretched like the sliders above it. */
+.cover-polish .polish-check input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
   accent-color: var(--accent);
 }
 /* Which is being heard, and whether the polish is being made again. */
