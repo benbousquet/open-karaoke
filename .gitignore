@@ -8,3 +8,6 @@ __pycache__/
 .DS_Store
 *.uta
 vendor/
+
+# Cloudflare's local cache and test data: names the account and where it was run from.
+.wrangler/
