@@ -2,6 +2,7 @@ import { buildPages, pageAt, type Page } from '@shared/pages'
 import { magnetise, NOTE_HIT_SHARE, type ScoreKeeper } from '@shared/scoring'
 import { TECHNIQUE_ART } from '@shared/techniqueArt'
 import type { TechniqueEvent } from '@shared/techniques'
+import type { NoteMark } from '@shared/practice'
 import type { Melody } from '@shared/types'
 
 export interface TrailPoint {
@@ -12,6 +13,21 @@ export interface TrailPoint {
   /** Which microphone this came from, counting from 0. */
   voice: number
 }
+
+/** What Practice adds to the picture. The singing screen passes none of it. */
+export interface LaneExtra {
+  /** The part being practised: it is bracketed, and bars outside it are dimmed. */
+  range?: { start: number; end: number }
+  /** What became of each note in the last attempt: drawn on the bars as arrows (sharp, flat), a dashed outline (not sung) and ticks (early, late). */
+  marks?: NoteMark[]
+  /** Looking back at a finished attempt: the whole of the voice's line is shown, not just what is left of the cursor. */
+  review?: boolean
+  /** Leave the cursor out (a still picture). */
+  still?: boolean
+}
+
+const MISS = '#ff8fa3'
+const TICK = '#9fe8ff'
 
 /** One colour per microphone, so people singing together can tell their lines apart. */
 const VOICE_COLORS = ['#53e0ff', '#ff7ab0', '#ffd66b', '#8ee07f', '#a7ccfa', '#ff9a3d']
@@ -263,7 +279,56 @@ export class PitchLane {
     }
   }
 
-  draw(now: number, keeper: ScoreKeeper, trail: TrailPoint[], voices: (number | null)[], vibrato: boolean, events: TechniqueEvent[] = []): void {
+  /** Practice's marks for the notes on this page: see `LaneExtra.marks`. */
+  private drawMarks(marks: NoteMark[], page: Page, barHeight: number): void {
+    const c = this.context
+    for (const mark of marks) {
+      if (mark.note < page.first || mark.note > page.last) continue
+      const note = this.melody.notes[mark.note]
+      const left = this.x(note.t, page)
+      const length = Math.max(this.x(note.t + note.d, page) - left - 2, 5)
+      const middle = this.y(note.p)
+      const top = middle - barHeight / 2
+      if (mark.verdict === 'missed') {
+        c.strokeStyle = MISS
+        c.lineWidth = 1.5
+        c.setLineDash([4, 3])
+        c.beginPath()
+        c.roundRect(left - 1, top - 1, length + 2, barHeight + 2, 5)
+        c.stroke()
+        c.setLineDash([])
+      } else if (mark.verdict === 'sharp' || mark.verdict === 'flat') {
+        // An arrow on the side the voice was on: above the bar for sharp, below it for flat.
+        const up = mark.verdict === 'sharp'
+        const x = left + length / 2
+        const tip = up ? top - 11 : top + barHeight + 11
+        const base = up ? top - 4 : top + barHeight + 4
+        c.fillStyle = MISS
+        c.beginPath()
+        c.moveTo(x, tip)
+        c.lineTo(x - 5.5, base)
+        c.lineTo(x + 5.5, base)
+        c.closePath()
+        c.fill()
+      }
+      if (mark.timing) {
+        // A tick at the bar's start, leaning the way the voice came in: before it (early) or after it (late).
+        const early = mark.timing === 'early'
+        const x = early ? left - 4 : left + 4
+        c.strokeStyle = TICK
+        c.lineWidth = 2
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        c.beginPath()
+        c.moveTo(x + (early ? 4 : -4), top - 6)
+        c.lineTo(x + (early ? -1 : 1), middle)
+        c.lineTo(x + (early ? 4 : -4), top + barHeight + 6)
+        c.stroke()
+      }
+    }
+  }
+
+  draw(now: number, keeper: ScoreKeeper, trail: TrailPoint[], voices: (number | null)[], vibrato: boolean, events: TechniqueEvent[] = [], extra: LaneExtra = {}): void {
     const { context: c, width, height } = this
     const frameNow = performance.now()
     const dt = Math.min((frameNow - this.lastFrame) / 1000, 0.1)
@@ -294,6 +359,17 @@ export class PitchLane {
     }
 
     const barHeight = Math.min(Math.max(rowHeight * 0.82, 8), 17)
+    const { range, review = false } = extra
+    if (range && range.end > page.start && range.start < page.end) {
+      // The part being practised: a faint band with a line at each end that falls on this page.
+      const from = Math.max(this.x(range.start, page), 0)
+      const to = Math.min(this.x(range.end, page), width)
+      c.fillStyle = 'rgba(114, 177, 248, 0.09)'
+      c.fillRect(from, 0, to - from, height)
+      c.fillStyle = 'rgba(159, 232, 255, 0.5)'
+      if (range.start >= page.start) c.fillRect(from, 0, 1.5, height)
+      if (range.end <= page.end) c.fillRect(to - 1.5, 0, 1.5, height)
+    }
     const cursorX = Math.min(Math.max(this.x(now, page), SIDE_PADDING), width - SIDE_PADDING)
     let earning: { y: number } | null = null
 
@@ -303,8 +379,11 @@ export class PitchLane {
       const length = Math.max(this.x(note.t + note.d, page) - left - 2, 5)
       const top = this.y(note.p) - barHeight / 2
       const share = keeper.share(i)
-      const sounding = note.t <= now && now < note.t + note.d
-      const done = note.t + note.d <= now
+      const sounding = !review && note.t <= now && now < note.t + note.d
+      const done = review || note.t + note.d <= now
+      // Bars outside the part being practised stand back.
+      const outside = range != null && (note.t >= range.end || note.t + note.d <= range.start - 0.2)
+      c.globalAlpha = eased * (outside ? 0.3 : 1)
 
       c.beginPath()
       c.roundRect(left, top, length, barHeight, 4)
@@ -342,6 +421,7 @@ export class PitchLane {
         earning = { y: top + barHeight / 2 }
       }
     }
+    c.globalAlpha = eased
 
     // The singer's voice across this page: one line per voice, drawn piece by
     // piece so that each piece can be bright where it was on the note and
@@ -350,7 +430,7 @@ export class PitchLane {
     c.lineCap = 'round'
     c.lineJoin = 'round'
     for (const point of trail) {
-      if (point.time < page.start || point.time > now) continue
+      if (point.time < page.start || (review ? point.time > page.end : point.time > now)) continue
       const target = this.targetNear(point.time, page)
       const x = this.x(point.time, page)
       const y = this.y(magnetise(point.midi, target, keeper.mode))
@@ -376,7 +456,9 @@ export class PitchLane {
     }
     c.globalAlpha = 1
     this.drawBadges(events, page, barHeight, frameNow)
+    if (extra.marks) this.drawMarks(extra.marks, page, barHeight)
     c.restore()
+    if (extra.still) return
 
     // The cursor, and on it the pitch being sung.
     const beam = c.createLinearGradient(0, 0, 0, height)
@@ -415,7 +497,7 @@ export class PitchLane {
       }
 
       const last = trail[trail.length - 1]
-      if (voice === 0 && earning && last && last.credit >= 0.5 && this.sparks.length < 90 && Math.random() < 0.55) {
+      if (voice === 0 && earning && !extra.marks && last && last.credit >= 0.5 && this.sparks.length < 90 && Math.random() < 0.55) {
         this.sparks.push({
           x: cursorX,
           y: earning.y,

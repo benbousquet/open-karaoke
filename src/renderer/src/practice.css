@@ -1,0 +1,756 @@
+/* Practice: the page where a song is chosen, and the practice room that
+   opens over the window. Kept in a file of its own, beside styles.css. */
+
+/* ---------------------------------------------------------------- the page: choose a song */
+.practice-page {
+  container-type: inline-size;
+}
+.practice-intro {
+  margin: -6px 0 18px;
+  max-width: 68ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.practice-none {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin: 10vh 0 0;
+  text-align: center;
+  color: var(--text-2);
+}
+.practice-songs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One song: a pane of ice, lit along its top edge. The whole row is the button. */
+.practice-songs button {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border-radius: 14px;
+  text-align: left;
+  font-weight: 400;
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.12), rgba(120, 170, 220, 0.05));
+  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 244, 255, 0.26),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.1);
+}
+.practice-songs button:disabled {
+  opacity: 0.55;
+}
+.practice-songs button[data-opening] {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .practice-songs button:hover:not(:disabled) {
+    box-shadow:
+      inset 0 1px 0 rgba(226, 244, 255, 0.42),
+      inset 0 0 0 1px rgba(170, 214, 250, 0.32);
+  }
+  .practice-songs button:hover:not(:disabled) .practice-go {
+    color: var(--accent-strong);
+  }
+}
+.practice-art {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgba(150, 200, 250, 0.08);
+  font-size: 18px;
+  color: var(--text-3);
+}
+.practice-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.practice-song {
+  display: grid;
+  min-width: 0;
+}
+.practice-song strong,
+.practice-song span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.practice-song strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.practice-song span,
+.practice-length {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.practice-length {
+  font-variant-numeric: tabular-nums;
+}
+.practice-go {
+  min-width: 84px;
+  display: inline-flex;
+  justify-content: flex-end;
+  font-weight: 600;
+  font-size: 13px;
+  color: #cfe4fc;
+}
+
+/* ---------------------------------------------------------------- the room */
+.practice-room {
+  --miss: #ff8fa3;
+  --tick: #9fe8ff;
+  --gold: #ffcf3a;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(200px, 270px) minmax(0, 1fr) minmax(250px, 330px);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0 14px;
+  padding: 0 14px 14px;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(58% 52% at 82% 14%, rgba(70, 146, 235, 0.5) 0%, rgba(70, 146, 235, 0.2) 38%, transparent 76%),
+    radial-gradient(52% 50% at 8% 92%, rgba(40, 118, 255, 0.4) 0%, rgba(40, 118, 255, 0.14) 42%, transparent 78%),
+    radial-gradient(26% 20% at 74% 104%, rgba(255, 206, 110, 0.2) 0%, transparent 100%),
+    linear-gradient(160deg, #061321, #03080d 70%);
+}
+.practice-room h2,
+.practice-room h3 {
+  margin: 0;
+  font-family: var(--display);
+}
+.practice-room h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.practice-room h3 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.practice-room h2 small,
+.practice-room h3 small {
+  margin-left: 8px;
+  font: 500 12px var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-2);
+}
+.practice-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* The bar across the top: also where the window is dragged by. */
+.practice-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 30px 6px 10px;
+  -webkit-app-region: drag;
+}
+.practice-top > * {
+  -webkit-app-region: no-drag;
+}
+.practice-top .spacer {
+  flex: 1;
+  -webkit-app-region: drag;
+}
+.practice-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  -webkit-app-region: drag;
+}
+.practice-title strong {
+  font: 700 17px var(--display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.practice-title span,
+.practice-norec {
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.practice-top .mic-level {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.practice-top .mic-meter {
+  width: 64px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+.practice-top .mic-meter div {
+  height: 100%;
+  background: linear-gradient(90deg, #72b1f8, #9fe8ff);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* Panes of ice: the list of lines, and the feedback. */
+.practice-lines,
+.practice-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(168deg, rgba(190, 228, 255, 0.1), rgba(120, 170, 220, 0.04));
+  backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 244, 255, 0.24),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.1);
+}
+
+/* ---- every line of the song */
+.practice-lines ol {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 2px;
+  list-style: none;
+  overflow-y: auto;
+}
+.practice-lines li button {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.practice-lines li time {
+  font-size: 11px;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.practice-lines li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.practice-lines li button[aria-pressed='true'] {
+  color: #fff;
+  background: rgba(114, 177, 248, 0.2);
+  box-shadow: inset 2px 0 0 var(--tick);
+}
+@media (hover: hover) and (pointer: fine) {
+  .practice-lines li button:hover:not([aria-pressed='true']) {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+
+/* ---- the middle: pitch map, words, strip, controls */
+.practice-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.practice-map {
+  position: relative;
+  flex: 1 1 200px;
+  min-height: 150px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(29, 61, 95, 0.78), rgba(6, 17, 29, 0.84));
+  box-shadow:
+    inset 0 1px 0 rgba(226, 244, 255, 0.22),
+    inset 0 0 0 1px rgba(170, 214, 250, 0.12);
+}
+.practice-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.practice-map-note {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-2);
+  background: rgba(2, 8, 15, 0.7);
+}
+/* The count-in: a large number that settles into place once a second. */
+.practice-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 clamp(64px, 16vh, 150px) var(--display);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 0 40px rgba(114, 177, 248, 0.7);
+  pointer-events: none;
+  animation: practice-count 420ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes practice-count {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.practice-pages {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.practice-pages button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+/* What the marks on the map mean. */
+.practice-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.practice-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.practice-legend li::before {
+  content: '';
+  flex: none;
+}
+.practice-legend [data-kind='sharp']::before,
+.practice-legend [data-kind='flat']::before {
+  border: 5px solid transparent;
+  border-bottom: 8px solid var(--miss);
+  border-top: 0;
+}
+.practice-legend [data-kind='flat']::before {
+  transform: rotate(180deg);
+}
+.practice-legend [data-kind='missed']::before {
+  width: 16px;
+  height: 8px;
+  border: 1.5px dashed var(--miss);
+  border-radius: 4px;
+}
+.practice-legend [data-kind='early']::before,
+.practice-legend [data-kind='late']::before {
+  width: 6px;
+  height: 6px;
+  border-left: 2px solid var(--tick);
+  border-bottom: 2px solid var(--tick);
+  transform: rotate(45deg);
+}
+.practice-legend [data-kind='late']::before {
+  transform: rotate(-135deg);
+}
+
+/* The words of the part. They light as they go by; afterwards the ones that went wrong are marked. */
+.practice-words {
+  flex: 0 1 auto;
+  max-height: 30%;
+  min-height: 48px;
+  padding: 4px 6px;
+  overflow-y: auto;
+  text-align: center;
+}
+.practice-words p {
+  margin: 0;
+  font: 600 clamp(18px, 2.6vh, 26px) / 1.7 var(--display);
+  color: rgba(214, 232, 252, 0.7);
+  white-space: pre-wrap;
+}
+.practice-words span {
+  transition: color 90ms linear;
+}
+.practice-words span[data-state='now'] {
+  color: var(--gold);
+}
+.practice-words span[data-state='sung'] {
+  color: #fff;
+}
+.practice-words span[data-verdict] {
+  color: var(--miss);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.practice-words span[data-verdict='missed'] {
+  text-decoration-style: dashed;
+}
+.practice-words span[data-verdict='partial'] {
+  color: #ffd9a0;
+  text-decoration-style: dotted;
+}
+.practice-words rt {
+  font-size: 0.45em;
+  font-weight: 500;
+}
+
+/* The whole song as a strip: lines as blocks, the part lit, and the playhead. */
+.practice-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.practice-strip {
+  position: relative;
+  flex: 1;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(2, 8, 15, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.1);
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+}
+.practice-strip i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.practice-strip-line {
+  top: 9px !important;
+  bottom: 9px !important;
+  min-width: 2px;
+  border-radius: 2px;
+  background: rgba(176, 199, 222, 0.4);
+}
+.practice-strip-part {
+  min-width: 3px;
+  border-radius: 4px;
+  background: rgba(114, 177, 248, 0.32);
+  box-shadow: inset 0 0 0 1.5px var(--tick);
+}
+.practice-strip-draft {
+  background: rgba(255, 207, 58, 0.25);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.practice-strip-head {
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+}
+.practice-clock {
+  min-width: 38px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.practice-transport,
+.practice-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.practice-transport button.big {
+  flex: none;
+  width: auto;
+  min-width: 132px;
+  padding: 9px 22px;
+}
+.practice-transport .spacer {
+  flex: 1;
+}
+.practice-part-name {
+  margin-left: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.practice-transport button[role='switch'][aria-checked='true'] {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+}
+.practice-tools {
+  gap: 8px 18px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(2, 8, 15, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(208, 230, 252, 0.08);
+}
+.practice-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.practice-tool .cover-seg button {
+  padding: 5px 10px;
+}
+.practice-tool output {
+  min-width: 26px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.practice-tool.key-control .icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+.practice-tool input[type='range'] {
+  width: 96px;
+}
+
+/* ---- feedback */
+.practice-feedback {
+  overflow-y: auto;
+  gap: 14px;
+}
+.practice-waiting {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: auto 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.practice-waiting p {
+  margin: 0;
+}
+.practice-score {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.practice-score b {
+  font: 700 46px / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.practice-score b small {
+  margin-left: 2px;
+  font-size: 20px;
+  color: var(--text-2);
+}
+.practice-score[data-grade='great'] b {
+  color: var(--gold);
+}
+.practice-score p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.practice-change {
+  margin: -6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.practice-change[data-trend='better'] {
+  color: #8ee0b0;
+}
+.practice-change[data-trend='worse'] {
+  color: #ffc2cb;
+}
+.practice-change em {
+  margin-left: 8px;
+  font-style: normal;
+  color: var(--gold);
+}
+.practice-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.practice-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.practice-facts dt {
+  color: var(--text-3);
+}
+.practice-facts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+.practice-facts dd[data-lean='flat'],
+.practice-facts dd[data-lean='sharp'],
+.practice-facts dd[data-lean='early'],
+.practice-facts dd[data-lean='late'] {
+  color: #ffd9a0;
+}
+.practice-trouble ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.practice-trouble li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: rgba(255, 143, 163, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 143, 163, 0.3);
+}
+.practice-trouble li small {
+  font-size: 11px;
+  font-weight: 500;
+  color: #ffc2cb;
+}
+.practice-hear {
+  display: grid;
+  gap: 8px;
+}
+.practice-hear .cover-seg button {
+  padding: 7px 6px;
+  font-size: 12px;
+  white-space: normal;
+}
+.practice-takes ol {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 84px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.practice-takes li {
+  flex: 0 0 26px;
+  height: 100%;
+}
+.practice-takes button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.practice-takes button i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: rgba(159, 200, 240, 0.4);
+}
+.practice-takes button[data-best] i {
+  background: linear-gradient(180deg, #ffe58a, #ffb01f);
+}
+.practice-takes button[aria-pressed='true'] {
+  color: #fff;
+}
+.practice-takes button[aria-pressed='true'] i {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.practice-private {
+  margin: auto 0 0;
+  padding-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.practice-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  font-size: 16px;
+  color: var(--text-2);
+  background: rgba(3, 8, 13, 0.86);
+}
+.practice-cover p {
+  margin: 0;
+}
+
+.practice-room :focus-visible {
+  outline: 2px solid var(--tick);
+  outline-offset: 2px;
+}
+
+/* A narrow window: the list of lines gives way first. */
+@media (max-width: 1080px) {
+  .practice-room {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  }
+  .practice-lines {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-count {
+    animation: none;
+  }
+  .practice-words span {
+    transition: none;
+  }
+}

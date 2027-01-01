@@ -146,4 +146,39 @@ describe('KeyShifter', () => {
     // Renders nobody is waiting for step aside for the singing.
     expect(quiet).toHaveBeenCalledWith(4242, 10)
   })
+  it('names the file for music slowed down for practice', async () => {
+    const { keyedName, renderFilter } = await import('./keyshift')
+    expect(keyedName('instrumental', 0, 75)).toBe('instrumental.t75.m4a')
+    expect(keyedName('vocals', -2, 50)).toBe('vocals.key-2.t50.m4a')
+    expect(keyedName('vocals', -2, 100)).toBe('vocals.key-2.m4a')
+    // Slowing stretches time only; with a key change, it comes after it.
+    expect(renderFilter(0, 75)).toBe('atempo=0.750000')
+    expect(renderFilter(2, 50)).toMatch(/^asetrate=[\d.]+,aresample=44100,atempo=[\d.]+,atempo=0\.500000$/)
+  })
+
+  it('knows its own file names from anything else', async () => {
+    const { isKeyedName, keyedName } = await import('./keyshift')
+    expect(isKeyedName(keyedName('instrumental', 3))).toBe(true)
+    expect(isKeyedName(keyedName('vocals', 0, 75))).toBe(true)
+    expect(isKeyedName(keyedName('vocals', -6, 50))).toBe(true)
+    expect(isKeyedName('instrumental.m4a')).toBe(false) // a song's own file is known by its manifest, not by this
+    expect(isKeyedName('../instrumental.t75.m4a')).toBe(false)
+    expect(isKeyedName('lyrics.t75.m4a')).toBe(false)
+  })
+
+  it('slows the music with ffmpeg, in the original key too', async () => {
+    const { KeyShifter, keyedName } = await import('./keyshift')
+    installFfmpeg()
+    await new KeyShifter(async () => undefined, 6).ensure(song, files, 0, false, 75)
+    expect(fs.existsSync(path.join(song, keyedName('instrumental', 0, 75)))).toBe(true)
+    expect(fs.existsSync(path.join(song, keyedName('vocals', 0, 75)))).toBe(true)
+    expect(spawn.mock.calls.every((call) => (call[1] as string[]).includes('atempo=0.750000'))).toBe(true)
+  })
+
+  it('says so when the music cannot be slowed yet', async () => {
+    const { KeyShifter } = await import('./keyshift')
+    const fallback = vi.fn(async () => undefined)
+    await expect(new KeyShifter(fallback, 6).ensure(song, files, 0, false, 75)).rejects.toThrow(/slowed/)
+    expect(fallback).not.toHaveBeenCalled()
+  })
 })

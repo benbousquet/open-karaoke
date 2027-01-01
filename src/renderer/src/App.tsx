@@ -4,7 +4,7 @@ import { useLanguage } from './useLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, LoadedSong, UpdateStatus } from '@shared/types'
 import { chooseMics, listMics, loadMicDevices, MIC_CHANGED } from './audio/micDevice'
-import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, WaveIcon } from './icons'
+import { BrandMascot, BrandWordmark, ConstellationIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, PracticeIcon, WaveIcon } from './icons'
 import { RailVersion } from './RailVersion'
 import { Sky } from './Sky'
 import { Stage } from './stage/Stage'
@@ -15,12 +15,14 @@ import { HistoryView } from './views/HistoryView'
 import { HomeView } from './views/HomeView'
 import { LibraryView } from './views/LibraryView'
 import { MicSetup } from './views/MicSetup'
+import { PracticeView } from './views/PracticeView'
+import { PracticeRoom } from './practice/PracticeRoom'
 import { QueuePanel } from './views/QueuePanel'
 import { SettingsView } from './views/SettingsView'
 import { WarmupView } from './views/WarmupView'
 import { needsSetup, Welcome } from './views/Welcome'
 
-type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'history' | 'settings'
+type View = 'home' | 'songs' | 'galaxy' | 'warmup' | 'practice' | 'history' | 'settings'
 
 const EMPTY: AppState = { queue: [], nowPlaying: null, library: [], jobs: [], stage: { phase: 'idle', music: 1, guide: 0, key: 0, time: 0, duration: 0 }, mics: [], micIds: [], scoring: DEFAULT_SCORING, cloud: true, phones: [] }
 
@@ -34,6 +36,10 @@ export function App() {
   // The song open in the editor, by id.
   const [editing, setEditing] = useState<string | null>(null)
   const closeEditor = useCallback(() => setEditing(null), [])
+  // The song open in the practice room, and the one being fetched for it.
+  const [practising, setPractising] = useState<LoadedSong | null>(null)
+  const [openingPractice, setOpeningPractice] = useState<string | null>(null)
+  const closePractice = useCallback(() => setPractising(null), [])
   // The first-time setup: shown until it has been finished or skipped once, and again on request.
   const [welcome, setWelcome] = useState<'first' | 'again' | null>(() => (needsSetup() ? 'first' : null))
   const browser = useRef<FindSongsHandle>(null)
@@ -90,6 +96,17 @@ export function App() {
   const singNow = useCallback(
     async (songId: string) => openStage(await attempt(() => window.utabako.singNow(songId, singer))),
     [attempt, openStage, singer],
+  )
+
+  const openPractice = useCallback(
+    async (songId: string) => {
+      setOpeningPractice(songId)
+      browser.current?.pausePlayback()
+      const loaded = await attempt(() => window.utabako.openPractice(songId))
+      setOpeningPractice(null)
+      if (loaded) setPractising(loaded)
+    },
+    [attempt],
   )
 
   const closeStage = useCallback(() => {
@@ -150,6 +167,10 @@ export function App() {
         <button className="rail-link" aria-current={view === 'warmup' ? 'page' : undefined} onClick={() => setView('warmup')}>
           <WaveIcon />
           {t('nav.warmup')}
+        </button>
+        <button className="rail-link" aria-current={view === 'practice' ? 'page' : undefined} onClick={() => setView('practice')}>
+          <PracticeIcon />
+          {t('nav.practice')}
         </button>
         <button className="rail-link" aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}>
           <HistoryIcon />
@@ -241,6 +262,19 @@ export function App() {
             />
           </div>
         )}
+        {view === 'practice' && (
+          <div className="view">
+            <PracticeView
+              library={state.library}
+              opening={openingPractice}
+              onOpen={(songId) => void openPractice(songId)}
+              onSongs={() => {
+                setView('songs')
+                setBrowsing(false)
+              }}
+            />
+          </div>
+        )}
         {/* Drawn only while it is open and no song is on: it reads the list afresh each time, so a song just sung is in it. */}
         {view === 'history' && !song && (
           <div className="view">
@@ -280,6 +314,9 @@ export function App() {
           {notice}
         </div>
       )}
+
+      {/* The practice room holds the microphone: it closes for a song, which needs the microphone itself. */}
+      {practising && !song && view === 'practice' && <PracticeRoom key={practising.manifest.id} song={practising} onClose={closePractice} />}
 
       {song && (
         <Stage

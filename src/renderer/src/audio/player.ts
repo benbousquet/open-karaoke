@@ -1,4 +1,5 @@
 import type { PlaySegment } from '@shared/coverMix'
+import { songTimeAt, toSlowed, toSong } from '@shared/tempo'
 import type { LoadedSong } from '@shared/types'
 
 async function fetchAudio(context: AudioContext, url: string): Promise<AudioBuffer> {
@@ -25,14 +26,24 @@ export class SongPlayer {
   private readonly backingGain: GainNode
   private readonly guideGain: GainNode
   private sources: AudioBufferSourceNode[] = []
-  private startedAt = 0
+  /** When the music last started, on the audio clock, and the place in the song it started from. */
+  private startedWhen = 0
+  private startedOffset = 0
   private offset = 0
+  /**
+   * The speed of the audio in hand, as a share of the song's own (see
+   * src/shared/tempo.ts). Practice swaps in a stretched copy to play slower;
+   * every time this class gives or takes is still in the song's seconds.
+   */
+  private tempo = 1
   /** The part of the recording that is played (see `setSpan`): all of it unless told otherwise. */
   private from = 0
   private to = Infinity
   /**
    * The latest stretches of playing, on the audio clock. A recorder reads
-   * these to tell where in the song a moment of sound belongs.
+   * these to tell where in the song a moment of sound belongs. Their offsets
+   * are seconds of the audio in hand, which for slowed music is the stretched
+   * copy: a second of recording is then a second of that copy.
    */
   readonly segments: PlaySegment[] = []
   playing = false
@@ -74,11 +85,12 @@ export class SongPlayer {
    * Swap in audio from `fetchKeyed`, staying at the same place in the song.
    * A song that was playing goes on playing, after a gap too short to notice.
    */
-  swap(audio: KeyedAudio): void {
+  swap(audio: KeyedAudio, tempo = this.tempo): void {
     const wasPlaying = this.playing
     this.pause()
     this.backing = audio.backing
     this.guide = audio.guide
+    this.tempo = tempo
     this.offset = Math.min(this.offset, this.end)
     if (wasPlaying) this.play()
   }
@@ -111,17 +123,22 @@ export class SongPlayer {
   }
 
   get duration(): number {
-    return this.backing.duration
+    return toSong(this.backing.duration, this.tempo)
+  }
+
+  /** The speed of the music as a share of the song's own: 1 unless a slowed copy was swapped in. */
+  get rate(): number {
+    return this.tempo
   }
 
   /** Position in the song as it leaves the audio engine, in seconds. */
   get time(): number {
-    return this.playing ? Math.min(this.context.currentTime - this.startedAt, this.end) : this.offset
+    return this.playing ? Math.min(songTimeAt({ when: this.startedWhen, offset: this.startedOffset }, this.context.currentTime, this.tempo), this.end) : this.offset
   }
 
   /** Position as the listener hears it, allowing for output delay (Bluetooth, HDMI...). */
   get heardTime(): number {
-    return this.time - (this.playing ? this.context.outputLatency || 0 : 0)
+    return this.time - (this.playing ? toSong(this.context.outputLatency || 0, this.tempo) : 0)
   }
 
   setBackingVolume(volume: number): void {
@@ -140,7 +157,7 @@ export class SongPlayer {
       const source = this.context.createBufferSource()
       source.buffer = buffer
       source.connect(gain)
-      source.start(when, this.offset, this.end - this.offset)
+      source.start(when, toSlowed(this.offset, this.tempo), toSlowed(this.end - this.offset, this.tempo))
       return source
     }
     const main = start(this.backing, this.backingGain)
@@ -153,8 +170,9 @@ export class SongPlayer {
       this.onEnded?.()
     }
     this.sources = this.guide ? [main, start(this.guide, this.guideGain)] : [main]
-    this.startedAt = when - this.offset
-    this.segments.push({ at: when, offset: this.offset, until: Infinity })
+    this.startedWhen = when
+    this.startedOffset = this.offset
+    this.segments.push({ at: when, offset: toSlowed(this.offset, this.tempo), until: Infinity })
     if (this.segments.length > 12) this.segments.shift()
     this.playing = true
   }
