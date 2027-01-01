@@ -21,6 +21,8 @@ const OUTPUTS = [
   { from: 'icon', to: 'src/renderer/src/assets/brand/icon.png', width: 192, height: 192, type: 'image/png' },
   { from: 'mascot', to: 'src/renderer/src/assets/brand/mascot.webp', width: 640, height: 640, type: 'image/webp' },
   { from: 'wordmark', to: 'docs/media/brand.webp', width: 1280, height: 427, type: 'image/webp' },
+  // The mascot with the name, for the top of the app's sidebar.
+  { from: 'wordmark', to: 'src/renderer/src/assets/brand/wordmark.webp', width: 720, height: 240, type: 'image/webp' },
 ]
 
 app.disableHardwareAcceleration()

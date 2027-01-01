@@ -1,4 +1,6 @@
 import brandIcon from './assets/brand/icon.png'
+import brandMascot from './assets/brand/mascot.webp'
+import brandWordmark from './assets/brand/wordmark.webp'
 import type { ReactNode } from 'react'
 
 /** Small line icons, drawn on a 20-unit grid with one stroke weight. */
@@ -118,6 +120,10 @@ export const GearIcon = () => (
  * The art is in build/brand/; scripts/brand/make.cjs makes this picture and the app icon from it.
  */
 export const BrandMark = () => <img src={brandIcon} alt="" draggable={false} />
+/** The mascot alone, for where there is no room for the name. */
+export const BrandMascot = () => <img className="brand-mascot" src={brandMascot} alt="Open Karaoke" draggable={false} />
+/** The mascot with the app's name beside it: what sits at the top of the sidebar. */
+export const BrandWordmark = () => <img className="brand-wordmark" src={brandWordmark} alt="Open Karaoke" draggable={false} />
 /**
  * The mark the app had when it was drawn as a spiral galaxy seen at a tilt. The same spiral, in colour,
  * was the app icon then.

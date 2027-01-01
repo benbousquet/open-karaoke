@@ -7563,3 +7563,33 @@ button.link {
   width: auto;
   min-width: 200px;
 }
+/* At the top of the sidebar: the mascot with the name, as wide as the sidebar allows. */
+.brand-wordmark {
+  display: block;
+  width: 100%;
+  max-width: 230px;
+  height: auto;
+  /* The art has a little empty margin of its own; this lines its edge up with the links below. */
+  margin: -6px 0 -4px -6px;
+  user-select: none;
+}
+.brand {
+  container-type: inline-size;
+  display: block;
+}
+.brand-mascot {
+  display: none;
+  width: min(100%, 64px);
+  height: auto;
+  margin: -4px auto 0;
+  user-select: none;
+}
+/* Narrower than this the name is too small to read, so the mascot stands alone. */
+@container (max-width: 150px) {
+  .brand-wordmark {
+    display: none;
+  }
+  .brand-mascot {
+    display: block;
+  }
+}
