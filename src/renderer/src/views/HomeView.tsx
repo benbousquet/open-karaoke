@@ -2,6 +2,7 @@ import { t } from '@shared/i18n'
 import { featured, pages, stepRound, topScores } from '@shared/showcase'
 import type { AppState, LibrarySong } from '@shared/types'
 import { useEffect, useMemo, useState } from 'react'
+import { useEffects } from '../efficiency'
 import { CloseIcon, PhoneIcon, StarIcon } from '../icons'
 import mascot from '../assets/brand/mascot.webp'
 import { SingerBadge } from './QueuePanel'
@@ -44,12 +45,15 @@ export function HomeView({ state, singer, attempt, onSing, onNotice, onSongs }: 
   const [board, setBoard] = useState(0)
   const [held, setHeld] = useState(false)
   const song: LibrarySong | undefined = songs[Math.min(at, songs.length - 1)]
+  // In efficiency mode the song on show stays put: the arrow keys and the dots still change it.
+  const cycles = useEffects().homeCycles
 
   useEffect(() => {
-    if (held || songs.length < 2) return
+    if (!cycles || held || songs.length < 2) return
     const timer = setInterval(() => setAt((now) => stepRound(now, 1, songs.length)), SONG_SECONDS * 1000)
     return () => clearInterval(timer)
-  }, [held, songs.length])
+  }, [cycles, held, songs.length])
+  // The scores keep turning even then (one small change every few seconds, with no other way to reach the later pages).
   useEffect(() => {
     if (boards.length < 2) return
     const timer = setInterval(() => setBoard((now) => stepRound(now, 1, boards.length)), SCORES_SECONDS * 1000)

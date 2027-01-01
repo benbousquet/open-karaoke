@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
 import typeface from '../assets/digits.typeface.json'
+import { effects } from '../efficiency'
 
 interface Props {
   /** The characters to show, e.g. "87.342". Changes many times a second while rolling. */
@@ -147,7 +148,7 @@ export function Score3D({ text, locked, revealed, grand, onUnavailable }: Props)
     let frame = 0
     let last = performance.now()
     let revealedAt = -1
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = effects().still
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw)

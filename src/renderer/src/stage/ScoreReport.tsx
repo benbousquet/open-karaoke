@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n'
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Analysis } from '@shared/analysis'
 import { sameSinger, type Standing } from '@shared/scoreboard'
 import type { ScoreSummary } from '@shared/scoring'
@@ -10,11 +10,15 @@ import type { VoiceReport } from '@shared/voice'
 import type { TimingChange } from '@shared/autoDelay'
 import { crash, drumRoll, tick } from '../audio/fanfare'
 import { followOutput } from '../audio/output'
+import { effects } from '../efficiency'
 import { StarIcon } from '../icons'
 import { Burst, type BurstHandle } from './Burst'
-import { Score3D } from './Score3D'
 import { VoicePanel } from './VoicePanel'
 import { WinterSky } from './WinterSky'
+
+// The 3D digits bring a whole 3D library with them. It is fetched when a score first needs it,
+// not when the app opens, and not at all in efficiency mode.
+const Score3D = lazy(() => import('./Score3D').then((module) => ({ default: module.Score3D })))
 
 interface Props {
   title: string
@@ -250,7 +254,9 @@ const arrive = (order: number): CSSProperties => ({ ['--order' as string]: order
  */
 export function ScoreReport({ title, artist, singer, summary, analysis, voice, scored, off, timing, standing, upNext, onAgain, onNext, onClose }: Props) {
   const hasScore = scored && summary.notesTotal > 0
-  const calm = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current
+  // Reduced motion, or efficiency mode: the score is simply there, with no roll, no breaking ice and no fanfare of particles.
+  const look = useRef(effects()).current
+  const calm = look.still || !look.report.show
   const [skipped, setSkipped] = useState(calm || !hasScore)
   const burst = useRef<BurstHandle>(null)
   const digits = useRef<HTMLDivElement>(null)
@@ -258,7 +264,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
   const volume = useRef(Math.min(Number(localStorage.getItem('backingVolume') ?? 1) || 0, 1) * 0.3)
   const grand = summary.score >= GRAND_SCORE
   // Real 3D digits where the machine can draw them; the flat ones otherwise.
-  const [flat, setFlat] = useState(false)
+  const [flat, setFlat] = useState(!look.report.digits3d)
   const noWebGL = useCallback(() => setFlat(true), [])
   const [holding, setHolding] = useState(false)
   // The score page, or the closer look at the voice.
@@ -412,7 +418,7 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
         <i className="ring late" />
         <i className="glint" />
       </div>
-      <Burst ref={burst} />
+      {!calm && <Burst ref={burst} />}
 
       <header className="report-head">
         <div className="report-singer">{singer}</div>
@@ -461,7 +467,11 @@ export function ScoreReport({ title, artist, singer, summary, analysis, voice, s
           <div className="report-score">
             {/* Each character is its own solid block so it can spin and lock on its own. */}
             <div className="score-3d" ref={digits} role="img" aria-label={`${summary.score.toFixed(3)} ${t('report.points')}`}>
-              {!flat && <Score3D text={roll.text} locked={roll.locked} revealed={roll.done} grand={grand} onUnavailable={noWebGL} />}
+              {!flat && (
+                <Suspense fallback={null}>
+                  <Score3D text={roll.text} locked={roll.locked} revealed={roll.done} grand={grand} onUnavailable={noWebGL} />
+                </Suspense>
+              )}
               {!flat && <span className="score-unit solid">{t('report.points')}</span>}
               <div className="score-digits" aria-hidden="true" hidden={!flat}>
                 {characters.map(({ char, locked, small }, index) => (

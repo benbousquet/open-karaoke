@@ -10,6 +10,7 @@ import { glimmer, makeGlimmer, paintStar, type Glimmer } from '../starlight'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 import { SingerBadge } from './QueuePanel'
+import { effects } from '../efficiency'
 
 /** Remembered once the setup has been finished or skipped, so that it is shown only the first time. */
 const SETUP_KEY = 'setupDone'
@@ -157,7 +158,7 @@ function WelcomeStars({ energy, shoot }: { energy: RefObject<number>; shoot: boo
   useEffect(() => {
     const element = canvas.current!
     const c = element.getContext('2d')!
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = effects().still
     const random = seeded(77)
     const stars: PanelStar[] = Array.from({ length: 64 }, () => ({
       x: random(),
@@ -331,7 +332,7 @@ const DEMO_NEXT: Record<Exclude<DemoPhase, 'typing'>, DemoPhase> = { found: 'pre
  * words on it are the app's own, so it reads the same as the real page.
  */
 function SongDemo({ singer }: { singer: string }) {
-  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const still = useMemo(() => effects().still, [])
   // With motion turned down it stands at the end, with everything in place.
   const [phase, setPhase] = useState<DemoPhase>(still ? 'ready' : 'typing')
   const [typed, setTyped] = useState(still ? DEMO_QUERY.length : 0)

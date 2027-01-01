@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PerformanceAnalyzer, type Analysis } from '@shared/analysis'
 import { worthKeeping, type PerformanceDraft } from '@shared/performance'
 import { FULL_RUN_SHARE, type ScoreEntry, type Standing } from '@shared/scoreboard'
+import { FrameWatch } from '@shared/efficiency'
 import { AUTO_DELAY_KEY, DelayFinder, MAX_PHONE_DELAY_MS, nextDelay, type TimingChange } from '@shared/autoDelay'
 import { judgeFrame, pitchHint, ScoreKeeper, type PitchHint, type ScoreSummary, type ScoringChoice, type ScoringMode } from '@shared/scoring'
 import { waitAt } from '@shared/gaps'
@@ -18,6 +19,7 @@ import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY, PhoneMic } from '../au
 import { followOutput } from '../audio/output'
 import { SongPlayer } from '../audio/player'
 import { coversOn, VoiceRecorder, type Take } from '../audio/recorder'
+import { effects } from '../efficiency'
 import { GearIcon, MicIcon, StarIcon } from '../icons'
 import { LyricsView, type LyricsHandle } from './LyricsView'
 import { PitchLane, type TrailPoint } from './PitchLane'
@@ -42,6 +44,8 @@ interface Props {
   /** Start the next queued song. Resolves false if there is none. */
   onNext(): Promise<boolean>
   onClose(): void
+  /** Called once if the computer could not keep up with drawing this song. */
+  onStruggling?(): void
 }
 
 /** The title card shows through the intro, if the intro is at least this long. */
@@ -98,8 +102,17 @@ interface RunRecord {
 /** The rules the notes are followed by. With scoring off nothing is kept, so the gentle ones do. */
 const judging = (choice: ScoringChoice): ScoringMode => (choice === 'off' ? 'easy' : choice)
 
-export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNext, onClose }: Props) {
+export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNext, onClose, onStruggling }: Props) {
   const [phase, setPhase] = useState<Phase>('loading')
+  // The loop below runs on every frame and must not start over when the phase changes, so it reads the phase from here.
+  const phaseNow = useRef(phase)
+  phaseNow.current = phase
+  // How much decoration this song is drawn with: decided as it opens (efficiency mode, or reduced motion).
+  const look = useRef(effects()).current
+  // Whether the frames of this song kept arriving on time. A computer that could not keep up is offered efficiency mode afterwards.
+  const frames = useRef(new FrameWatch())
+  const struggling = useRef(onStruggling)
+  struggling.current = onStruggling
   const [error, setError] = useState<string | null>(null)
   const [micReady, setMicReady] = useState<boolean | null>(null)
   const [result, setResult] = useState<{ summary: ScoreSummary; analysis: Analysis; voice: VoiceReport; timing: TimingChange[]; run: RunRecord } | null>(null)
@@ -278,6 +291,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           }
         }
       }
+      if (frames.current.struggling) struggling.current?.()
       setResult({ summary: keeper.current.summary(time), analysis: { ...analyzer.current.report(time), dynamics: heard.volume?.dynamics ?? null }, voice: heard, timing, run })
       setPhase('results')
     },
@@ -346,7 +360,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     }
     const phone = new PhoneMic()
     let phoneWasOn = false
-    const panel = new PitchLane(canvas.current!, melody, song.lyrics.lines)
+    const panel = new PitchLane(canvas.current!, melody, song.lyrics.lines, { glow: look.stage.glow, sparks: look.stage.sparks, pixelRatio: look.stage.mapPixelRatio })
     lane.current = panel
     const onResize = () => panel.resize()
     window.addEventListener('resize', onResize)
@@ -369,11 +383,25 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     const tick = (() => {
       let last = performance.now()
       let lastHud = 0
-      return (now: number) => {
+      let lastDrawn = 0
+      let count = 0
+      return (now: number, drawn = true) => {
         const current = player.current
         if (!current) return
+        // The results are up and cover everything here: nothing to listen for, and nothing to draw that anyone would see.
+        if (phaseNow.current === 'results') {
+          last = now
+          lastDrawn = 0
+          return
+        }
         const dt = Math.min((now - last) / 1000, 0.1)
         last = now
+        // How long since the last frame the window really drew, while the song is playing.
+        if (drawn) {
+          if (current.playing && lastDrawn > 0) frames.current.push(now - lastDrawn)
+          lastDrawn = current.playing ? now : 0
+        }
+        count++
         const time = current.heardTime
         // Show the "phone mic" tag while any phone is singing along.
         const onPhone = phone.active
@@ -425,8 +453,10 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           })
           while (trail.current.length && trail.current[0].time < time - 10) trail.current.shift()
         }
-        if (scoringNow.current) panel.draw(time, keeper.current, trail.current, voices.map((voice) => voice.midi), analyzer.current.vibrato.showing, analyzer.current.events)
-        else {
+        if (scoringNow.current) {
+          // The singing is heard and scored on every frame; in efficiency mode the map is drawn on every other one.
+          if (count % look.stage.mapEvery === 0) panel.draw(time, keeper.current, trail.current, voices.map((voice) => voice.midi), analyzer.current.vibrato.showing, analyzer.current.events)
+        } else {
           const aimed = current.playing ? keeper.current.noteAt(sungAt) : -1
           showHint(aimed >= 0 ? pitchHint(sung, melody.notes[aimed].p) : null, now)
         }
@@ -579,6 +609,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     delayFinder.current = new DelayFinder()
     phoneFinder.current = new DelayFinder(MAX_PHONE_DELAY_MS)
     trail.current = []
+    frames.current = new FrameWatch()
     scrubbed.current = false
     recorder.current?.clear()
     phoneHeard.current = false
@@ -813,13 +844,14 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
 
   return (
     <div className={`stage phase-${phase} ${showControls ? 'controls-shown' : 'controls-hidden'}`}>
-      {media.video ? (
+      {/* Efficiency mode shows the cover in place of the video, unless asked to keep it: decoding a video is heavy work. */}
+      {media.video && look.stage.video ? (
         <video ref={video} className="backdrop" src={media.video} muted playsInline preload="auto" />
       ) : (
         <div className="backdrop plain" style={media.cover ? { backgroundImage: `url(${media.cover})` } : undefined} />
       )}
       {/* A song with no video of its own is sung under the stars. */}
-      {!media.video && phase !== 'results' && <StageStars energy={micLevel} />}
+      {!media.video && look.stage.stars && phase !== 'results' && <StageStars energy={micLevel} />}
 
       <section className={`pitch-panel ${scoringOn ? '' : 'no-map'}`}>
         <header className="panel-strip">

@@ -79,6 +79,8 @@ export interface UtabakoApi {
   exportCover(wav: ArrayBuffer, name: string, title: string): Promise<CoverSaved>
   /** Choose easy or hard scoring for everyone, or none. */
   setScoring(mode: ScoringChoice): Promise<boolean>
+  /** Switch efficiency mode on or off; `keepVideo` (left out: unchanged) says whether it still shows a song's video. */
+  setEfficiency(on: boolean, keepVideo?: boolean): Promise<boolean>
   /** Look for new songs on YouTube. Takes a few seconds. */
   search(query: string): Promise<SearchResult[]>
   /** New songs by artists sung lately or already in the library. */

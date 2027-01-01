@@ -137,6 +137,16 @@ describe('Pipeline', () => {
     }
   })
 
+  it('adds what it is asked to the processor’s environment', async () => {
+    existsSync.mockImplementation(isUv)
+    spawn.mockReturnValue(fakeChild().child)
+    const { Pipeline } = await import('./pipeline')
+    new Pipeline('/app/pipeline').run(['process'], () => undefined, { UTABAKO_HOLD_FILE: '/data/processing-hold' })
+    const [, , options] = spawn.mock.calls[0] as [string, string[], { env: Record<string, string> }]
+    expect(options.env.UTABAKO_HOLD_FILE).toBe('/data/processing-hold')
+    expect(options.env.PATH).toBeTruthy()
+  })
+
   it('hands over what the processor reports and ignores everything else it prints', async () => {
     existsSync.mockImplementation(isUv)
     const { child, exit } = fakeChild()
@@ -331,6 +341,85 @@ describe('JobRunner', () => {
     await settle()
     runner.dismiss('abc')
     expect(runner.list()).toEqual([])
+  })
+
+  it('starts nothing while it is held, and carries on in order when let go', async () => {
+    const { runner, runs, changes, job } = await setup()
+    runner.setHeld(true)
+    runner.start(job('abc'))
+    runner.start(job('def'))
+    await settle()
+    expect(runs).toHaveLength(0)
+    expect(runner.list().map((each) => [each.songId, each.status, each.held])).toEqual([
+      ['abc', 'waiting', true],
+      ['def', 'waiting', true],
+    ])
+
+    changes.mockClear()
+    runner.setHeld(false)
+    await settle()
+    expect(changes).toHaveBeenCalled()
+    expect(runs).toHaveLength(1)
+    expect(runs[0].args).toContain('https://example.test/abc')
+    expect(runner.list().some((each) => each.held)).toBe(false)
+  })
+
+  it('marks the song under way as held too, and does not start the next one when it ends mid-hold', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('abc'))
+    runner.start(job('def'))
+    await settle()
+    runner.setHeld(true)
+    expect(runner.held).toBe(true)
+    expect(runner.list().map((each) => [each.status, each.held])).toEqual([
+      ['running', true],
+      ['waiting', true],
+    ])
+    // The one under way is paused by the processor itself; if it does finish, the next still waits.
+    runs[0].emit({ type: 'done', path: '/music/Utabako/abc.uta', manifest })
+    runs[0].finish()
+    await settle()
+    expect(runs).toHaveLength(1)
+    runner.setHeld(false)
+    await settle()
+    expect(runs).toHaveLength(2)
+  })
+
+  it('does not call a failed song held', async () => {
+    const { runner, runs, job } = await setup()
+    runner.start(job('abc'))
+    await settle()
+    runs[0].fail('No connection.')
+    await settle()
+    runner.setHeld(true)
+    expect(runner.list()[0]).toMatchObject({ status: 'failed' })
+    expect(runner.list()[0].held).toBeUndefined()
+  })
+
+  it('says nothing when told to hold while already holding', async () => {
+    const { runner, changes } = await setup()
+    runner.setHeld(true)
+    changes.mockClear()
+    runner.setHeld(true)
+    expect(changes).not.toHaveBeenCalled()
+  })
+
+  it('hands each run the extra environment it was given, asked for as the run starts', async () => {
+    vi.resetModules()
+    const { JobRunner } = await import('./pipeline')
+    const seen: Array<Record<string, string> | undefined> = []
+    const pipeline = {
+      run(_args: string[], _onEvent: unknown, env?: Record<string, string>) {
+        seen.push(env)
+        return { done: new Promise<void>(() => undefined), child: { kill: vi.fn() } }
+      },
+    }
+    let gentle = false
+    const runner = new JobRunner(pipeline as never, '/music/Utabako', () => undefined, async () => undefined, () => ({ UTABAKO_HOLD_FILE: '/data/processing-hold', ...(gentle ? { UTABAKO_GENTLE: '1' } : {}) }))
+    gentle = true
+    runner.start({ songId: 'abc', title: 'abc', thumbnail: null, args: [] })
+    await settle()
+    expect(seen).toEqual([{ UTABAKO_HOLD_FILE: '/data/processing-hold', UTABAKO_GENTLE: '1' }])
   })
 
   it('stops the processor when the app quits', async () => {
