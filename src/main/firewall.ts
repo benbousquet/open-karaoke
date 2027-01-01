@@ -20,15 +20,24 @@ const run = (file: string, args: string[]) =>
     execFile(file, args, { windowsHide: true }, (error) => resolve(error ? (typeof error.code === 'number' ? error.code : 1) : 0))
   })
 
-/** A value inside single quotes in PowerShell: a quote in it is written twice. */
-const quoted = (value: string) => `'${value.replace(/'/g, "''")}'`
+/**
+ * A value for a PowerShell script, as an expression that decodes it when the script runs.
+ *
+ * The value never appears in the script's text. Quoting it instead would be
+ * unsafe: PowerShell ends a quoted string at curly quotes as well as straight
+ * ones, so a folder named with one could finish the string early and have the
+ * rest of its name run as a command, as an administrator.
+ */
+const literal = (value: string) => `([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${Buffer.from(value, 'utf16le').toString('base64')}')))`
 
 /** The PowerShell that replaces the rule. Runs as an administrator. */
 export function ruleScript(program: string, ports: number[]): string {
   const wanted = ports.filter((port) => Number.isInteger(port) && port > 0 && port < 65536)
   return [
-    `Remove-NetFirewallRule -DisplayName ${quoted(RULE)} -ErrorAction SilentlyContinue`,
-    `New-NetFirewallRule -DisplayName ${quoted(RULE)} -Direction Inbound -Action Allow -Program ${quoted(program)} -Protocol TCP -LocalPort ${wanted.join(',')} -RemoteAddress LocalSubnet -Profile Any | Out-Null`,
+    `$name = ${literal(RULE)}`,
+    `$program = ${literal(program)}`,
+    'Remove-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue',
+    `New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Program $program -Protocol TCP -LocalPort ${wanted.join(',')} -RemoteAddress LocalSubnet -Profile Any | Out-Null`,
   ].join('; ')
 }
 
