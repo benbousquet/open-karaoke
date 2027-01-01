@@ -1,7 +1,7 @@
 # The Open Karaoke page
 
-A landing page for the app: what it does, a taste of it to try, the real
-screenshots, what stays on your computer, and where to download it.
+A landing page for the app: what it does, a clip of it singing, a phone remote
+to try, the real screenshots, what stays on your computer, and where to download it.
 
 It is plain HTML, CSS and JavaScript with no build step and no dependencies,
 and it does not use the app's build. Everything it needs is in this folder, so
@@ -26,17 +26,15 @@ Then open <http://127.0.0.1:4173>.
 | `404.html` | Shown for an address that does not exist. It names its files from the top of the site (`/css/site.css`), since it can be shown at any depth, so it expects the site to sit at a domain's root. |
 | `css/site.css` | The look: the app's winter night, ice-edged panels, gold as the one warm colour. |
 | `js/sky.js` | The sky: stars, snow, the snow bank along the bottom of the window, gusts and the snowman. Ported from the app's `src/renderer/src/Sky.tsx`. |
-| `js/stage.js` | The singing screen to try: melody bars, the voice line, lyrics that fill in, Easy and Hard, the key, the score. Judged by the same rules as `src/shared/scoring.ts`. |
-| `js/pitch.js` | Works out a pitch from the microphone, inside the page, for the optional Microphone mode. |
 | `js/remote.js` | The pretend phone remote and big screen. |
 | `js/main.js` | Starts the parts, and the small things: the How it works steps, result tabs, languages, furigana, the picture viewer. |
 | `media/` | Screenshots, the demo clip and the brand art, compressed for the web. |
 
 ## Keeping it true
 
-- **The demo's song.** The tune is Beethoven's "Ode to Joy" (1824) and the
-  words were written for this page. Do not put a real song's lyrics, a
-  recording, an artist's picture or a video thumbnail on the page.
+- **No one else's music.** Do not put a real song's lyrics, a recording, an
+  artist's picture or a video thumbnail on the page. The clip and the
+  pictures use traditional tunes, synthesised for the purpose.
 - **The pictures** come from `docs/media` (made by `scripts/readme-media`) and
   from the same demo copy of the app: Galaxy, Warm up, the editor, History,
   Save cover and Home were photographed there by hand. After the app's look

@@ -28,7 +28,7 @@
         <span>Open Karaoke</span>
       </a>
       <nav aria-label="On this page">
-        <a href="#try">Try it</a>
+        <a href="#sing">Singing</a>
         <a href="#how">How it works</a>
         <a href="#phones">Phones</a>
         <a href="#more">More</a>
@@ -57,131 +57,46 @@
           </a>
         </div>
         <p class="hero-note">For Mac, Windows and Linux. MIT licence. <a href="#download">Which file do I need?</a></p>
-        <a class="hero-down" href="#try">
-          <span>Try a taste of it below</span>
+        <a class="hero-down" href="#sing">
+          <span>See it sing</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </a>
       </section>
 
-      <!-- ------------------------------------------------------------ the singing screen, to try -->
-      <section class="band" id="try" aria-labelledby="try-title">
+      <!-- ------------------------------------------------------------ the singing screen -->
+      <section class="band" id="sing" aria-labelledby="sing-title">
         <div class="band-head">
           <img class="pose" src="media/poses/listen.webp" width="360" height="360" alt="" loading="lazy" />
           <div>
-            <p class="label">Try it here</p>
-            <h2 id="try-title">Words that light up, a melody to follow, a score at the end</h2>
+            <p class="label">Singing</p>
+            <h2 id="sing-title">Words that light up, a melody to follow, a score at the end</h2>
             <p>
-              This is a small working model of the singing screen. Press play and a pretend singer takes the tune, or
-              steer the voice yourself. The tune is Beethoven's "Ode to Joy"; the words were written for this page.
+              Here is the app singing a whole song and showing the results. The song is a traditional tune, synthesised
+              for the purpose, and the "singer" is a test tone following the melody, which is why it scores so well.
             </p>
           </div>
         </div>
 
-        <div class="stage panel" id="stage">
-          <div class="stage-strip">
-            <span class="chip who"><span aria-hidden="true">♪</span> Ode to Joy</span>
-            <span class="chip best" title="The score to beat"><span aria-hidden="true">★</span> 91.337 Alex</span>
-            <span class="chip mode" id="mode-chip">Easy</span>
-            <span class="chip count">Combo <b id="n-combo">0</b></span>
-            <span class="chip tech vibrato">Vibrato <b id="n-vibrato">0</b></span>
-            <span class="chip tech scoop">Scoop <b id="n-scoop">0</b></span>
-            <span class="chip tech long">Long tone <b id="n-long">0</b></span>
-          </div>
-
-          <div
-            class="pitch"
-            id="pitch"
-            tabindex="0"
-            role="slider"
-            aria-label="The pitch of your voice. In Steer mode, move the pointer up and down here, or use the up and down arrow keys."
-            aria-valuemin="52"
-            aria-valuemax="76"
-            aria-valuenow="64"
-            aria-valuetext="E4"
-          >
-            <canvas id="pitch-canvas"></canvas>
-            <p class="pitch-hint" id="pitch-hint">Press play</p>
-          </div>
-
-          <div class="lyrics" id="lyrics" aria-label="The words, which fill with colour as they are sung">
-            <p class="line" id="line-0"></p>
-            <p class="line right" id="line-1"></p>
-          </div>
-
-          <div class="result" id="result" hidden>
-            <img class="result-pose" src="media/poses/success.webp" width="360" height="360" alt="" />
-            <div class="result-main">
-              <p class="result-banner" id="result-banner"></p>
-              <p class="result-score" aria-live="polite">
-                <span class="digits" id="digits" aria-hidden="true"></span>
-                <span class="visually-hidden" id="score-said"></span>
-                <span class="pts">pts</span>
-              </p>
-              <dl class="result-facts">
-                <div><dt>Notes hit</dt><dd id="r-notes">0 of 30</dd></div>
-                <div><dt>Best combo</dt><dd id="r-combo">0</dd></div>
-                <div><dt>Techniques</dt><dd id="r-tech">0</dd></div>
-              </dl>
-            </div>
-            <ol class="board" id="board" aria-label="This song's board"></ol>
-            <div class="result-actions">
-              <button class="button gold" id="again" type="button">Sing it again</button>
-              <a class="button" href="#download">Get the real thing</a>
-            </div>
-          </div>
-
-          <div class="stage-bar">
-            <button class="button gold play" id="play" type="button" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-play"><path d="M8 5.5v13l11-6.5z" /></svg>
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-pause"><path d="M8 5v14M16 5v14" /></svg>
-              <span id="play-text">Play</span>
-            </button>
-            <button class="button icon" id="restart" type="button" aria-label="Start again">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 107-7H7m0 0l3-3M7 5l3 3" /></svg>
-            </button>
-
-            <fieldset class="seg" id="voice-seg">
-              <legend class="visually-hidden">Who sings</legend>
-              <label><input type="radio" name="voice" value="auto" checked /><span>Watch</span></label>
-              <label><input type="radio" name="voice" value="steer" /><span>Steer</span></label>
-              <label><input type="radio" name="voice" value="mic" /><span>Microphone</span></label>
-            </fieldset>
-
-            <fieldset class="seg" id="mode-seg">
-              <legend class="visually-hidden">Scoring</legend>
-              <label><input type="radio" name="mode" value="easy" checked /><span>Easy</span></label>
-              <label><input type="radio" name="mode" value="hard" /><span>Hard</span></label>
-            </fieldset>
-
-            <div class="stepper" role="group" aria-label="Key">
-              <button class="button icon" id="key-down" type="button" aria-label="Key down a semitone">♭</button>
-              <output id="key-out" aria-live="polite">Key 0</output>
-              <button class="button icon" id="key-up" type="button" aria-label="Key up a semitone">♯</button>
-            </div>
-
-            <button class="button icon" id="sound" type="button" aria-pressed="true" aria-label="Sound">
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-on"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11" /></svg>
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="i-off"><path d="M4 10v4h3l5 4V6l-5 4zM16 9.5l5 5m0-5l-5 5" /></svg>
-            </button>
-          </div>
-          <p class="stage-say" id="stage-say" aria-live="polite">
-            <b>Watch:</b> a pretend singer follows the melody, a little off here and there, as a person would be.
-          </p>
-        </div>
+        <figure class="clip">
+          <video controls preload="none" playsinline muted poster="media/stage.webp" width="960" height="608">
+            <source src="media/demo.mp4" type="video/mp4" />
+          </video>
+          <figcaption>The real app, start to finish (55 seconds, silent).</figcaption>
+        </figure>
 
         <ul class="explain">
           <li>
             <h3>What you are looking at</h3>
             <p>
-              The bars are the melody. The line is the voice: bright where it is on the note, faint where it is not. Bars
-              fill with gold for as long as you hold them, and the words fill in as they are sung.
+              The bars are the melody. The line is your voice: bright where it is on the note, faint where it is not.
+              Bars fill with gold for as long as you hold them, and the words fill in as they are sung.
             </p>
           </li>
           <li>
             <h3>Easy and Hard</h3>
             <p>
               Hard wants you within one semitone, and shows your line exactly where it was. Easy counts anything close,
-              forgives a late start, and pulls your line onto the note. Switch between them and watch the line.
+              forgives a late start, and pulls your line onto the note. Scoring can also be switched off.
             </p>
           </li>
           <li>
@@ -192,23 +107,13 @@
             </p>
           </li>
           <li>
-            <h3>About the microphone</h3>
+            <h3>Techniques</h3>
             <p>
-              Microphone mode is optional. Your browser asks first, the pitch is worked out inside this page, and no
-              sound leaves it or is kept. In the app the same thing happens on your computer.
+              Vibrato, scoops, turns, falls and long tones are spotted as you sing. Each pops a badge on the bar where
+              it happened, and a combo counts the notes you hit in a row.
             </p>
           </li>
         </ul>
-
-        <figure class="clip">
-          <video controls preload="none" playsinline muted poster="media/stage.webp" width="960" height="608">
-            <source src="media/demo.mp4" type="video/mp4" />
-          </video>
-          <figcaption>
-            The real app, singing a whole song and showing the results (55 seconds, silent). The "singer" is a test
-            tone following the melody, which is why it scores so well.
-          </figcaption>
-        </figure>
       </section>
 
       <!-- ------------------------------------------------------------ the results -->

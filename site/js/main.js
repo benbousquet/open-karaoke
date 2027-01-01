@@ -2,7 +2,6 @@
 // rest of the page still works, and all of it reads fine with no script at all.
 
 import { startSky } from './sky.js'
-import { startStage } from './stage.js'
 import { startRemote } from './remote.js'
 
 const $ = (id) => document.getElementById(id)
@@ -21,7 +20,6 @@ attempt('sky', () => {
   if (sky.still) button.hidden = true
   else button.addEventListener('click', () => sky.gust())
 })
-attempt('stage', () => startStage($('stage')))
 attempt('remote', () => startRemote($('phones')))
 
 // ---- how it works: one drawing, five steps
