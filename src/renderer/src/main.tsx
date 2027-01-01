@@ -6,6 +6,7 @@ import { answerDirectLinks } from './directLink'
 import './styles.css'
 import './covers.css'
 import './practice.css'
+import './account.css'
 
 // Before anything is drawn: some text names the Finder, the Recycle Bin and the like.
 setSystem(systemOf(window.utabako.platform))

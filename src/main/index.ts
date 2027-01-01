@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { MAX_DESCRIPTION } from '@shared/directLink'
 import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, systemPreferences } from 'electron'
 import QRCode from 'qrcode'
 import { MAX_KEY_SHIFT, type AddUrlRequest, type AppState, type ImportResult, type KeyedMedia, type LoadedSong, type MicDevice, type QueueItem, type RemoteHelp, type RemoteInfo, type RemoteVia, type SearchResult, type StageStatus, type UpdateStatus } from '@shared/types'
 import type { SongEdit } from '@shared/edit'
@@ -28,7 +28,9 @@ import { withChart } from './charts'
 import { cloudAllowed, readCloudSetting, setCloudAllowed } from './cloud'
 import { firewallState, openFirewall } from './firewall'
 import { lanAddress, learnRoute, otherAddresses } from './network'
-import { Relay } from './relay'
+import { Account } from './account'
+import { isProvider } from '@shared/account'
+import { RELAY, Relay } from './relay'
 import { LocalServer } from './server'
 import { checkNow, startUpdates } from './updater'
 
@@ -120,6 +122,24 @@ try {
 } catch {
   // first run: the relaxed game
 }
+/**
+ * The app's own account, for publishing. The session is sealed with the operating
+ * system's secure store; on Linux with no keyring Electron would fall back to plain
+ * text, which does not count, so there the sign-in is not kept between runs.
+ */
+const account = new Account(
+  path.join(app.getPath('userData'), 'account.bin'),
+  RELAY,
+  {
+    available: async () => (await app.whenReady(), await safeStorage.isAsyncEncryptionAvailable()) && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+    seal: (text) => safeStorage.encryptStringAsync(text),
+    open: async (sealed) => (await safeStorage.decryptStringAsync(sealed)).result,
+  },
+  (address) => shell.openExternal(address),
+  () => window?.webContents.send('account', account.state()),
+  cloudAllowed,
+)
+
 function setScoring(mode: unknown): boolean {
   const known = SCORING_CHOICES.find((candidate) => candidate === mode)
   if (!known) return false
@@ -487,6 +507,17 @@ function registerIpc(): void {
     answer?.(typeof sdp === 'string' && sdp.length <= MAX_DESCRIPTION ? sdp : null)
   })
   ipcMain.on('direct:mic', (_event, client: string, readings: unknown) => server.directMic(String(client).slice(0, 64), readings))
+  // Answer at once with what is known, and ask the relay in the background: its answer arrives as an `account` event.
+  ipcMain.handle('account:get', () => {
+    void account.refresh()
+    return account.known()
+  })
+  ipcMain.handle('account:signIn', (_event, provider: unknown, landing: unknown) => (isProvider(provider) ? account.signIn(provider, String(landing ?? '').slice(0, 300)) : false))
+  ipcMain.handle('account:cancel', () => account.cancel())
+  ipcMain.handle('account:signOut', () => account.signOut())
+  ipcMain.handle('account:rename', (_event, nickname: unknown) => account.rename(String(nickname ?? '').slice(0, 200)))
+  ipcMain.handle('account:delete', () => account.remove())
+  ipcMain.handle('account:policy', (_event, page: unknown) => cloudAllowed() && shell.openExternal(`${RELAY}/${page === 'terms' ? 'terms' : 'privacy'}`))
   ipcMain.handle('phones:boot', (_event, id: string) => server.boot(String(id).slice(0, 64)))
   ipcMain.handle('remote:openFirewall', () => openFirewall(app.getPath('exe'), server.ports))
   ipcMain.handle('remote:get', () => remoteInfo())
@@ -730,6 +761,8 @@ app.whenReady().then(async () => {
     allow(permission === 'fullscreen')
   })
 
+  // Whether the saved sign-in still stands; nothing waits on the answer.
+  void account.refresh()
   await library.scan()
   await learnRoute()
   await server.start()

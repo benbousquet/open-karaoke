@@ -9,6 +9,7 @@ import { playTestSound } from '../audio/output'
 import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
 import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, StarIcon, TapeIcon, TargetIcon } from '../icons'
+import { AccountSetting } from './AccountSetting'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 
@@ -173,6 +174,8 @@ export function SettingsView({ scoring, cloud, sharedCharts, onMicSetup, onSetup
           </button>
         </div>
       </section>
+
+      <AccountSetting cloud={cloud} />
 
       <p className="settings-foot">
         <button className="ghost" onClick={onSetup}>

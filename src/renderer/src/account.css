@@ -1,0 +1,33 @@
+/* The Account section of Settings. */
+.account-providers,
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.account-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.account-name input {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.account-note {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.account-links {
+  display: flex;
+  gap: 16px;
+}
+.account-links button {
+  padding: 0;
+  background: none;
+  color: var(--text-2);
+  text-decoration: underline;
+  font-size: 0.9rem;
+}

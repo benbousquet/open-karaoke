@@ -1,6 +1,7 @@
 /** What every screen of the remote can reach: the state, the words, and the things a tap can do. */
 import { createContext, useContext } from 'react'
 import type { RemoteCommand } from '@shared/types'
+import type { PhoneAccount } from './lib/account'
 import type { PhoneState, Send } from './lib/api'
 import type { DirectLink } from './lib/directLink'
 import type { PhoneMic } from './lib/phoneMic'
@@ -46,6 +47,11 @@ export interface Remote {
   /** When it said it, by this phone's own clock (`performance.now()`). */
   heardAt: number
   send: Send
+  /** The party's code when this page came from the relay; null on the home network, where nobody can sign in. */
+  party: string | null
+  /** Sign-in on this phone: what is on offer and who is signed in. Null until the relay has answered. */
+  account: PhoneAccount | null
+  setAccount(account: PhoneAccount): void
   /** Queue entries this phone added: it may change their key and remove them. */
   mine: ReadonlySet<string>
   picks: Pick[]

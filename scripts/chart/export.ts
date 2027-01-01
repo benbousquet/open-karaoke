@@ -5,7 +5,7 @@
  *   bun scripts/chart/export.ts "<song>.uta"            the chart, as JSON
  *   bun scripts/chart/export.ts "<song>.uta" --sql      an SQL statement that adds it
  *
- * Then, in cloud/:  bunx wrangler d1 execute open-karaoke-charts --remote --file chart.sql
+ * Then, in cloud/:  bunx wrangler d1 execute open-karaoke --remote --file chart.sql
  *
  * The chart holds timings, notes and a fingerprint of the lyrics: no words,
  * no audio. Songs whose words were transcribed share only their notes.

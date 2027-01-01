@@ -13,11 +13,12 @@
   "build": { "command": "bun run build:remote", "cwd": ".." },
   // The remote's page is bundled in as text, so the relay serves its own copy of it.
   "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
-  // Shared charts live in a D1 database. To switch them on:
-  //   bunx wrangler d1 create open-karaoke-charts
-  //   bunx wrangler d1 execute open-karaoke-charts --remote --file migrations/0001_charts.sql
-  // then uncomment this with the id the first command prints, and deploy.
-  // Until then the relay answers every chart lookup with "no chart".
-  // "d1_databases": [{ "binding": "CHARTS", "database_name": "open-karaoke-charts", "database_id": "<id>" }],
+  // Accounts and shared charts live in one D1 database, and sign-in needs each
+  // provider's client id and secret, set as Worker secrets. cloud/README.md has
+  // every step. Until this line is filled in and uncommented, no sign-in is
+  // offered, every chart lookup answers "no chart", and everything else works as before.
+  // "d1_databases": [{ "binding": "DB", "database_name": "open-karaoke", "database_id": "<id>" }],
+  // Once a day: remove sessions, sign-ins and rate-limit counts that have run out.
+  "triggers": { "crons": ["17 4 * * *"] },
   "observability": { "enabled": false }
 }

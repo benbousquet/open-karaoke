@@ -7419,6 +7419,8 @@ button.link {
 .cloud-list[data-off] li {
   color: var(--text-3);
   text-decoration: line-through;
+}
+
 /* ---------------------------------------------------------------- settings, layout fixes */
 /* In a section laid out top to bottom, the text takes the height of its words.
    (The 320px it is given elsewhere is a width, for sections laid out side by side;
