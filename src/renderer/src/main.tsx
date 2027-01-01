@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { setSystem, systemOf } from '@shared/i18n'
 import { App } from './App'
 import './styles.css'
+import './covers.css'
 
 // Before anything is drawn: some text names the Finder, the Recycle Bin and the like.
 setSystem(systemOf(window.utabako.platform))

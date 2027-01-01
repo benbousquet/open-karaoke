@@ -1,3 +1,4 @@
+import type { PlaySegment } from '@shared/coverMix'
 import type { LoadedSong } from '@shared/types'
 
 async function fetchAudio(context: AudioContext, url: string): Promise<AudioBuffer> {
@@ -29,6 +30,11 @@ export class SongPlayer {
   /** The part of the recording that is played (see `setSpan`): all of it unless told otherwise. */
   private from = 0
   private to = Infinity
+  /**
+   * The latest stretches of playing, on the audio clock. A recorder reads
+   * these to tell where in the song a moment of sound belongs.
+   */
+  readonly segments: PlaySegment[] = []
   playing = false
   onEnded: (() => void) | null = null
 
@@ -141,12 +147,15 @@ export class SongPlayer {
     main.onended = () => {
       if (!this.sources.includes(main)) return // stopped by pause/seek, not by reaching the end
       this.stopSources()
+      this.closeSegment()
       this.offset = this.end
       this.playing = false
       this.onEnded?.()
     }
     this.sources = this.guide ? [main, start(this.guide, this.guideGain)] : [main]
     this.startedAt = when - this.offset
+    this.segments.push({ at: when, offset: this.offset, until: Infinity })
+    if (this.segments.length > 12) this.segments.shift()
     this.playing = true
   }
 
@@ -155,6 +164,7 @@ export class SongPlayer {
     this.offset = Math.max(this.time, 0)
     this.playing = false
     this.stopSources()
+    this.closeSegment()
   }
 
   seek(seconds: number): void {
@@ -170,6 +180,12 @@ export class SongPlayer {
     this.stopSources()
     this.backingGain.disconnect()
     this.guideGain.disconnect()
+  }
+
+  /** The stretch of playing that was going on has stopped. */
+  private closeSegment(): void {
+    const last = this.segments[this.segments.length - 1]
+    if (last && last.until === Infinity) last.until = Math.max(this.context.currentTime, last.at)
   }
 
   private stopSources(): void {

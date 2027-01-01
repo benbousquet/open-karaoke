@@ -19,6 +19,8 @@ export class Microphone {
     private readonly stream: MediaStream,
     private readonly analyser: AnalyserNode,
     private readonly sampleRate: number,
+    /** The microphone's sound as it comes in, for anything else that wants to listen (the cover recorder). */
+    readonly source: AudioNode,
   ) {}
 
   /** Open one of the Mac's microphones; '' is whichever the system is using. */
@@ -28,9 +30,10 @@ export class Microphone {
     const stream = await openMicStream(deviceId)
     const analyser = context.createAnalyser()
     analyser.fftSize = 4096
-    context.createMediaStreamSource(stream).connect(analyser)
+    const source = context.createMediaStreamSource(stream)
+    source.connect(analyser)
     // Deliberately not connected to the speakers: no feedback squeal.
-    return new Microphone(stream, analyser, context.sampleRate)
+    return new Microphone(stream, analyser, context.sampleRate, source)
   }
 
   /** The pitch being sung right now as a MIDI number, or null. */
@@ -55,6 +58,7 @@ export class Microphone {
 
   close(): void {
     this.stream.getTracks().forEach((track) => track.stop())
+    this.source.disconnect()
     this.analyser.disconnect()
   }
 }

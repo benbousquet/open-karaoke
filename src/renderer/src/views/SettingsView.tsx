@@ -5,8 +5,9 @@ import { LANGUAGES, getLanguage, setLanguage, t } from '@shared/i18n'
 import { SCORING_CHOICES, type ScoringChoice } from '@shared/scoring'
 import { loadMicDelay } from '../audio/calibrate'
 import { playTestSound } from '../audio/output'
+import { coversOn, setCoversOn } from '../audio/recorder'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY } from '../audio/phoneMic'
-import { GlobeIcon, MicIcon, SpeakerIcon, TargetIcon } from '../icons'
+import { FolderIcon, GlobeIcon, MicIcon, SpeakerIcon, TapeIcon, TargetIcon } from '../icons'
 import { MicPicker } from './MicPicker'
 import { OutputPicker } from './OutputPicker'
 
@@ -33,6 +34,12 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
   const chooseAutoDelay = (on: boolean) => {
     setAutoDelay(on)
     localStorage.setItem(AUTO_DELAY_KEY, on ? '1' : '0')
+  }
+  // Whether the singer's voice is recorded while they sing. The recordings never leave this computer.
+  const [covers, setCovers] = useState(coversOn)
+  const chooseCovers = (on: boolean) => {
+    setCovers(on)
+    setCoversOn(on)
   }
   // The delays in use now: read when the page opens, which is after any song that moved them.
   const phoneDelay = Number(localStorage.getItem(PHONE_MIC_DELAY_KEY) ?? DEFAULT_PHONE_MIC_DELAY_MS) || DEFAULT_PHONE_MIC_DELAY_MS
@@ -105,6 +112,27 @@ export function SettingsView({ scoring, onMicSetup, onSetup }: { scoring: Scorin
               </button>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="setting stacked">
+        <div className="setting-row">
+          <Head icon={<TapeIcon />} title={t('settings.covers')}>
+            {t('settings.coversHint')}
+          </Head>
+          <div className="language" role="group" aria-label={t('settings.covers')}>
+            {[true, false].map((on) => (
+              <button key={String(on)} aria-pressed={covers === on} onClick={() => chooseCovers(on)}>
+                {t(on ? 'settings.on' : 'settings.off')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setting-row">
+          <button className="secondary cover-folder" onClick={() => void window.utabako.revealCover?.()}>
+            <FolderIcon />
+            {t('library.reveal')}
+          </button>
         </div>
       </section>
 

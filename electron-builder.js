@@ -73,7 +73,7 @@ module.exports = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
     extendInfo: {
-      NSMicrophoneUsageDescription: 'Open Karaoke listens to your singing to score it. Nothing is recorded or sent anywhere.',
+      NSMicrophoneUsageDescription: 'Open Karaoke listens to your singing to score it, and can record your voice so you can play it back. Recordings are kept on this computer only and are never sent anywhere; recording can be switched off in Settings.',
     },
   },
 

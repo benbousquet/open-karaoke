@@ -1,6 +1,7 @@
 import { t } from '@shared/i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PerformanceAnalyzer, type Analysis } from '@shared/analysis'
+import { worthKeeping, type PerformanceDraft } from '@shared/performance'
 import { FULL_RUN_SHARE, type ScoreEntry, type Standing } from '@shared/scoreboard'
 import { AUTO_DELAY_KEY, DelayFinder, MAX_PHONE_DELAY_MS, nextDelay, type TimingChange } from '@shared/autoDelay'
 import { judgeFrame, pitchHint, ScoreKeeper, type PitchHint, type ScoreSummary, type ScoringChoice, type ScoringMode } from '@shared/scoring'
@@ -9,12 +10,14 @@ import { TECHNIQUE_ART } from '@shared/techniqueArt'
 import { TECHNIQUES, type Technique } from '@shared/techniques'
 import { VoiceProfile, type VoiceReport, type VoiceSound } from '@shared/voice'
 import { formatDuration, MAX_KEY_SHIFT, type LoadedSong, type QueueItem } from '@shared/types'
+import { encodeWav } from '@shared/wav'
 import { Microphone } from '../audio/mic'
 import { loadMicDelay, saveMicDelay } from '../audio/calibrate'
 import { loadMicDevices, MIC_CHANGED } from '../audio/micDevice'
 import { DEFAULT_PHONE_MIC_DELAY_MS, PHONE_MIC_DELAY_KEY, PhoneMic } from '../audio/phoneMic'
 import { followOutput } from '../audio/output'
 import { SongPlayer } from '../audio/player'
+import { coversOn, VoiceRecorder, type Take } from '../audio/recorder'
 import { GearIcon, MicIcon, StarIcon } from '../icons'
 import { LyricsView, type LyricsHandle } from './LyricsView'
 import { PitchLane, type TrailPoint } from './PitchLane'
@@ -79,6 +82,18 @@ function SkipIcon({ back, plain }: { back?: boolean; plain?: boolean }) {
   )
 }
 
+/** What a finished run leaves for the history: the voice as recorded, and how it was heard. */
+interface RunRecord {
+  /** The singer's voice; null when it was not recorded. */
+  take: Take | null
+  /** The microphone delay in use while it was sung, in milliseconds. */
+  micDelayMs: number
+  /** Whether that delay was following the singing by itself. */
+  delayLearned: boolean
+  /** A phone was the microphone for some of it: phones send pitch, not sound, so there is no cover. */
+  phone: boolean
+}
+
 /** The rules the notes are followed by. With scoring off nothing is kept, so the gentle ones do. */
 const judging = (choice: ScoringChoice): ScoringMode => (choice === 'off' ? 'easy' : choice)
 
@@ -86,7 +101,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   const [phase, setPhase] = useState<Phase>('loading')
   const [error, setError] = useState<string | null>(null)
   const [micReady, setMicReady] = useState<boolean | null>(null)
-  const [result, setResult] = useState<{ summary: ScoreSummary; analysis: Analysis; voice: VoiceReport; timing: TimingChange[] } | null>(null)
+  const [result, setResult] = useState<{ summary: ScoreSummary; analysis: Analysis; voice: VoiceReport; timing: TimingChange[]; run: RunRecord } | null>(null)
   // What the finished run did to the song's board; 'partial' when it stopped too early to count.
   const [standing, setStanding] = useState<Standing | 'partial' | null>(null)
   const [guide, setGuide] = useState(() => stored('guideVolume', 0))
@@ -109,6 +124,11 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     void window.utabako.getRemote().then((remote) => setPhoneCode(remote.qrDataUrl))
   }, [])
   const [phoneMic, setPhoneMic] = useState(false)
+  // The singer's voice being recorded for a cover (Settings can switch that off). Kept on this computer only.
+  const recorder = useRef<VoiceRecorder | null>(null)
+  const [recording, setRecording] = useState(false)
+  // Whether a phone has been the microphone at any point in this run.
+  const phoneHeard = useRef(false)
 
   const canvas = useRef<HTMLCanvasElement>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -230,9 +250,12 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
   const finish = useCallback(
     (time?: number) => {
       const heard = profile.current.report()
+      // What this run leaves for the history, as it stood while it was sung (before the timing below moves).
+      const learning = localStorage.getItem(AUTO_DELAY_KEY) !== '0'
+      const run: RunRecord = { take: phoneHeard.current ? null : (recorder.current?.take() ?? null), micDelayMs: micDelayRef.current, delayLearned: learning, phone: phoneHeard.current }
       // The song just sung shows how late this room's microphones really are: follow it, a step at a time.
       const timing: TimingChange[] = []
-      if (localStorage.getItem(AUTO_DELAY_KEY) !== '0') {
+      if (learning) {
         const found = delayFinder.current.find(melody.notes)
         if (found) {
           const from = micDelayRef.current
@@ -254,7 +277,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           }
         }
       }
-      setResult({ summary: keeper.current.summary(time), analysis: { ...analyzer.current.report(time), dynamics: heard.volume?.dynamics ?? null }, voice: heard, timing })
+      setResult({ summary: keeper.current.summary(time), analysis: { ...analyzer.current.report(time), dynamics: heard.volume?.dynamics ?? null }, voice: heard, timing, run })
       setPhase('results')
     },
     [melody],
@@ -275,7 +298,30 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     }
     if (recorded.current === result) return // once per run, even if this effect runs again
     recorded.current = result
-    const { summary } = result
+    const { summary, run } = result
+    // Anything that was sung goes in the history, with the cover when the voice was recorded.
+    // Both are kept on this computer and nowhere else.
+    if (micWasOn.current && summary.notesTotal > 0 && summary.score > 0) {
+      const take = run.take && worthKeeping(run.take.samples.length / run.take.sampleRate, run.take.peak) ? run.take : null
+      const draft: PerformanceDraft = {
+        songId: song.manifest.id,
+        title: song.manifest.title,
+        artist: song.manifest.artist,
+        singer: singer || t('common.you'),
+        at: new Date().toISOString(),
+        score: scoringNow.current ? summary.score : null,
+        mode: scoringNow.current ? keeper.current.mode : 'off',
+        key: keyNow.current,
+        micDelayMs: run.micDelayMs,
+        mic: run.phone ? 'phone' : 'computer',
+        full: !scrubbed.current && summary.notesTotal >= melody.notes.length * FULL_RUN_SHARE,
+        cover: take ? { seconds: take.samples.length / take.sampleRate, sampleRate: take.sampleRate, songStart: take.songStart, outputLatencyMs: take.outputLatencyMs, delayLearned: run.delayLearned } : null,
+      }
+      // Writing a whole song of sound takes a moment: it waits until the results have come up.
+      setTimeout(() => {
+        void window.utabako.savePerformance?.(draft, take ? encodeWav([take.samples], take.sampleRate) : null).catch((reason: unknown) => console.error('Could not keep the performance:', reason))
+      }, 1200)
+    }
     if (!scoringNow.current || !micWasOn.current || summary.notesTotal === 0 || summary.score <= 0) return
     if (scrubbed.current || summary.notesTotal < melody.notes.length * FULL_RUN_SHARE) return setStanding('partial')
     void window.utabako
@@ -336,6 +382,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
           setPhoneMic(onPhone)
           if (onPhone) setMicReady(true)
         }
+        if (onPhone && current.playing) phoneHeard.current = true
         // Everyone singing is a voice: each of the Mac's microphones, and each phone.
         // The two kinds run behind the music by different amounts.
         const localAt = time - micDelayRef.current / 1000
@@ -427,6 +474,24 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       }
     })()
 
+    // Record the voice from these microphones, if covers are switched on. Only
+    // the microphones are listened to: the music is never part of a recording.
+    const record = async (opened: Microphone[]) => {
+      const current = player.current
+      if (!current || opened.length === 0 || !coversOn()) return
+      try {
+        if (!recorder.current) {
+          const made = await VoiceRecorder.start(context, current.segments, current.duration)
+          if (cancelled || recorder.current) return made.close()
+          recorder.current = made
+          setRecording(true)
+        }
+        for (const mic of opened) recorder.current.listenTo(mic.source)
+      } catch (reason) {
+        console.error('Could not start recording the voice:', reason)
+      }
+    }
+
     const start = async () => {
       const loaded = await SongPlayer.load(context, song.media)
       if (song.manifest.span) loaded.setSpan(song.manifest.span.start, song.manifest.span.end)
@@ -453,6 +518,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       if (cancelled) return opened.forEach((mic) => mic.close())
       mics = opened
       setMicReady((already) => already === true || opened.length > 0)
+      void record(opened)
     }
 
     // A different microphone was chosen (here or from a tablet): switch to it mid-song.
@@ -463,6 +529,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       if (cancelled) return opened.forEach((mic) => mic.close())
       mics = opened
       setMicReady((already) => already === true || opened.length > 0)
+      void record(opened)
     }
     window.addEventListener(MIC_CHANGED, switchMic)
 
@@ -480,6 +547,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       player.current?.dispose()
       player.current = null
       mics.forEach((mic) => mic.close())
+      recorder.current?.close()
+      recorder.current = null
       phone.close()
       unfollowOutput()
       void context.close()
@@ -510,6 +579,8 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
     phoneFinder.current = new DelayFinder(MAX_PHONE_DELAY_MS)
     trail.current = []
     scrubbed.current = false
+    recorder.current?.clear()
+    phoneHeard.current = false
     shownCounts.current = {}
     setResult(null)
     current.seek(current.start)
@@ -535,6 +606,7 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
       setBeat((count) => count + 1) // tell the remotes where the song is now
       if (to < from) {
         keeper.current.rewindTo(to)
+        recorder.current?.rewindTo(to)
         trail.current = trail.current.filter((point) => point.time <= to)
       }
       // The delay finders read the song in order; after a jump they start again.
@@ -770,6 +842,12 @@ export function Stage({ song, singer, queue, entryId, startKey, best, mode, onNe
               </span>
             )}
             {phoneMic && <span className="phone-mic">{t('stage.phoneMic')}</span>}
+            {recording && !phoneMic && phase !== 'results' && (
+              <span className="rec-tag" title={t('stage.recordingHint')}>
+                <i aria-hidden="true" />
+                {t('stage.recording')}
+              </span>
+            )}
             {!scoringOn && (
               <div className="pitch-hint" ref={hintBox} data-state="none" role="img" aria-label={t('stage.hint')}>
                 <span className="flat">{t('stage.hint.flat')}</span>

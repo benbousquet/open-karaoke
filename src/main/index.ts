@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -10,12 +10,15 @@ import { breakLongLines } from '@shared/lineBreaks'
 import { dropStrayNotes } from '@shared/strayNotes'
 import { keyMemoryName } from '@shared/keyMemory'
 import { pickArtists, pickNewSongs, type Recommendation, type SungSong } from '@shared/recommend'
+import type { CoverMusic, CoverSaved, Performance } from '@shared/performance'
 import { recordScore, type SongScores, type Standing } from '@shared/scoreboard'
 import { DEFAULT_SCORING, SCORING_CHOICES, type ScoringChoice, type ScoringMode } from '@shared/scoring'
+import { readWavHeader } from '@shared/wav'
 import { parseYouTubeUrl, watchUrl } from '@shared/youtube'
-import { KeyShifter, keyedName } from './keyshift'
+import { FFMPEG, KeyShifter, keyedName } from './keyshift'
 import { Genres } from './genres'
 import { Library } from './library'
+import { PerformanceStore } from './performances'
 import { JobRunner, ownTools, Pipeline } from './pipeline'
 import { SingQueue, type QueueEntry } from './queue'
 import { firewallState, openFirewall } from './firewall'
@@ -130,6 +133,21 @@ function noteSung(songId: string, artist: string): void {
   history = [{ songId, artist, at: new Date().toISOString() }, ...history].slice(0, 60)
   void fs.writeFile(historyFile, JSON.stringify(history)).catch(() => undefined)
 }
+
+/** Run the app's ffmpeg on some files. Rejects if it is not there yet (it arrives with the first song made) or fails. */
+function ffmpeg(args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (!existsSync(FFMPEG)) return reject(new Error('The sound converter is not set up yet.'))
+    execFile(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { timeout: 120_000 }, (error) => (error ? reject(error) : resolve()))
+  })
+}
+
+/**
+ * Every past performance and the recordings of the singers' voices, kept in
+ * the app's data folder on this computer and nowhere else. A recording is
+ * rewritten as FLAC (smaller, and nothing is lost) when ffmpeg is there.
+ */
+const performances = new PerformanceStore(app.getPath('userData'), (wav, target) => ffmpeg(['-i', wav, '-c:a', 'flac', target]))
 
 /** Each song's genre, for the galaxy: looked up in the background and kept between runs. */
 const genres = new Genres(path.join(app.getPath('userData'), 'genres.json'))
@@ -335,6 +353,81 @@ async function saveEdit(songId: string, changes: SongEdit): Promise<void> {
   }
 }
 
+/** The song's audio moved up or down by `semitones`: made once per song and key, then reused. */
+async function keyedMedia(songId: string, semitones: number): Promise<KeyedMedia> {
+  const manifest = library.get(songId)
+  if (!manifest) throw new Error('That song is not in the library.')
+  const shift = Math.round(semitones)
+  if (!Number.isFinite(shift) || Math.abs(shift) > MAX_KEY_SHIFT) throw new Error('That key is out of range.')
+  const { instrumental, vocals } = manifest.files
+  if (!instrumental) throw new Error('This song file has no backing track.')
+  const dir = library.unpackedDir(songId)
+  if (shift !== 0) {
+    await keyShifter.ensure(dir, { instrumental, vocals }, shift)
+    // Someone adjusting the key usually presses again: have the next step ready.
+    keyShifter.warm(dir, { instrumental, vocals }, shift)
+  }
+  const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 ? original : keyedName(role, shift))
+  return { instrumental: server.mediaUrl(songId, name('instrumental', instrumental)), ...(vocals ? { vocals: server.mediaUrl(songId, name('vocals', vocals)) } : {}) }
+}
+
+/** The history of performances, and the covers: listing, playing, deleting and saving to a file. */
+function registerPerformanceIpc(): void {
+  ipcMain.handle('performance:list', (): Performance[] => performances.list())
+  ipcMain.handle('performance:save', (_event, draft: unknown, wav?: ArrayBuffer | null): Promise<Performance> => performances.add(draft, wav ? new Uint8Array(wav) : null))
+  ipcMain.handle('performance:audio', (_event, id: string) => performances.coverBytes(String(id)))
+  ipcMain.handle('performance:deleteCover', (_event, id: string) => performances.deleteCover(String(id)))
+  ipcMain.handle('performance:remove', (_event, id: string) => performances.remove(String(id)))
+  ipcMain.handle('performance:reveal', async (_event, id?: string) => {
+    const file = id ? performances.coverPath(String(id)) : null
+    if (file) return shell.showItemInFolder(file)
+    await fs.mkdir(performances.coversDir, { recursive: true })
+    await shell.openPath(performances.coversDir)
+  })
+
+  // The music a cover was sung to, in the key it was sung in, and the song's own vocal to compare loudness with.
+  ipcMain.handle('performance:music', async (_event, id: string): Promise<CoverMusic | null> => {
+    const performance = performances.get(String(id))
+    const manifest = performance && library.get(performance.songId)
+    if (!performance || !manifest?.files.instrumental) return null
+    await library.open(manifest.id) // unpacked, so its audio can be read
+    const keyed = await keyedMedia(manifest.id, performance.key)
+    return { backing: keyed.instrumental, vocals: manifest.files.vocals ? server.mediaUrl(manifest.id, manifest.files.vocals) : null, span: manifest.span ?? null }
+  })
+
+  // Save a finished cover where the user chooses. The window hands over the sound as a WAV file;
+  // it is written as it is, or as M4A when that is the format chosen.
+  ipcMain.handle('performance:export', async (_event, wav: ArrayBuffer, name: string, title: string): Promise<CoverSaved> => {
+    const bytes = new Uint8Array(wav)
+    const header = readWavHeader(bytes)
+    if (!window || !header) throw new Error('That is not a sound file.')
+    const base = String(name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 120) || 'Cover'
+    const m4a = existsSync(FFMPEG)
+    const picked = await dialog.showSaveDialog(window, {
+      title: String(title ?? '').slice(0, 80) || 'Save cover',
+      defaultPath: `${base}.${m4a ? 'm4a' : 'wav'}`,
+      filters: [...(m4a ? [{ name: 'M4A (AAC)', extensions: ['m4a'] }] : []), { name: 'WAV', extensions: ['wav'] }],
+    })
+    if (picked.canceled || !picked.filePath) return { status: 'cancelled' }
+    let target = picked.filePath
+    const chosen = path.extname(target).toLowerCase()
+    if (chosen !== '.wav' && !(m4a && chosen === '.m4a')) target += m4a ? '.m4a' : '.wav'
+    if (target.toLowerCase().endsWith('.wav')) {
+      await fs.writeFile(target, bytes)
+    } else {
+      const draft = path.join(app.getPath('userData'), 'cache', `export-${process.pid}-${Date.now()}.wav`)
+      await fs.mkdir(path.dirname(draft), { recursive: true })
+      await fs.writeFile(draft, bytes)
+      try {
+        await ffmpeg(['-i', draft, '-c:a', 'aac', '-b:a', header.channels === 1 ? '160k' : '256k', '-movflags', '+faststart', target])
+      } finally {
+        await fs.rm(draft, { force: true })
+      }
+    }
+    return { status: 'saved', file: path.basename(target) }
+  })
+}
+
 function registerIpc(): void {
   ipcMain.handle('state:get', () => snapshot())
 
@@ -431,22 +524,7 @@ function registerIpc(): void {
   ipcMain.handle('score:get', (_event, songId: string): SongScores | null => scores[songId] ?? null)
 
   // The song's audio in another key. Rendered once per song and key, then reused.
-  ipcMain.handle('song:key', async (_event, songId: string, semitones: number): Promise<KeyedMedia> => {
-    const manifest = library.get(songId)
-    if (!manifest) throw new Error('That song is not in the library.')
-    const shift = Math.round(semitones)
-    if (!Number.isFinite(shift) || Math.abs(shift) > MAX_KEY_SHIFT) throw new Error('That key is out of range.')
-    const { instrumental, vocals } = manifest.files
-    if (!instrumental) throw new Error('This song file has no backing track.')
-    const dir = library.unpackedDir(songId)
-    if (shift !== 0) {
-      await keyShifter.ensure(dir, { instrumental, vocals }, shift)
-      // Someone adjusting the key usually presses again: have the next step ready.
-      keyShifter.warm(dir, { instrumental, vocals }, shift)
-    }
-    const name = (role: 'instrumental' | 'vocals', original: string) => (shift === 0 ? original : keyedName(role, shift))
-    return { instrumental: server.mediaUrl(songId, name('instrumental', instrumental)), ...(vocals ? { vocals: server.mediaUrl(songId, name('vocals', vocals)) } : {}) }
-  })
+  ipcMain.handle('song:key', (_event, songId: string, semitones: number): Promise<KeyedMedia> => keyedMedia(songId, semitones))
 
   // The singing screen reports what it is doing; phones show controls to match.
   ipcMain.on('stage:status', (_event, status: StageStatus) => {
@@ -590,6 +668,7 @@ app.whenReady().then(async () => {
   const certificate = ownCertificate()
   if (certificate) await server.startSecure(certificate).catch(() => undefined)
   registerIpc()
+  registerPerformanceIpc()
   createWindow()
   void addMissingFurigana()
   findGenres()
